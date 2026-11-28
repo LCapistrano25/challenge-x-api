@@ -27,7 +27,7 @@ Regras da avaliação: só finaliza depois do prazo de entrega da equipe (com a 
 | # | Caso | O que acontece hoje | Quem resolve hoje | Lacuna |
 |---|---|---|---|---|
 | P1 | **Prorrogação da equipe passa do prazo de avaliação** | `ensure_extension_after_stage_end` só exige depois do fim da etapa. Se a prorrogação termina depois de `evaluation_ends_at`, o professor nunca consegue finalizar: antes do prazo da equipe recusa, depois passa do prazo de avaliação. A nota fica pendente e trava os finalistas | Admin estendendo `evaluation_ends_at` da etapa no Django admin (vale para todas as equipes) | **Decidido (28/11): fica como está.** O admin estende o `evaluation_ends_at` da etapa no Django admin quando conceder prorrogação longa |
-| P2 | Professor perdeu o prazo de avaliação | Não finaliza mais; a nota fica pendente | Admin estende `evaluation_ends_at` da etapa no Django admin | Não há prazo de avaliação por professor ou por projeto; a extensão vale para todos. Rota se o painel precisar (junto da A1) |
+| P2 | Professor perdeu o prazo de avaliação | Não finaliza mais; a nota fica pendente | Admin estende `evaluation_ends_at` da etapa no Django admin (passo a passo abaixo) | **Decidido (28/11): fica como está, sem rota.** Estender a etapa inteira é seguro: o prazo só controla até quando se finaliza; avaliação finalizada continua imutável e nenhuma nota definitiva muda |
 | P3 | Professor finalizou com nota errada | Avaliação imutável | Admin retifica item por item (rota existe, com histórico) | Nenhuma, se a retificação bastar. Se o professor tiver que refazer tudo, ver A3 |
 | P4 | Curso sem professor ativo (saiu, desativado, sem vínculo) | Ninguém avalia os projetos do curso; nota pendente; pedidos de liderança das equipes ficam parados | Admin vincula outro professor ao curso (rota de professores do admin) | Nenhum aviso ao admin de curso sem professor ativo. Avaliar um alerta no painel |
 | P5 | Professor desligado no meio da etapa, com rascunho | O rascunho fica e não conta; as avaliações já finalizadas continuam valendo na média | Outro professor do curso avalia | Nenhuma, mas o rascunho órfão aparece no Django admin; nada a fazer |
@@ -38,8 +38,20 @@ Regras da avaliação: só finaliza depois do prazo de entrega da equipe (com a 
 | P10 | Projeto com desafio invalidado (curso sem representante) | Sem desafio, nenhum professor tem vínculo; sem entrega válida, a etapa vira zero (`apply_zero_scores`) | Sistema | Nenhuma: comportamento coerente |
 | P11 | Equipe enviou nova versão depois de o professor começar o rascunho | O rascunho continua; a finalização só abre depois do prazo da equipe, então ele avalia a versão válida | Sistema | Nenhuma |
 
+### Passo a passo: estender o prazo de avaliação (P1 e P2)
+
+Quando um professor perde o prazo, ou uma prorrogação de equipe passa do prazo de avaliação:
+
+1. No Django admin, abra **Etapas** e a etapa pontuada em questão.
+2. Altere **só** o campo `evaluation_ends_at` para a nova data. O formulário mostra todos os campos da etapa (edição publicada continua ajustável no admin, #128): não mexa em datas de entrega, pontuação nem campos de entrega.
+3. Salve e avise o professor.
+
+O que muda: quem ainda tem rascunho, ou não começou, pode finalizar até a nova data. O que não muda: avaliações já finalizadas, notas definitivas, prazo de entrega das equipes. A data nova aparece no painel do aluno e na página pública. Se os resultados da edição já tiverem sido calculados, recalcule depois que as notas pendentes ficarem definitivas.
+
+Se o formulário inteiro preocupar, uma ação "Estender prazo de avaliação" na lista de etapas, só com a data, resolve sem mudar o contrato (não implementada).
+
 ## Ordem sugerida
 
-1. Feito na #304: P6, P8 e P9. P1 decidido como está.
-2. Decisões de contrato: A1/P2 (datas da etapa publicada), A3/P7 (reabrir avaliação), A2, A4, A5.
+1. Feito na #304: P6, P8 e P9. P1 e P2 decididos como estão (Django admin).
+2. Decisões de contrato: A1 (datas da etapa publicada pelo painel), A3/P7 (reabrir avaliação), A2, A4, A5.
 3. P4: alerta ao admin de curso sem professor ativo.
