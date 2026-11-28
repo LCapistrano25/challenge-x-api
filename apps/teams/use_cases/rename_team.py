@@ -27,7 +27,7 @@ def rename_team(*, actor: User, team_id: int, name: str) -> Team:
         raise TeamNotFound("Equipe não encontrada.")
     ensure_actor_is_team_leader(team, actor)
     ensure_team_not_disqualified(team)
-    ensure_formation_period_is_open(team.edition)
+    ensure_formation_period_is_open(team)
 
     name = name.strip()
     if not name:

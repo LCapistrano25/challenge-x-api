@@ -146,6 +146,28 @@ def test_escolher_recusa_fora_do_prazo():
     assert not Project.objects.exists()
 
 
+def test_na_janela_extra_a_equipe_escolhe_o_desafio_de_novo():
+    # Cenário da #319: o representante do curso saiu nas últimas 24h, o desafio
+    # foi invalidado e a equipe ganhou 48h; a etapa já terminou.
+    team = TeamFactory()
+    now = timezone.now()
+    StageFactory(
+        formation=True,
+        edition=team.edition,
+        starts_at=now - timedelta(days=7),
+        ends_at=now - timedelta(hours=1),
+    )
+    team.formation_extended_until = now + timedelta(hours=47)
+    team.save(update_fields=["formation_extended_until"])
+    lider = team.members.get(role=MemberRole.LEADER)
+    desafio = ChallengeFactory(edition=team.edition, course=lider.student.course)
+    ProjectFactory(team=team, challenge=None)
+
+    project = select_challenge(actor=lider.student.user, team=team, challenge=desafio)
+
+    assert project.challenge == desafio
+
+
 def test_escolher_recusa_desafio_de_curso_sem_integrante(team, leader):
     estranho = ChallengeFactory(edition=team.edition)
     with pytest.raises(ChallengeNotEligible):

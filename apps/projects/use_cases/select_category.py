@@ -28,7 +28,7 @@ def select_category(*, actor: User, team: Team, category: Category) -> Project:
     team = Team.objects.select_for_update().select_related("edition").get(pk=team.pk)
 
     ensure_actor_is_team_leader(team, actor)
-    ensure_formation_period_is_open(team.edition)
+    ensure_formation_period_is_open(team)
     ensure_team_has_project(team)
     ensure_category_available(team, category)
 
