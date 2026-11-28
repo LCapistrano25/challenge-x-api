@@ -15,6 +15,7 @@ from apps.editions.models import (
     StageSubmissionField,
 )
 from apps.editions.rules import (
+    courses_short_of_teachers,
     ensure_edition_not_closed,
     ensure_sdg_not_used_by_challenges,
 )
@@ -69,10 +70,35 @@ class EditionAdmin(admin.ModelAdmin):
         return super().has_change_permission(request, obj)
 
 
+class TeachersShortFilter(admin.SimpleListFilter):
+    """Desafios abertos de edição publicada cujo curso ficou sem professores (#317).
+
+    Professor desativado ou desvinculado depois da publicação não é barrado (o
+    acesso precisa cair na hora); este filtro mostra onde vincular outro.
+    """
+
+    title = "professores do curso"
+    parameter_name = "teachers"
+
+    def lookups(self, request, model_admin):
+        return [("short", "Insuficientes")]
+
+    def queryset(self, request, queryset):
+        if self.value() != "short":
+            return queryset
+        ids = []
+        for edition in Edition.objects.filter(status=EditionStatus.PUBLISHED):
+            courses = [course_id for course_id, _ in courses_short_of_teachers(edition)]
+            ids += edition.challenges.filter(
+                active=True, course_id__in=courses
+            ).values_list("pk", flat=True)
+        return queryset.filter(pk__in=ids)
+
+
 @admin.register(Challenge)
 class ChallengeAdmin(admin.ModelAdmin):
     list_display = ("__str__", "edition", "course", "sdg", "active")
-    list_filter = ("edition", "course", "sdg", "active")
+    list_filter = (TeachersShortFilter, "edition", "course", "sdg", "active")
     list_select_related = ("edition", "course", "sdg")
     search_fields = ("description",)
 
