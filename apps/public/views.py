@@ -5,6 +5,7 @@ from rest_framework.generics import ListAPIView
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.editions.enums import EditionStatus
 from apps.editions.models import Edition
 from apps.public.selectors import (
     get_current_edition,
@@ -49,7 +50,11 @@ class EditionWinnersListView(APIView):
     permission_classes = []
 
     def get(self, request, edition_id):
-        edition = get_object_or_404(Edition, id=edition_id)
+        edition = get_object_or_404(
+            Edition,
+            id=edition_id,
+            status=EditionStatus.CLOSED,
+        )
         winners = list_edition_winners(edition)
         return Response(WinnerSerializer(winners, many=True).data)
 
