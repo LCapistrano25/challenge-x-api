@@ -7,6 +7,7 @@ from apps.accounts.rules import ensure_actor_is_admin
 from apps.editions.models import Challenge, Edition
 from apps.editions.rules import (
     ensure_challenge_sdg_is_valid,
+    ensure_course_has_teachers,
     ensure_course_is_active,
     ensure_edition_not_closed,
 )
@@ -31,6 +32,14 @@ def update_challenge(
         ensure_course_is_active(course_id)
     if sdg_id is not None and sdg_id != challenge.sdg_id:
         ensure_challenge_sdg_is_valid(edition.pk, sdg_id)
+    # Só confere o que abre o desafio a um curso: editar a descrição não trava.
+    final_course = course_id if course_id is not None else challenge.course_id
+    final_active = active if active is not None else challenge.active
+    opening = final_course != challenge.course_id or (
+        final_active and not challenge.active
+    )
+    if final_active and opening:
+        ensure_course_has_teachers(edition, final_course)
 
     updates = {
         "course_id": course_id,

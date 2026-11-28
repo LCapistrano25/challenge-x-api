@@ -178,6 +178,7 @@ Os schemas `Certificate`, `CertificateTemplate`, `CertificateTemplateWrite` e o 
 | **Equipe não ativa não é avaliada** | `PUT /api/projects/{project_id}/stages/{stage_id}/evaluation` | Equipe desclassificada ou desfeita: **400 `validation_error`** com `details.team`. Esconda o botão de avaliar para essas equipes na lista do professor. |
 | **Pedido de liderança cancelado pela coordenação** | `GET /api/teacher/leadership-requests` e `GET /api/teams/{team_id}/leadership-requests` | Quando o admin define o líder, o pedido pendente vira `CANCELLED` com `decision_justification` "Liderança definida pela coordenação." Trate `CANCELLED` como encerrado. |
 | **Confirmar antes de finalizar a avaliação** (P7, 28/11) | `PUT /api/projects/{project_id}/stages/{stage_id}/evaluation` com `status: FINALIZED` | Antes de enviar, peça confirmação: "Depois de finalizada, a avaliação não pode ser alterada; só a coordenação corrige." Até lá, o professor salva como rascunho (`DRAFT`) quantas vezes quiser. |
+| **Desafio exige professores no curso** (P4, #317) | `POST /api/admin/editions/{edition_id}/challenges` e `PATCH /api/admin/challenges/{challenge_id}` | Em edição publicada, criar, reativar ou trocar o curso do desafio sem professores ativos suficientes no curso dá **400 `validation_error`** em `details.course_id`. Mostre a mensagem junto do campo de curso. Editar só a descrição não é afetado. |
 
 ---
 

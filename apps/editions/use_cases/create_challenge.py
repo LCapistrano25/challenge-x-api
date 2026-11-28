@@ -7,6 +7,7 @@ from apps.accounts.rules import ensure_actor_is_admin
 from apps.editions.models import Challenge, Edition
 from apps.editions.rules import (
     ensure_challenge_sdg_is_valid,
+    ensure_course_has_teachers,
     ensure_course_is_active,
     ensure_edition_not_closed,
 )
@@ -28,6 +29,8 @@ def create_challenge(
     ensure_edition_not_closed(edition)
     ensure_course_is_active(course_id)
     ensure_challenge_sdg_is_valid(edition.pk, sdg_id)
+    if active:
+        ensure_course_has_teachers(edition, course_id)
     return Challenge.objects.create(
         edition=edition,
         course_id=course_id,

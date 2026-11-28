@@ -185,6 +185,7 @@ paths:
 
         **Regras de negócio:**
         - Mesmas validações do cadastro.
+        - A exigência de professores só se aplica ao trocar o curso ou reativar o desafio; editar a descrição não é barrado (#317).
       x-status: confirmed
       x-requirements:
       - RF05
@@ -1161,6 +1162,7 @@ paths:
         **Regras de negócio:**
         - Curso ativo; ODS ativa e habilitada na edição (400 caso contrário).
         - Permite vários desafios para o mesmo par curso/ODS.
+        - Em edição publicada, desafio ativo exige professores ativos no curso em número ≥ ao min_evaluations das etapas (400 em details.course_id, #317).
       x-status: confirmed
       x-requirements:
       - RF05
