@@ -50,8 +50,28 @@ O que muda: quem ainda tem rascunho, ou não começou, pode finalizar até a nov
 
 Se o formulário inteiro preocupar, uma ação "Estender prazo de avaliação" na lista de etapas, só com a data, resolve sem mudar o contrato (não implementada).
 
+## 3. Aluno
+
+O aluno forma a equipe (cria, convida, pede para entrar, responde, sai), troca o líder (transferência ou pedido ao professor) e, como líder, escolhe desafio e categoria, cadastra os dados do projeto e envia as entregas. Também vê as notas e abre chamados. Levantado em 28/11/2026.
+
+| # | Caso | O que acontece hoje | Quem resolve hoje | Lacuna |
+|---|---|---|---|---|
+| S1 | **Janela extra de formação não deixava escolher o desafio de novo** | O único integrante do curso do desafio sai nas últimas 24h: o desafio é invalidado e a equipe ganha 48h (`formation_extended_until`). As regras de teams aceitavam repor o integrante, mas escolher desafio, categoria e dados do projeto usava só as datas da etapa | Ninguém: a equipe ficava incompleta | **Corrigido (#319):** `ensure_formation_period_is_open` usa a janela da equipe (e exige edição publicada), como em teams. Vale também para renomear a equipe |
+| S2 | Líder some ou é desativado perto do prazo de entrega | Só o líder entrega | Integrantes pedem liderança ao professor; admin usa "Tornar líder da equipe" (#299) | Nenhuma: a ação do admin resolve na hora |
+| S3 | Arquivo errado enviado | Antes do prazo, nova versão (vale a última) | Equipe | Depois do prazo: A2 (prorrogação pelo painel) ou A4 (retirar arquivo) |
+| S4 | Equipe perdeu o prazo de entrega por motivo justo | Entrega recusada | Admin prorroga por equipe no Django admin | A2 |
+| S5 | Aluno quer sair ou trocar de equipe depois da formação | `formation_closed` | Admin pelo cadastro de integrantes no Django admin | Fora do MVP (Art. 18), já decidido |
+| S6 | Equipe marcada incompleta no fim da formação | A situação congela e bloqueia as entregas | Admin edita `situation` à mão no Django admin | Sem ação própria; avaliar uma ação "reclassificar" se acontecer |
+| S7 | Aluno desativado continua integrante | Vínculo ativo; conta para o mínimo | Se for o líder, ver S2 | Nenhuma |
+| S8 | Admin troca o curso de aluno que está em equipe | `update_student` não olha a equipe; o desafio pode ficar sem representante do curso sem ser invalidado | Ninguém | Raro; só registro |
+| S9 | Convites e pedidos de entrada pendentes no fim da formação | Ficam `PENDING`; responder dá `formation_closed` | Ninguém precisa agir | Cosmético: cancelar no fim da formação |
+| S10 | Líder sozinho sai | Equipe desfeita; convites cancelados | Sistema | Nenhuma |
+| S11 | Aluno tenta entrar em duas equipes | Banco e regras barram | Sistema | Nenhuma |
+| S12 | Aluno sem e-mail confirmado ou inativo recebe convite | Recusado (404) | Sistema | Nenhuma |
+
 ## Ordem sugerida
 
 1. Feito na #304: P6, P8 e P9. P1, P2 e P7 decididos como estão.
 2. Decisões de contrato: A1 (datas da etapa publicada pelo painel), A3 (admin reabrir avaliação), A2, A4, A5.
 3. P4 corrigido na #317 (trava no desafio e filtro no Django admin).
+4. Alunos: S1 corrigido na #319. S6 e S9 viram ajuste pequeno se acontecerem; S3 e S4 dependem de A2 e A4.

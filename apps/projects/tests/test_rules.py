@@ -8,7 +8,7 @@ from django.utils import timezone
 from apps.accounts.enums import UserRole
 from apps.accounts.factories import StudentFactory, UserFactory
 from apps.core.factories import CourseFactory
-from apps.editions.enums import FieldKind, StageKind
+from apps.editions.enums import EditionStatus, FieldKind, StageKind
 from apps.editions.factories import (
     CategoryFactory,
     ChallengeFactory,
@@ -122,30 +122,30 @@ def formation(edition, start, end):
 
 def test_prazo_aberto_passa(team):
     formation(team.edition, -timedelta(days=1), timedelta(days=1))
-    ensure_formation_period_is_open(team.edition)
+    ensure_formation_period_is_open(team)
 
 
 def test_prazo_que_ainda_nao_comecou_esta_fechado(team):
     formation(team.edition, timedelta(days=1), timedelta(days=2))
     with pytest.raises(FormationClosed):
-        ensure_formation_period_is_open(team.edition)
+        ensure_formation_period_is_open(team)
 
 
 def test_prazo_encerrado_esta_fechado(team):
     formation(team.edition, -timedelta(days=2), -timedelta(days=1))
     with pytest.raises(FormationClosed):
-        ensure_formation_period_is_open(team.edition)
+        ensure_formation_period_is_open(team)
 
 
 def test_sem_etapa_de_formacao_esta_fechado(team):
     with pytest.raises(FormationClosed):
-        ensure_formation_period_is_open(team.edition)
+        ensure_formation_period_is_open(team)
 
 
 def test_etapa_de_formacao_de_outra_edicao_nao_vale(team):
     formation(EditionFactory(), -timedelta(days=1), timedelta(days=1))
     with pytest.raises(FormationClosed):
-        ensure_formation_period_is_open(team.edition)
+        ensure_formation_period_is_open(team)
 
 
 def test_etapa_que_nao_e_de_formacao_nao_vale(team):
@@ -156,7 +156,29 @@ def test_etapa_que_nao_e_de_formacao_nao_vale(team):
         ends_at=now + timedelta(days=1),
     )
     with pytest.raises(FormationClosed):
-        ensure_formation_period_is_open(team.edition)
+        ensure_formation_period_is_open(team)
+
+
+def test_janela_extra_da_equipe_mantem_a_formacao_aberta(team):
+    # Etapa encerrada, mas a equipe ganhou 48h para repor a vaga (#319).
+    formation(team.edition, -timedelta(days=2), -timedelta(hours=1))
+    team.formation_extended_until = timezone.now() + timedelta(hours=47)
+    ensure_formation_period_is_open(team)
+
+
+def test_janela_extra_vencida_esta_fechada(team):
+    formation(team.edition, -timedelta(days=4), -timedelta(hours=50))
+    team.formation_extended_until = timezone.now() - timedelta(hours=1)
+    with pytest.raises(FormationClosed):
+        ensure_formation_period_is_open(team)
+
+
+def test_edicao_nao_publicada_esta_fechada(team):
+    formation(team.edition, -timedelta(days=1), timedelta(days=1))
+    team.edition.status = EditionStatus.SETUP
+    team.edition.save(update_fields=["status"])
+    with pytest.raises(FormationClosed):
+        ensure_formation_period_is_open(team)
 
 
 # Desafio elegível (RF29)
