@@ -27,19 +27,51 @@ Regras da avaliação: só finaliza depois do prazo de entrega da equipe (com a 
 | # | Caso | O que acontece hoje | Quem resolve hoje | Lacuna |
 |---|---|---|---|---|
 | P1 | **Prorrogação da equipe passa do prazo de avaliação** | `ensure_extension_after_stage_end` só exige depois do fim da etapa. Se a prorrogação termina depois de `evaluation_ends_at`, o professor nunca consegue finalizar: antes do prazo da equipe recusa, depois passa do prazo de avaliação. A nota fica pendente e trava os finalistas | Admin estendendo `evaluation_ends_at` da etapa no Django admin (vale para todas as equipes) | **Decidido (28/11): fica como está.** O admin estende o `evaluation_ends_at` da etapa no Django admin quando conceder prorrogação longa |
-| P2 | Professor perdeu o prazo de avaliação | Não finaliza mais; a nota fica pendente | Admin estende `evaluation_ends_at` da etapa no Django admin | Não há prazo de avaliação por professor ou por projeto; a extensão vale para todos. Rota se o painel precisar (junto da A1) |
+| P2 | Professor perdeu o prazo de avaliação | Não finaliza mais; a nota fica pendente | Admin estende `evaluation_ends_at` da etapa no Django admin (passo a passo abaixo) | **Decidido (28/11): fica como está, sem rota.** Estender a etapa inteira é seguro: o prazo só controla até quando se finaliza; avaliação finalizada continua imutável e nenhuma nota definitiva muda |
 | P3 | Professor finalizou com nota errada | Avaliação imutável | Admin retifica item por item (rota existe, com histórico) | Nenhuma, se a retificação bastar. Se o professor tiver que refazer tudo, ver A3 |
-| P4 | Curso sem professor ativo (saiu, desativado, sem vínculo) | Ninguém avalia os projetos do curso; nota pendente; pedidos de liderança das equipes ficam parados | Admin vincula outro professor ao curso (rota de professores do admin) | Nenhum aviso ao admin de curso sem professor ativo. Avaliar um alerta no painel |
+| P4 | Curso sem professor ativo (saiu, desativado, sem vínculo) | Ninguém avalia os projetos do curso; nota pendente; pedidos de liderança das equipes ficam parados | Admin vincula outro professor ao curso (rota de professores do admin) | **Corrigido (#317):** desafio criado, reativado ou com curso trocado numa edição publicada exige professores suficientes no curso (400 em `details.course_id`). Desativar ou desvincular professor não é barrado (o acesso cai na hora); o filtro "professores do curso: Insuficientes" na lista de desafios do Django admin mostra onde vincular outro |
 | P5 | Professor desligado no meio da etapa, com rascunho | O rascunho fica e não conta; as avaliações já finalizadas continuam valendo na média | Outro professor do curso avalia | Nenhuma, mas o rascunho órfão aparece no Django admin; nada a fazer |
 | P6 | `min_evaluations` maior que o número de professores do curso | A nota nunca chega a definitiva; trava os finalistas | Admin baixaria o mínimo, mas a etapa publicada só muda pelo Django admin | **Corrigido (#304):** publicar exige professores ativos suficientes em cada curso com desafio (pendência `teachers`). Professor desligado depois da publicação continua sem aviso (ver P4) |
-| P7 | Professor quer corrigir antes do prazo uma avaliação que já finalizou | Imutável | Admin retifica | Decidir se o professor pode reabrir a própria avaliação até `evaluation_ends_at` (seria a A3 com o professor como ator) |
+| P7 | Professor quer corrigir uma avaliação que já finalizou | Imutável. Antes de finalizar, o rascunho pode ser alterado à vontade, até o prazo de avaliação | Admin retifica item por item, com histórico | **Decidido (28/11): fica como está.** Reabrir mudaria uma nota que a equipe já pode estar vendo (a nota aparece assim que fica definitiva, antes do fim do prazo). O front pede confirmação antes de finalizar |
 | P8 | Pedido de liderança parado (professor não responde) | Fica `PENDING` sem prazo | Admin usa "Tornar líder da equipe" no Django admin, mas o pedido continua `PENDING` | **Corrigido (#304):** "Tornar líder da equipe" cancela o pedido pendente da equipe, com a justificativa registrada |
 | P9 | Professor avalia projeto de equipe desclassificada | `evaluate_submission` não confere o status da equipe; a nota é gravada, mas o projeto já está fora dos finalistas e do ranking | Ninguém precisa agir | **Corrigido (#304):** avaliação de equipe desclassificada ou desfeita é recusada (400 `validation_error`, `details.team`) |
 | P10 | Projeto com desafio invalidado (curso sem representante) | Sem desafio, nenhum professor tem vínculo; sem entrega válida, a etapa vira zero (`apply_zero_scores`) | Sistema | Nenhuma: comportamento coerente |
 | P11 | Equipe enviou nova versão depois de o professor começar o rascunho | O rascunho continua; a finalização só abre depois do prazo da equipe, então ele avalia a versão válida | Sistema | Nenhuma |
 
+### Passo a passo: estender o prazo de avaliação (P1 e P2)
+
+Quando um professor perde o prazo, ou uma prorrogação de equipe passa do prazo de avaliação:
+
+1. No Django admin, abra **Etapas** e a etapa pontuada em questão.
+2. Altere **só** o campo `evaluation_ends_at` para a nova data. O formulário mostra todos os campos da etapa (edição publicada continua ajustável no admin, #128): não mexa em datas de entrega, pontuação nem campos de entrega.
+3. Salve e avise o professor.
+
+O que muda: quem ainda tem rascunho, ou não começou, pode finalizar até a nova data. O que não muda: avaliações já finalizadas, notas definitivas, prazo de entrega das equipes. A data nova aparece no painel do aluno e na página pública. Se os resultados da edição já tiverem sido calculados, recalcule depois que as notas pendentes ficarem definitivas.
+
+Se o formulário inteiro preocupar, uma ação "Estender prazo de avaliação" na lista de etapas, só com a data, resolve sem mudar o contrato (não implementada).
+
+## 3. Aluno
+
+O aluno forma a equipe (cria, convida, pede para entrar, responde, sai), troca o líder (transferência ou pedido ao professor) e, como líder, escolhe desafio e categoria, cadastra os dados do projeto e envia as entregas. Também vê as notas e abre chamados. Levantado em 28/11/2026.
+
+| # | Caso | O que acontece hoje | Quem resolve hoje | Lacuna |
+|---|---|---|---|---|
+| S1 | **Janela extra de formação não deixava escolher o desafio de novo** | O único integrante do curso do desafio sai nas últimas 24h: o desafio é invalidado e a equipe ganha 48h (`formation_extended_until`). As regras de teams aceitavam repor o integrante, mas escolher desafio, categoria e dados do projeto usava só as datas da etapa | Ninguém: a equipe ficava incompleta | **Corrigido (#319):** `ensure_formation_period_is_open` usa a janela da equipe (e exige edição publicada), como em teams. Vale também para renomear a equipe |
+| S2 | Líder some ou é desativado perto do prazo de entrega | Só o líder entrega | Integrantes pedem liderança ao professor; admin usa "Tornar líder da equipe" (#299) | Nenhuma: a ação do admin resolve na hora |
+| S3 | Arquivo errado enviado | Antes do prazo, nova versão (vale a última) | Equipe | Depois do prazo: A2 (prorrogação pelo painel) ou A4 (retirar arquivo) |
+| S4 | Equipe perdeu o prazo de entrega por motivo justo | Entrega recusada | Admin prorroga por equipe no Django admin | A2 |
+| S5 | Aluno quer sair ou trocar de equipe depois da formação | `formation_closed` | Admin pelo cadastro de integrantes no Django admin | Fora do MVP (Art. 18), já decidido |
+| S6 | Equipe marcada incompleta no fim da formação | A situação congela e bloqueia as entregas | Admin edita `situation` à mão no Django admin | Sem ação própria; avaliar uma ação "reclassificar" se acontecer |
+| S7 | Aluno desativado continua integrante | Vínculo ativo; conta para o mínimo | Se for o líder, ver S2 | Nenhuma |
+| S8 | Admin troca o curso de aluno que está em equipe | `update_student` não olha a equipe; o desafio pode ficar sem representante do curso sem ser invalidado | Ninguém | Raro; só registro |
+| S9 | Convites e pedidos de entrada pendentes no fim da formação | Ficam `PENDING`; responder dá `formation_closed` | Ninguém precisa agir | Cosmético: cancelar no fim da formação |
+| S10 | Líder sozinho sai | Equipe desfeita; convites cancelados | Sistema | Nenhuma |
+| S11 | Aluno tenta entrar em duas equipes | Banco e regras barram | Sistema | Nenhuma |
+| S12 | Aluno sem e-mail confirmado ou inativo recebe convite | Recusado (404) | Sistema | Nenhuma |
+
 ## Ordem sugerida
 
-1. Feito na #304: P6, P8 e P9. P1 decidido como está.
-2. Decisões de contrato: A1/P2 (datas da etapa publicada), A3/P7 (reabrir avaliação), A2, A4, A5.
-3. P4: alerta ao admin de curso sem professor ativo.
+1. Feito na #304: P6, P8 e P9. P1, P2 e P7 decididos como estão.
+2. Decisões de contrato: A1 (datas da etapa publicada pelo painel), A3 (admin reabrir avaliação), A2, A4, A5.
+3. P4 corrigido na #317 (trava no desafio e filtro no Django admin).
+4. Alunos: S1 corrigido na #319. S6 e S9 viram ajuste pequeno se acontecerem; S3 e S4 dependem de A2 e A4.

@@ -37,7 +37,7 @@ def save_project_details(
     team = Team.objects.select_for_update().select_related("edition").get(pk=team.pk)
 
     ensure_actor_is_team_leader(team, actor)
-    ensure_formation_period_is_open(team.edition)
+    ensure_formation_period_is_open(team)
 
     project = Project.objects.filter(team=team).first()
     if project is None:

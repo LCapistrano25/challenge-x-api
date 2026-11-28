@@ -125,7 +125,8 @@ def test_vencedores_so_de_edicao_encerrada(api_client):
 
     response = api_client.get(f"/api/public/editions/{edition.id}/winners")
 
-    assert response.json() == []
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"
 
 
 def test_vencedores_de_edicao_inexistente_responde_404(api_client):

@@ -125,6 +125,53 @@ def ensure_course_is_active(course_id: int) -> None:
         raise ValidationError({"course_id": "Curso inválido."})
 
 
+def teachers_needed(edition) -> int:
+    """Professores por curso para a nota ficar definitiva: o maior min_evaluations."""
+    stages = edition.stages.filter(scored=True)
+    return max((stage.min_evaluations for stage in stages), default=0)
+
+
+def courses_short_of_teachers(edition, course_ids=None) -> list[tuple[int, str]]:
+    """Cursos com desafio ativo sem professores ativos suficientes (#304, #317)."""
+    needed = teachers_needed(edition)
+    if not needed:
+        return []
+    links = apps.get_model("accounts", "TeacherCourse").objects.filter(
+        active=True, teacher__user__is_active=True
+    )
+    if course_ids is None:
+        rows = (
+            edition.challenges.filter(active=True, course__active=True)
+            .values_list("course_id", "course__name")
+            .distinct()
+        )
+    else:
+        rows = apps.get_model("core", "Course").objects.filter(pk__in=course_ids)
+        rows = rows.values_list("pk", "name")
+    short = [
+        (course_id, name)
+        for course_id, name in rows
+        if links.filter(course_id=course_id).count() < needed
+    ]
+    return sorted(short, key=lambda row: row[1])
+
+
+def ensure_course_has_teachers(edition, course_id: int) -> None:
+    """Desafio novo ou reativado em edição publicada exige professores no curso (#317).
+
+    Em configuração quem confere é a publicação; encerrada não aceita alteração.
+    """
+    if edition.status != EditionStatus.PUBLISHED:
+        return
+    if courses_short_of_teachers(edition, course_ids=[course_id]):
+        raise ValidationError(
+            {
+                "course_id": f"Vincule ao menos {teachers_needed(edition)} "
+                "professor(es) ativo(s) ao curso antes de abrir o desafio."
+            }
+        )
+
+
 def ensure_edition_ready_for_publication(edition) -> None:
     """Exige a configuração mínima da edição (RF09, INT-01, INT-02)."""
     if edition.status != EditionStatus.SETUP:
@@ -157,26 +204,12 @@ def ensure_edition_ready_for_publication(edition) -> None:
     if any(not stage.criterion_links.exists() for stage in stages):
         pending["stage_criteria"] = "Vincule critérios a cada etapa pontuada."
     # Sem professores suficientes a nota fica pendente e trava os finalistas (#304).
-    needed = max((stage.min_evaluations for stage in stages), default=0)
-    if needed:
-        links = apps.get_model("accounts", "TeacherCourse").objects.filter(
-            active=True, teacher__user__is_active=True
+    short = courses_short_of_teachers(edition)
+    if short:
+        pending["teachers"] = (
+            f"Vincule ao menos {teachers_needed(edition)} professor(es) ativo(s) a "
+            f"cada curso com desafio: {', '.join(name for _, name in short)}."
         )
-        courses = (
-            edition.challenges.filter(active=True, course__active=True)
-            .values_list("course_id", "course__name")
-            .distinct()
-        )
-        short = sorted(
-            name
-            for course_id, name in courses
-            if links.filter(course_id=course_id).count() < needed
-        )
-        if short:
-            pending["teachers"] = (
-                f"Vincule ao menos {needed} professor(es) ativo(s) a cada curso com "
-                f"desafio: {', '.join(short)}."
-            )
 
     if pending:
         raise PublicationRequirementsNotMet(pending)

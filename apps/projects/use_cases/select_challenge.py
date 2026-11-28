@@ -27,7 +27,7 @@ def select_challenge(*, actor: User, team: Team, challenge: Challenge) -> Projec
     team = Team.objects.select_for_update().select_related("edition").get(pk=team.pk)
 
     ensure_actor_is_team_leader(team, actor)
-    ensure_formation_period_is_open(team.edition)
+    ensure_formation_period_is_open(team)
     ensure_challenge_eligible(team, challenge)
 
     project, _ = Project.objects.get_or_create(

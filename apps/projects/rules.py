@@ -105,13 +105,16 @@ def ensure_actor_is_team_leader(team, actor) -> None:
         raise NotTeamLeader()
 
 
-def ensure_formation_period_is_open(edition) -> None:
-    """Exige prazo de formação aberto; sem etapa de formação, está fechado (RF29)."""
-    now = timezone.now()
-    stages = apps.get_model("editions", "Stage").objects
-    if not stages.filter(
-        edition=edition, kind=StageKind.FORMATION, starts_at__lte=now, ends_at__gte=now
-    ).exists():
+def ensure_formation_period_is_open(team) -> None:
+    """Exige a formação aberta para a equipe: etapa ou janela extra (RF29, #319).
+
+    A mesma regra de teams: sem ela a equipe que ganhou a janela extra repunha o
+    integrante, mas não escolhia o desafio de novo. Só edição publicada (#301).
+    """
+    # Import aqui: teams importa de projects (invalidar o desafio ao sair).
+    from apps.teams.rules import is_formation_open_for_team
+
+    if not is_formation_open_for_team(team):
         raise FormationClosed()
 
 

@@ -965,10 +965,11 @@ op("get", "/api/admin/editions/{edition_id}/challenges", "editionsListChallenges
 op("post", "/api/admin/editions/{edition_id}/challenges", "editionsCreateChallenge", "editions", "Cadastrar desafio", ["RF05"], ["ADMIN"],
    "Cadastra um desafio vinculado a exatamente um curso e uma ODS.", params=["EditionId"], body=ref("ChallengeCreate"), ok=ref("Challenge"),
    ok_code="201", ok_desc="Desafio criado.", errs=["404"],
-   rules=["Curso ativo; ODS ativa e habilitada na edição (400 caso contrário).", "Permite vários desafios para o mesmo par curso/ODS."], conflicts=[CLOSED])
+   rules=["Curso ativo; ODS ativa e habilitada na edição (400 caso contrário).", "Permite vários desafios para o mesmo par curso/ODS.",
+          "Em edição publicada, desafio ativo exige professores ativos no curso em número ≥ ao min_evaluations das etapas (400 em details.course_id, #317)."], conflicts=[CLOSED])
 op("patch", "/api/admin/challenges/{challenge_id}", "editionsUpdateChallenge", "editions", "Atualizar desafio", ["RF05"], ["ADMIN"],
    "Edita dados e status do desafio.", params=["ChallengeId"], body=ref("ChallengeUpdate"), ok=ref("Challenge"), errs=["404"],
-   rules=["Mesmas validações do cadastro."], conflicts=[CLOSED])
+   rules=["Mesmas validações do cadastro.", "A exigência de professores só se aplica ao trocar o curso ou reativar o desafio; editar a descrição não é barrado (#317)."], conflicts=[CLOSED])
 op("get", "/api/admin/editions/{edition_id}/categories", "editionsListCategories", "editions", "Listar categorias da edição", ["RF49"], ["ADMIN"],
    "Lista as categorias.", params=["EditionId"], ok=arr(ref("Category")), errs=["404"])
 op("post", "/api/admin/editions/{edition_id}/categories", "editionsCreateCategory", "editions", "Cadastrar categoria", ["RF49"], ["ADMIN"],
