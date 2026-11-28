@@ -32,7 +32,7 @@ Regras da avaliação: só finaliza depois do prazo de entrega da equipe (com a 
 | P4 | Curso sem professor ativo (saiu, desativado, sem vínculo) | Ninguém avalia os projetos do curso; nota pendente; pedidos de liderança das equipes ficam parados | Admin vincula outro professor ao curso (rota de professores do admin) | Nenhum aviso ao admin de curso sem professor ativo. Avaliar um alerta no painel |
 | P5 | Professor desligado no meio da etapa, com rascunho | O rascunho fica e não conta; as avaliações já finalizadas continuam valendo na média | Outro professor do curso avalia | Nenhuma, mas o rascunho órfão aparece no Django admin; nada a fazer |
 | P6 | `min_evaluations` maior que o número de professores do curso | A nota nunca chega a definitiva; trava os finalistas | Admin baixaria o mínimo, mas a etapa publicada só muda pelo Django admin | **Corrigido (#304):** publicar exige professores ativos suficientes em cada curso com desafio (pendência `teachers`). Professor desligado depois da publicação continua sem aviso (ver P4) |
-| P7 | Professor quer corrigir antes do prazo uma avaliação que já finalizou | Imutável | Admin retifica | Decidir se o professor pode reabrir a própria avaliação até `evaluation_ends_at` (seria a A3 com o professor como ator) |
+| P7 | Professor quer corrigir uma avaliação que já finalizou | Imutável. Antes de finalizar, o rascunho pode ser alterado à vontade, até o prazo de avaliação | Admin retifica item por item, com histórico | **Decidido (28/11): fica como está.** Reabrir mudaria uma nota que a equipe já pode estar vendo (a nota aparece assim que fica definitiva, antes do fim do prazo). O front pede confirmação antes de finalizar |
 | P8 | Pedido de liderança parado (professor não responde) | Fica `PENDING` sem prazo | Admin usa "Tornar líder da equipe" no Django admin, mas o pedido continua `PENDING` | **Corrigido (#304):** "Tornar líder da equipe" cancela o pedido pendente da equipe, com a justificativa registrada |
 | P9 | Professor avalia projeto de equipe desclassificada | `evaluate_submission` não confere o status da equipe; a nota é gravada, mas o projeto já está fora dos finalistas e do ranking | Ninguém precisa agir | **Corrigido (#304):** avaliação de equipe desclassificada ou desfeita é recusada (400 `validation_error`, `details.team`) |
 | P10 | Projeto com desafio invalidado (curso sem representante) | Sem desafio, nenhum professor tem vínculo; sem entrega válida, a etapa vira zero (`apply_zero_scores`) | Sistema | Nenhuma: comportamento coerente |
@@ -52,6 +52,6 @@ Se o formulário inteiro preocupar, uma ação "Estender prazo de avaliação" n
 
 ## Ordem sugerida
 
-1. Feito na #304: P6, P8 e P9. P1 e P2 decididos como estão (Django admin).
-2. Decisões de contrato: A1 (datas da etapa publicada pelo painel), A3/P7 (reabrir avaliação), A2, A4, A5.
+1. Feito na #304: P6, P8 e P9. P1, P2 e P7 decididos como estão.
+2. Decisões de contrato: A1 (datas da etapa publicada pelo painel), A3 (admin reabrir avaliação), A2, A4, A5.
 3. P4: alerta ao admin de curso sem professor ativo.
