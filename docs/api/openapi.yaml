@@ -3365,7 +3365,7 @@ paths:
 
         **Regras de negócio:**
         - Mesmas validações do cadastro.
-        - Congelada após a publicação; prorrogação individual é escopo do RF14 (P-21).
+        - Congelada após a publicação; o prazo é adiado por POST /api/admin/stages/{stage_id}/deadline-extensions e a prorrogação individual é escopo do RF14 (P-21).
 
         **Pendências relacionadas (api-pendencias.md):** P-21
       x-status: proposed
@@ -3585,6 +3585,99 @@ paths:
                     error:
                       code: edition_closed
                       message: A edição está encerrada e não pode ser alterada.
+                      details: null
+  /api/admin/stages/{stage_id}/deadline-extensions:
+    post:
+      tags:
+      - editions
+      operationId: editionsExtendStageDeadline
+      summary: Adiar o prazo de uma etapa publicada
+      description: |-
+        Adia o prazo da etapa para todas as equipes, antes de ele vencer, e grava o adiamento no histórico.
+
+        **Requisitos:** RF07, RF14
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Só edição publicada (409 edition_not_published; em configuração use o PATCH da etapa).
+        - Só enquanto o fim das entregas atual não venceu (409 stage_deadline_closed).
+        - Só adia: ends_at e evaluation_ends_at precisam ser depois dos atuais (400 validation_error).
+        - O fim da avaliação, novo ou atual, precisa ser depois do novo fim das entregas (400 em details.evaluation_ends_at); etapa não pontuada não recebe evaluation_ends_at.
+        - Justificativa obrigatória. Pode haver mais de um adiamento por etapa.
+        - O administrador (granted_by) e a data (granted_at) vêm da sessão e do servidor, nunca do corpo.
+      x-status: confirmed
+      x-requirements:
+      - RF07
+      - RF14
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/StageId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StageDeadlineExtensionWrite'
+            example:
+              ends_at: '2026-04-27T23:59:00Z'
+              evaluation_ends_at: '2026-05-04T23:59:00Z'
+              reason: Mudança no calendário acadêmico.
+      responses:
+        '201':
+          description: Prazo adiado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StageDeadlineExtension'
+              example:
+                id: 2
+                stage_id: 7
+                previous_ends_at: '2026-04-22T23:59:00Z'
+                ends_at: '2026-04-27T23:59:00Z'
+                previous_evaluation_ends_at: '2026-04-29T23:59:00Z'
+                evaluation_ends_at: '2026-05-04T23:59:00Z'
+                reason: Mudança no calendário acadêmico.
+                granted_by: 1
+                granted_at: '2026-04-10T14:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito com uma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                edition_not_published:
+                  summary: Somente edições publicadas têm o prazo adiado por esta rota.
+                  value:
+                    error:
+                      code: edition_not_published
+                      message: Somente edições publicadas têm o prazo adiado por esta rota.
+                      details: null
+                edition_closed:
+                  summary: A edição está encerrada e não pode ser alterada.
+                  value:
+                    error:
+                      code: edition_closed
+                      message: A edição está encerrada e não pode ser alterada.
+                      details: null
+                stage_deadline_closed:
+                  summary: O prazo da etapa já venceu e não pode ser adiado.
+                  value:
+                    error:
+                      code: stage_deadline_closed
+                      message: O prazo da etapa já venceu e não pode ser adiado.
                       details: null
   /api/admin/students:
     get:
@@ -4315,7 +4408,7 @@ paths:
         - Uma prorrogação por projeto e etapa; a segunda recebe 409 deadline_extension_already_granted.
         - O novo prazo precisa ser depois do fim da etapa e a etapa, da edição do projeto (400 validation_error).
         - Justificativa obrigatória.
-        - Vale só para esta equipe; os envios e a nota zero passam a usar o novo prazo.
+        - Vale só para esta equipe; vale o maior entre o prazo da etapa e a prorrogação, para os envios, a avaliação e a nota zero.
         - Equipe sem projeto, equipe ou etapa inexistente: 404. Edição encerrada não aceita (RN33).
         - O administrador (granted_by) e a data (granted_at) vêm da sessão e do servidor, nunca do corpo.
 
@@ -11034,6 +11127,93 @@ components:
           description: Quando informado, substitui o conjunto de campos da etapa.
       additionalProperties: false
       minProperties: 1
+    StageDeadlineExtensionWrite:
+      type: object
+      properties:
+        ends_at:
+          type: string
+          description: Novo fim das entregas; precisa ser depois do atual.
+          format: date-time
+          examples:
+          - '2026-04-27T23:59:00Z'
+        evaluation_ends_at:
+          type:
+          - string
+          - 'null'
+          description: Novo fim da avaliação; só em etapa pontuada e depois do atual. Omitido ou nulo, o atual é mantido.
+          format: date-time
+          examples:
+          - '2026-05-04T23:59:00Z'
+        reason:
+          type: string
+          description: Justificativa do adiamento (obrigatória, sem ser só espaços).
+          minLength: 1
+          examples:
+          - Mudança no calendário acadêmico.
+      required:
+      - ends_at
+      - reason
+      additionalProperties: false
+    StageDeadlineExtension:
+      type: object
+      description: Adiamento gravado; é o histórico da mudança de prazo e não se altera nem se apaga.
+      properties:
+        id:
+          type: integer
+          examples:
+          - 2
+        stage_id:
+          type: integer
+          examples:
+          - 7
+        previous_ends_at:
+          type: string
+          format: date-time
+          examples:
+          - '2026-04-22T23:59:00Z'
+        ends_at:
+          type: string
+          format: date-time
+          examples:
+          - '2026-04-27T23:59:00Z'
+        previous_evaluation_ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          examples:
+          - '2026-04-29T23:59:00Z'
+        evaluation_ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          examples:
+          - '2026-05-04T23:59:00Z'
+        reason:
+          type: string
+          examples:
+          - Mudança no calendário acadêmico.
+        granted_by:
+          type: integer
+          description: Id do administrador.
+          examples:
+          - 1
+        granted_at:
+          type: string
+          format: date-time
+          examples:
+          - '2026-04-10T14:30:00Z'
+      required:
+      - id
+      - stage_id
+      - previous_ends_at
+      - ends_at
+      - previous_evaluation_ends_at
+      - evaluation_ends_at
+      - reason
+      - granted_by
+      - granted_at
     StageCriterion:
       type: object
       properties:
