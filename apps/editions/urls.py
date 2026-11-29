@@ -10,6 +10,11 @@ urlpatterns = [
     ),
     path("stages/<int:stage_id>", views.StageDetailView.as_view(), name="stage-detail"),
     path(
+        "stages/<int:stage_id>/deadline-extensions",
+        views.StageDeadlineExtensionView.as_view(),
+        name="stage-deadline-extensions",
+    ),
+    path(
         "stages/<int:stage_id>/criteria",
         views.StageCriteriaView.as_view(),
         name="stage-criteria",

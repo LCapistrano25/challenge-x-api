@@ -380,6 +380,19 @@ SC["StageUpdate"] = obj({
     "max_score": nul(DEC(ex="3.00")), "min_evaluations": INT(ex=2, minimum=1),
     "submission_fields": arr(ref("DeliverableFieldWrite"), description="Quando informado, substitui o conjunto de campos da etapa."),
 }, desc="Ao menos um campo deve ser informado.", strict=True, minProperties=1)
+SC["StageDeadlineExtensionWrite"] = obj({
+    "ends_at": DT("Novo fim das entregas; precisa ser depois do atual.", "2026-04-27T23:59:00Z"),
+    "evaluation_ends_at": nul(DT("Novo fim da avaliação; só em etapa pontuada e depois do atual. Omitido ou nulo, o atual é mantido.", "2026-05-04T23:59:00Z")),
+    "reason": TXT("Justificativa do adiamento (obrigatória, sem ser só espaços).", "Mudança no calendário acadêmico.", minLength=1),
+}, ["ends_at", "reason"], strict=True)
+SC["StageDeadlineExtension"] = obj({
+    "id": INT(ex=2), "stage_id": INT(ex=7),
+    "previous_ends_at": DT(ex="2026-04-22T23:59:00Z"), "ends_at": DT(ex="2026-04-27T23:59:00Z"),
+    "previous_evaluation_ends_at": nul(DT(ex="2026-04-29T23:59:00Z")), "evaluation_ends_at": nul(DT(ex="2026-05-04T23:59:00Z")),
+    "reason": TXT(ex="Mudança no calendário acadêmico."),
+    "granted_by": INT("Id do administrador.", 1), "granted_at": DT(ex="2026-04-10T14:30:00Z"),
+}, ["id", "stage_id", "previous_ends_at", "ends_at", "previous_evaluation_ends_at", "evaluation_ends_at", "reason", "granted_by", "granted_at"],
+    desc="Adiamento gravado; é o histórico da mudança de prazo e não se altera nem se apaga.")
 SC["StageCriterion"] = obj({"id": INT(ex=51), "criterion": obj({"id": INT(ex=21), "name": STR(ex="Inovação")}, ["id", "name"]), "max_score": DEC("Pontuação máxima do critério na etapa. Padrão 10 (escala do Quadro 1); funciona como peso, sem somar o valor da etapa (D-02).", "10.00")},
                            ["id", "criterion", "max_score"])
 SC["StageCriteriaUpdate"] = obj({"items": arr(obj({"criterion_id": INT(ex=21), "max_score": DEC("Pontuação máxima do critério na etapa. Padrão 10 (escala do Quadro 1); funciona como peso, sem somar o valor da etapa (D-02).", "10.00")}, ["criterion_id", "max_score"], strict=True),
@@ -1008,8 +1021,20 @@ op("get", "/api/admin/stages/{stage_id}", "editionsGetStage", "editions", "Consu
    params=["StageId"], ok=ref("Stage"), errs=["404"])
 op("patch", "/api/admin/stages/{stage_id}", "editionsUpdateStage", "editions", "Atualizar etapa", ["RF07"], ["ADMIN"],
    "Atualiza a etapa e, opcionalmente, substitui seus campos de entrega.", params=["StageId"], body=ref("StageUpdate"), ok=ref("Stage"), errs=["404"],
-   rules=["Mesmas validações do cadastro.", "Congelada após a publicação; prorrogação individual é escopo do RF14 (P-21)."],
+   rules=["Mesmas validações do cadastro.", "Congelada após a publicação; o prazo é adiado por POST /api/admin/stages/{stage_id}/deadline-extensions e a prorrogação individual é escopo do RF14 (P-21)."],
    conflicts=[("stage_position_taken", "Já existe etapa nesta posição."), FROZEN, CLOSED], pend=["P-21"])
+op("post", "/api/admin/stages/{stage_id}/deadline-extensions", "editionsExtendStageDeadline", "editions", "Adiar o prazo de uma etapa publicada", ["RF07", "RF14"], ["ADMIN"],
+   "Adia o prazo da etapa para todas as equipes, antes de ele vencer, e grava o adiamento no histórico.",
+   params=["StageId"], body=ref("StageDeadlineExtensionWrite"), ok=ref("StageDeadlineExtension"), ok_code="201", ok_desc="Prazo adiado.", errs=["404"],
+   rules=["Só edição publicada (409 edition_not_published; em configuração use o PATCH da etapa).",
+          "Só enquanto o fim das entregas atual não venceu (409 stage_deadline_closed).",
+          "Só adia: ends_at e evaluation_ends_at precisam ser depois dos atuais (400 validation_error).",
+          "O fim da avaliação, novo ou atual, precisa ser depois do novo fim das entregas (400 em details.evaluation_ends_at); etapa não pontuada não recebe evaluation_ends_at.",
+          "Justificativa obrigatória. Pode haver mais de um adiamento por etapa.",
+          "A equipe que já tem prorrogação na etapa não recebe outra, mesmo que o adiamento a ultrapasse.",
+          "O administrador (granted_by) e a data (granted_at) vêm da sessão e do servidor, nunca do corpo."],
+   conflicts=[("edition_not_published", "Somente edições publicadas têm o prazo adiado por esta rota."), CLOSED,
+              ("stage_deadline_closed", "O prazo da etapa já venceu e não pode ser adiado.")])
 op("get", "/api/admin/stages/{stage_id}/criteria", "editionsListStageCriteria", "editions", "Listar critérios da etapa", ["RF08"], ["ADMIN"],
    "Lista a matriz de avaliação da etapa.", params=["StageId"], ok=arr(ref("StageCriterion")), errs=["404"])
 op("put", "/api/admin/stages/{stage_id}/criteria", "editionsSetStageCriteria", "editions", "Definir critérios e pontuações da etapa", ["RF08"], ["ADMIN"],
@@ -1259,7 +1284,7 @@ op("post", "/api/admin/teams/{team_id}/deadline-extensions", "projectsCreateDead
    rules=["Uma prorrogação por projeto e etapa; a segunda recebe 409 deadline_extension_already_granted.",
           "O novo prazo precisa ser depois do fim da etapa e a etapa, da edição do projeto (400 validation_error).",
           "Justificativa obrigatória.",
-          "Vale só para esta equipe; os envios e a nota zero passam a usar o novo prazo.",
+          "Vale só para esta equipe; vale o maior entre o prazo da etapa e a prorrogação, para os envios, a avaliação e a nota zero.",
           "Equipe sem projeto, equipe ou etapa inexistente: 404. Edição encerrada não aceita (RN33).",
           "O administrador (granted_by) e a data (granted_at) vêm da sessão e do servidor, nunca do corpo."],
    conflicts=[("deadline_extension_already_granted", "A equipe já tem prorrogação de prazo nesta etapa."), CLOSED], pend=["P-46"])

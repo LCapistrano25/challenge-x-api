@@ -51,6 +51,8 @@ from apps.editions.serializers import (
     EditionUpdateSerializer,
     StageCriteriaUpdateSerializer,
     StageCriterionSerializer,
+    StageDeadlineExtensionSerializer,
+    StageDeadlineExtensionWriteSerializer,
     StageSerializer,
     StageWriteSerializer,
 )
@@ -65,6 +67,7 @@ from apps.editions.use_cases.create_edition import create_edition
 from apps.editions.use_cases.create_stage import create_stage
 from apps.editions.use_cases.delete_category import delete_category
 from apps.editions.use_cases.delete_criterion import delete_criterion
+from apps.editions.use_cases.extend_stage_deadline import extend_stage_deadline
 from apps.editions.use_cases.link_reviewer_to_edition import link_reviewer_to_edition
 from apps.editions.use_cases.publish_regulation import publish_regulation
 from apps.editions.use_cases.set_edition_sdgs import set_edition_sdgs
@@ -119,6 +122,25 @@ class StageDetailView(APIView):
         )
         stage = stages_with_submission_fields().get(pk=stage.pk)
         return Response(StageSerializer(stage).data)
+
+
+class StageDeadlineExtensionView(APIView):
+    """Adia o prazo de uma etapa publicada (RF07, #333)."""
+
+    permission_classes = [IsAdmin]
+    parser_classes = [JSONParser]
+
+    def post(self, request, stage_id):
+        stage = get_object_or_404(Stage, pk=stage_id)
+        serializer = StageDeadlineExtensionWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        extension = extend_stage_deadline(
+            actor=request.user, stage=stage, **serializer.validated_data
+        )
+        return Response(
+            StageDeadlineExtensionSerializer(extension).data,
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class StageCriteriaView(APIView):

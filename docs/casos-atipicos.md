@@ -10,7 +10,7 @@ Já resolvido sem rota (Django admin, #267 e #301): status e limites da edição
 
 | # | Caso | Hoje | O que falta decidir/implementar |
 |---|---|---|---|
-| A1 | Adiar o prazo de uma etapa para todas as equipes depois de publicar | Só pelo Django admin, editando a etapa. A API recusa (`edition_published`) | Rota no painel para mudar **só as datas** da etapa publicada, ou prorrogação em lote. Decidir qual |
+| A1 | Adiar o prazo de uma etapa para todas as equipes depois de publicar | Rota `POST /api/admin/stages/{stage_id}/deadline-extensions` (e Django admin) | **Corrigido (#333):** antes de o prazo vencer, só adiando, com justificativa e histórico. A equipe com prorrogação fica com o maior dos dois prazos. Prazo já vencido continua só no Django admin |
 | A2 | Prorrogar o prazo de uma equipe pelo painel | Rota `POST /api/admin/teams/{team_id}/deadline-extensions` (e Django admin): uma por projeto e etapa, depois do fim da etapa, com justificativa | **Já atendido** (a rota existe desde 23/11; correção deste levantamento em 29/11). Não implementado: avisar o admin quando a prorrogação passar do prazo de avaliação da etapa (P1) |
 | A3 | Reabrir a avaliação de um professor para ele refazer | Não existe. Só a retificação item por item (`POST /api/admin/evaluations/{id}/rectifications`) | Rota que volta a avaliação a rascunho, com motivo e histórico, e recalcula a nota. Efeito no front: avaliação finalizada pode voltar a rascunho |
 | A4 | Retirar um arquivo entregue (arquivo errado ou impróprio) | Versões são só leitura em todo lugar | Rota que invalida uma versão com motivo, sem apagar (histórico RF31). Efeito no front: versão "retirada" na lista |
@@ -72,6 +72,6 @@ O aluno forma a equipe (cria, convida, pede para entrar, responde, sai), troca o
 ## Ordem sugerida
 
 1. Feito na #304: P6, P8 e P9. P1, P2 e P7 decididos como estão.
-2. Decisões de contrato: A1 (datas da etapa publicada pelo painel), A3 (admin reabrir avaliação), A4, A5. A2 já atendida pela rota.
+2. Decisões de contrato: A3 (admin reabrir avaliação), A4, A5. A1 corrigido na #333; A2 já atendida pela rota.
 3. P4 corrigido na #317 (trava no desafio e filtro no Django admin).
 4. Alunos: S1 corrigido na #319, S8 na #322, S6 e S9 na #324. S4 atendido pela rota da A2; S3 só depende da A4 para retirar o arquivo.
