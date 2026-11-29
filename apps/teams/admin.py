@@ -91,6 +91,8 @@ class TeamAdmin(admin.ModelAdmin):
     list_filter = ("edition", "status", "situation")
     list_select_related = ("edition",)
     search_fields = ("name", "code")
+    # Status só muda pelos casos de uso, com os efeitos junto (#327).
+    readonly_fields = ("status",)
     inlines = (TeamMemberInline,)
     actions = (reinstate_team_action, reclassify_team_action)
 
