@@ -3,7 +3,12 @@ from django.utils import timezone
 
 from apps.editions.enums import StageKind
 from apps.editions.models import Stage
-from apps.teams.enums import TeamSituation, TeamStatus
+from apps.teams.enums import (
+    InvitationStatus,
+    RequestStatus,
+    TeamSituation,
+    TeamStatus,
+)
 from apps.teams.models import Team
 from apps.teams.rules import compute_unmet_requirements, is_formation_open_for_team
 
@@ -51,5 +56,13 @@ def flag_team_status(*, team_id: int) -> Team:
 
     team.situation = TeamSituation.INCOMPLETE if unmet else TeamSituation.COMPLETE
     team.save(update_fields=["situation", "updated_at"])
+
+    # A formação acabou: convite e pedido de entrada não têm mais resposta (#324).
+    team.invitations.filter(status=InvitationStatus.PENDING).update(
+        status=InvitationStatus.CANCELLED, updated_at=now
+    )
+    team.join_requests.filter(status=RequestStatus.PENDING).update(
+        status=RequestStatus.CANCELLED, updated_at=now
+    )
 
     return team

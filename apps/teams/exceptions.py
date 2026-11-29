@@ -44,3 +44,8 @@ class TeamNotDisqualified(BusinessRuleViolation):
 class InvalidNewLeader(BusinessRuleViolation):
     code = "invalid_new_leader"
     default_message = "O novo líder deve ser um integrante ativo, que ainda não lidera."
+
+
+class TeamReclassifyRejected(BusinessRuleViolation):
+    code = "team_reclassify_rejected"
+    default_message = "A situação da equipe não pode ser apurada agora."
