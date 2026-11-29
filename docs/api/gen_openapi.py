@@ -1031,6 +1031,7 @@ op("post", "/api/admin/stages/{stage_id}/deadline-extensions", "editionsExtendSt
           "Só adia: ends_at e evaluation_ends_at precisam ser depois dos atuais (400 validation_error).",
           "O fim da avaliação, novo ou atual, precisa ser depois do novo fim das entregas (400 em details.evaluation_ends_at); etapa não pontuada não recebe evaluation_ends_at.",
           "Justificativa obrigatória. Pode haver mais de um adiamento por etapa.",
+          "A equipe que já tem prorrogação na etapa não recebe outra, mesmo que o adiamento a ultrapasse.",
           "O administrador (granted_by) e a data (granted_at) vêm da sessão e do servidor, nunca do corpo."],
    conflicts=[("edition_not_published", "Somente edições publicadas têm o prazo adiado por esta rota."), CLOSED,
               ("stage_deadline_closed", "O prazo da etapa já venceu e não pode ser adiado.")])

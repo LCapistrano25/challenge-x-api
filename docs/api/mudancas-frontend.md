@@ -488,7 +488,7 @@ As respostas passam a usar os nomes do contrato. Os antigos deixam de existir, s
 | O quê | Chamada | Para o front |
 |---|---|---|
 | **Adiar o prazo** | `POST /api/admin/stages/{stage_id}/deadline-extensions` com `{"ends_at", "reason", "evaluation_ends_at"?}` | Só admin, edição publicada, antes de o prazo vencer; só adia. Resposta 201 com as datas anteriores e novas. Erros: 409 `edition_not_published`, `edition_closed`, `stage_deadline_closed`; 400 em `details`. Mande `evaluation_ends_at` quando o novo prazo alcançar o fim da avaliação. |
-| **Prorrogação de equipe** | mesma rota de antes | Se a etapa for adiada para depois da prorrogação, a equipe fica com o prazo da etapa. |
+| **Prorrogação de equipe** | mesma rota de antes | Se a etapa for adiada para depois da prorrogação, a equipe fica com o prazo da etapa. A equipe que já tem prorrogação na etapa não recebe outra, mesmo que o adiamento a ultrapasse. (409 `deadline_extension_already_granted`) |
 
 **Fazer:** botão "Adiar prazo" na tela de etapas da edição publicada, com justificativa.
 

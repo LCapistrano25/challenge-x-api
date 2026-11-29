@@ -3607,6 +3607,7 @@ paths:
         - Só adia: ends_at e evaluation_ends_at precisam ser depois dos atuais (400 validation_error).
         - O fim da avaliação, novo ou atual, precisa ser depois do novo fim das entregas (400 em details.evaluation_ends_at); etapa não pontuada não recebe evaluation_ends_at.
         - Justificativa obrigatória. Pode haver mais de um adiamento por etapa.
+        - A equipe que já tem prorrogação na etapa não recebe outra, mesmo que o adiamento a ultrapasse.
         - O administrador (granted_by) e a data (granted_at) vêm da sessão e do servidor, nunca do corpo.
       x-status: confirmed
       x-requirements:
