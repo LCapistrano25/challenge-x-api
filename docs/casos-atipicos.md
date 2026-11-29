@@ -61,10 +61,10 @@ O aluno forma a equipe (cria, convida, pede para entrar, responde, sai), troca o
 | S3 | Arquivo errado enviado | Antes do prazo, nova versão (vale a última) | Equipe | Depois do prazo: A2 (prorrogação pelo painel) ou A4 (retirar arquivo) |
 | S4 | Equipe perdeu o prazo de entrega por motivo justo | Entrega recusada | Admin prorroga por equipe no Django admin | A2 |
 | S5 | Aluno quer sair ou trocar de equipe depois da formação | `formation_closed` | Admin pelo cadastro de integrantes no Django admin | Fora do MVP (Art. 18), já decidido |
-| S6 | Equipe marcada incompleta no fim da formação | A situação congela e bloqueia as entregas | Admin edita `situation` à mão no Django admin | Sem ação própria; avaliar uma ação "reclassificar" se acontecer |
+| S6 | Equipe marcada incompleta no fim da formação | A situação congela e bloqueia as entregas | Admin corrige o que faltava e usa a ação | **Corrigido (#324):** ação "Reclassificar situação" na lista de equipes do Django admin apura de novo com a regra do fim da formação (só equipe ativa, formação encerrada para ela e edição não encerrada) |
 | S7 | Aluno desativado continua integrante | Vínculo ativo; conta para o mínimo | Se for o líder, ver S2 | Nenhuma |
-| S8 | Admin troca o curso de aluno que está em equipe | `update_student` não olha a equipe; o desafio pode ficar sem representante do curso sem ser invalidado | Ninguém | Raro; só registro |
-| S9 | Convites e pedidos de entrada pendentes no fim da formação | Ficam `PENDING`; responder dá `formation_closed` | Ninguém precisa agir | Cosmético: cancelar no fim da formação |
+| S8 | Admin troca o curso de aluno que está em equipe | O desafio podia ficar sem representante do curso sem ser invalidado | Ninguém | **Corrigido (#322):** o painel recusa trocar o curso de aluno em equipe ativa de edição não encerrada (400 em `details.course_id`). O Django admin continua permitindo, para corrigir cadastro errado |
+| S9 | Convites e pedidos de entrada pendentes no fim da formação | Ficavam `PENDING`; responder dava `formation_closed` | Sistema | **Corrigido (#324):** a classificação do fim da formação cancela os convites e pedidos pendentes da equipe |
 | S10 | Líder sozinho sai | Equipe desfeita; convites cancelados | Sistema | Nenhuma |
 | S11 | Aluno tenta entrar em duas equipes | Banco e regras barram | Sistema | Nenhuma |
 | S12 | Aluno sem e-mail confirmado ou inativo recebe convite | Recusado (404) | Sistema | Nenhuma |
@@ -74,4 +74,4 @@ O aluno forma a equipe (cria, convida, pede para entrar, responde, sai), troca o
 1. Feito na #304: P6, P8 e P9. P1, P2 e P7 decididos como estão.
 2. Decisões de contrato: A1 (datas da etapa publicada pelo painel), A3 (admin reabrir avaliação), A2, A4, A5.
 3. P4 corrigido na #317 (trava no desafio e filtro no Django admin).
-4. Alunos: S1 corrigido na #319. S6 e S9 viram ajuste pequeno se acontecerem; S3 e S4 dependem de A2 e A4.
+4. Alunos: S1 corrigido na #319, S8 na #322, S6 e S9 na #324. S3 e S4 dependem de A2 e A4.

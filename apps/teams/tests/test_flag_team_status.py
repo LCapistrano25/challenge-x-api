@@ -5,8 +5,19 @@ from django.utils import timezone
 
 from apps.editions.factories import CategoryFactory, StageFactory
 from apps.projects.factories import ProjectFactory
-from apps.teams.enums import MemberRole, TeamSituation, TeamStatus
-from apps.teams.factories import TeamFactory, TeamMemberFactory
+from apps.teams.enums import (
+    InvitationStatus,
+    MemberRole,
+    RequestStatus,
+    TeamSituation,
+    TeamStatus,
+)
+from apps.teams.factories import (
+    InvitationFactory,
+    JoinRequestFactory,
+    TeamFactory,
+    TeamMemberFactory,
+)
 from apps.teams.use_cases.flag_team_status import (
     FlagTeamStatusRejected,
     flag_team_status,
@@ -177,3 +188,38 @@ def test_nao_classifica_equipe_que_nao_esta_ativa(team_status):
     team.refresh_from_db()
     assert team.status == team_status
     assert team.situation is None
+
+
+# Fim da formação cancela convites e pedidos pendentes (#324, S9)
+
+
+def test_classificar_cancela_convites_e_pedidos_pendentes():
+    now = timezone.now()
+    team = criar_equipe_completa()
+    criar_formacao(team, now - timedelta(days=10), now - timedelta(hours=1))
+    convite = InvitationFactory(team=team)
+    pedido = JoinRequestFactory(team=team)
+    aceito = InvitationFactory(team=team, status=InvitationStatus.ACCEPTED)
+    de_outra = InvitationFactory()
+
+    flag_team_status(team_id=team.pk)
+
+    for obj in (convite, pedido, aceito, de_outra):
+        obj.refresh_from_db()
+    assert convite.status == InvitationStatus.CANCELLED
+    assert pedido.status == RequestStatus.CANCELLED
+    assert aceito.status == InvitationStatus.ACCEPTED
+    assert de_outra.status == InvitationStatus.PENDING
+
+
+def test_formacao_aberta_nao_cancela_pendentes():
+    now = timezone.now()
+    team = TeamFactory()
+    criar_formacao(team, now - timedelta(days=1), now + timedelta(days=1))
+    convite = InvitationFactory(team=team)
+
+    with pytest.raises(FlagTeamStatusRejected):
+        flag_team_status(team_id=team.pk)
+
+    convite.refresh_from_db()
+    assert convite.status == InvitationStatus.PENDING
