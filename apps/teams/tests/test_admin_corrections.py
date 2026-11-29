@@ -290,3 +290,22 @@ def test_acao_do_admin_reclassifica(client, admin_user):
 
     team.refresh_from_db()
     assert team.situation == TeamSituation.COMPLETE
+
+
+# Status só leitura (#327, A7)
+
+
+@pytest.mark.parametrize(
+    ("factory", "url_name"),
+    [
+        (TeamFactory, "admin:teams_team_change"),
+        (ProjectFactory, "admin:projects_project_change"),
+    ],
+)
+def test_status_nao_e_editavel_no_django_admin(admin_client, factory, url_name):
+    obj = factory()
+
+    response = admin_client.get(reverse(url_name, args=[obj.pk]))
+
+    assert response.status_code == 200
+    assert "status" not in response.context["adminform"].form.fields
