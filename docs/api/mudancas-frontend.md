@@ -494,6 +494,14 @@ As respostas passam a usar os nomes do contrato. Os antigos deixam de existir, s
 
 ---
 
+## 13. Confirmar antes de encerrar a edição (#217, A5)
+
+`POST /api/admin/editions/{edition_id}/close` é irreversível: depois dele nem o admin corrige nota, desclassificação, avaliador ou resultado. A rota não mudou.
+
+**Fazer:** diálogo de confirmação no botão de encerrar, avisando que é definitivo e pedindo para conferir notas e resultados antes.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
