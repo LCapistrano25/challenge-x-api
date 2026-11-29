@@ -15,7 +15,7 @@ Já resolvido sem rota (Django admin, #267 e #301): status e limites da edição
 | A3 | Reabrir a avaliação de um professor para ele refazer | Não existe. Só a retificação item por item (`POST /api/admin/evaluations/{id}/rectifications`), que muda pontos, não comentários | **Decidido (29/11): fica como está, sem rota.** Erro de nota é resolvido pela retificação; reabrir poderia voltar a pendente uma nota que a equipe já viu |
 | A4 | Retirar um arquivo entregue (arquivo errado ou impróprio) | Versões são só leitura em todo lugar | **Decidido (29/11): fica como está, sem rota.** Arquivo errado se resolve com nova versão (depois do prazo, com a prorrogação da A2); o antigo continua no histórico. Arquivo impróprio não tem caminho pela aplicação nem procedimento escrito |
 | A5 | Corrigir algo depois de encerrar a edição | Nada: o encerramento é irreversível e `ensure_edition_not_closed` barra nota, desclassificação e avaliador | **Decidido (29/11): fica como está.** O front confirma antes de encerrar, pedindo para conferir notas e resultados (`mudancas-frontend.md`, seção 13) |
-| A6 | Reverter desclassificação e trocar líder pelo painel | Só como ação do Django admin | Rota se o painel do admin precisar; os casos de uso (`reinstate_team`, `assign_leader`) já existem |
+| A6 | Reverter desclassificação e trocar líder pelo painel | Só como ação do Django admin | **Decidido (29/11): fica como está, sem rota.** Quem corrige usa as ações do Django admin; os casos de uso (`reinstate_team`, `assign_leader`) já existem se o painel precisar |
 | A7 | Status de equipe e projeto editáveis à mão no Django admin | Grava qualquer valor, sem efeitos colaterais | **Corrigido (#327):** status só leitura nos cadastros de equipe e projeto; muda pelas ações e rotas existentes |
 
 ## 2. Professor
@@ -72,6 +72,6 @@ O aluno forma a equipe (cria, convida, pede para entrar, responde, sai), troca o
 ## Ordem sugerida
 
 1. Feito na #304: P6, P8 e P9. P1, P2 e P7 decididos como estão.
-2. Decisões de contrato: nenhuma pendente. A3, A4 e A5 decididos como estão; A1 corrigido na #333; A2 já atendida pela rota.
+2. Decisões de contrato: nenhuma pendente. A3, A4, A5 e A6 decididos como estão; A1 corrigido na #333; A2 já atendida pela rota.
 3. P4 corrigido na #317 (trava no desafio e filtro no Django admin).
 4. Alunos: S1 corrigido na #319, S8 na #322, S6 e S9 na #324. S4 atendido pela rota da A2; S3 sem lacuna além da A4, decidida como está.
