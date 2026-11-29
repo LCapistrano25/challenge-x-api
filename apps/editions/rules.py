@@ -17,6 +17,7 @@ from apps.editions.exceptions import (
     EditionPublished,
     InvalidTeamLimits,
     PublicationRequirementsNotMet,
+    StageDeadlinePassed,
     StagePositionTaken,
     TeamLimitsLocked,
     TiebreakOrderTaken,
@@ -285,6 +286,33 @@ def ensure_stage_edition_is_editable(edition) -> None:
     ensure_edition_not_closed(edition)
     if edition.status == EditionStatus.PUBLISHED:
         raise EditionPublished()
+
+
+def ensure_stage_deadline_can_be_extended(
+    stage, *, ends_at, evaluation_ends_at
+) -> None:
+    """Só adia prazo ainda não vencido, mantendo a avaliação depois dele (#333)."""
+    if timezone.now() > stage.ends_at:
+        raise StageDeadlinePassed()
+    errors = {}
+    if ends_at <= stage.ends_at:
+        errors["ends_at"] = "O novo prazo precisa ser depois do atual."
+    current = stage.evaluation_ends_at
+    if evaluation_ends_at is not None:
+        if not stage.scored:
+            errors["evaluation_ends_at"] = "Etapa não pontuada não tem avaliação."
+        elif current is not None and evaluation_ends_at <= current:
+            errors["evaluation_ends_at"] = (
+                "O novo fim da avaliação precisa ser depois do atual."
+            )
+    resulting = evaluation_ends_at or current
+    if resulting is not None and resulting <= ends_at:
+        errors.setdefault(
+            "evaluation_ends_at",
+            "O fim da avaliação precisa ser depois do novo fim das entregas.",
+        )
+    if errors:
+        raise ValidationError(errors)
 
 
 def ensure_stage_values_are_valid(stage) -> None:

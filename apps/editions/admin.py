@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.forms.models import BaseInlineFormSet
 
+from apps.core.admin import ReadOnlyMixin
 from apps.editions.enums import EditionStatus
 from apps.editions.exceptions import EditionClosed
 from apps.editions.models import (
@@ -12,6 +13,7 @@ from apps.editions.models import (
     EditionSdg,
     Stage,
     StageCriterion,
+    StageDeadlineExtension,
     StageSubmissionField,
 )
 from apps.editions.rules import (
@@ -147,3 +149,10 @@ class CriterionAdmin(admin.ModelAdmin):
             except EditionClosed:
                 return False
         return True
+
+
+@admin.register(StageDeadlineExtension)
+class StageDeadlineExtensionAdmin(ReadOnlyMixin, admin.ModelAdmin):
+    list_display = ("stage", "previous_ends_at", "ends_at", "granted_by", "granted_at")
+    list_filter = ("stage__edition",)
+    list_select_related = ("stage__edition", "granted_by")
