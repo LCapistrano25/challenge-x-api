@@ -6,7 +6,7 @@ Parte da #217. Decisões dos casos do professor: #304 (28/11/2026).
 
 ## 1. Administrador — casos que precisam de rota
 
-Já resolvido sem rota (Django admin, #267 e #301): status e limites da edição só leitura, avaliação e nota só leitura, limite de integrantes no cadastro da equipe, ações "Reverter desclassificação" e "Tornar líder da equipe", formação só em edição publicada. Etapa de edição publicada continua ajustável pelo Django admin (#128).
+Já resolvido sem rota (Django admin, #267 e #301): status e limites da edição só leitura, avaliação e nota só leitura, limite de integrantes no cadastro da equipe, ações "Reverter desclassificação" e "Tornar líder da equipe", status de equipe e projeto só leitura (#327), formação só em edição publicada. Etapa de edição publicada continua ajustável pelo Django admin (#128).
 
 | # | Caso | Hoje | O que falta decidir/implementar |
 |---|---|---|---|
@@ -16,7 +16,7 @@ Já resolvido sem rota (Django admin, #267 e #301): status e limites da edição
 | A4 | Retirar um arquivo entregue (arquivo errado ou impróprio) | Versões são só leitura em todo lugar | Rota que invalida uma versão com motivo, sem apagar (histórico RF31). Efeito no front: versão "retirada" na lista |
 | A5 | Corrigir algo depois de encerrar a edição | Nada: o encerramento é irreversível e `ensure_edition_not_closed` barra nota, desclassificação e avaliador | Janela de correção antes de encerrar (de preferência por datas/flag, não status novo) ou deixar explícito no painel que encerrar é definitivo |
 | A6 | Reverter desclassificação e trocar líder pelo painel | Só como ação do Django admin | Rota se o painel do admin precisar; os casos de uso (`reinstate_team`, `assign_leader`) já existem |
-| A7 | Status de equipe e projeto editáveis à mão no Django admin | Grava qualquer valor, sem efeitos colaterais | Decidir se o campo fica só leitura (sem rota) |
+| A7 | Status de equipe e projeto editáveis à mão no Django admin | Grava qualquer valor, sem efeitos colaterais | **Corrigido (#327):** status só leitura nos cadastros de equipe e projeto; muda pelas ações e rotas existentes |
 
 ## 2. Professor
 

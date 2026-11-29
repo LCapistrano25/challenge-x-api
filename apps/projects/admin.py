@@ -17,6 +17,8 @@ class ProjectAdmin(admin.ModelAdmin):
     list_filter = ("edition", "status")
     list_select_related = ("team", "edition", "challenge")
     search_fields = ("title", "team__name")
+    # Status acompanha a equipe e o encerramento da edição (#327).
+    readonly_fields = ("status",)
 
 
 class SubmissionVersionInline(ReadOnlyMixin, admin.TabularInline):
