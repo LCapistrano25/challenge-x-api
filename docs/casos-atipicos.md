@@ -11,7 +11,7 @@ Já resolvido sem rota (Django admin, #267 e #301): status e limites da edição
 | # | Caso | Hoje | O que falta decidir/implementar |
 |---|---|---|---|
 | A1 | Adiar o prazo de uma etapa para todas as equipes depois de publicar | Só pelo Django admin, editando a etapa. A API recusa (`edition_published`) | Rota no painel para mudar **só as datas** da etapa publicada, ou prorrogação em lote. Decidir qual |
-| A2 | Prorrogar o prazo de uma equipe pelo painel | Só pelo Django admin (`DeadlineExtension`) | Rota de prorrogação por equipe. Avisar o admin quando a prorrogação passar do prazo de avaliação da etapa (P1) |
+| A2 | Prorrogar o prazo de uma equipe pelo painel | Rota `POST /api/admin/teams/{team_id}/deadline-extensions` (e Django admin): uma por projeto e etapa, depois do fim da etapa, com justificativa | **Já atendido** (a rota existe desde 23/11; correção deste levantamento em 29/11). Não implementado: avisar o admin quando a prorrogação passar do prazo de avaliação da etapa (P1) |
 | A3 | Reabrir a avaliação de um professor para ele refazer | Não existe. Só a retificação item por item (`POST /api/admin/evaluations/{id}/rectifications`) | Rota que volta a avaliação a rascunho, com motivo e histórico, e recalcula a nota. Efeito no front: avaliação finalizada pode voltar a rascunho |
 | A4 | Retirar um arquivo entregue (arquivo errado ou impróprio) | Versões são só leitura em todo lugar | Rota que invalida uma versão com motivo, sem apagar (histórico RF31). Efeito no front: versão "retirada" na lista |
 | A5 | Corrigir algo depois de encerrar a edição | Nada: o encerramento é irreversível e `ensure_edition_not_closed` barra nota, desclassificação e avaliador | Janela de correção antes de encerrar (de preferência por datas/flag, não status novo) ou deixar explícito no painel que encerrar é definitivo |
@@ -58,8 +58,8 @@ O aluno forma a equipe (cria, convida, pede para entrar, responde, sai), troca o
 |---|---|---|---|---|
 | S1 | **Janela extra de formação não deixava escolher o desafio de novo** | O único integrante do curso do desafio sai nas últimas 24h: o desafio é invalidado e a equipe ganha 48h (`formation_extended_until`). As regras de teams aceitavam repor o integrante, mas escolher desafio, categoria e dados do projeto usava só as datas da etapa | Ninguém: a equipe ficava incompleta | **Corrigido (#319):** `ensure_formation_period_is_open` usa a janela da equipe (e exige edição publicada), como em teams. Vale também para renomear a equipe |
 | S2 | Líder some ou é desativado perto do prazo de entrega | Só o líder entrega | Integrantes pedem liderança ao professor; admin usa "Tornar líder da equipe" (#299) | Nenhuma: a ação do admin resolve na hora |
-| S3 | Arquivo errado enviado | Antes do prazo, nova versão (vale a última) | Equipe | Depois do prazo: A2 (prorrogação pelo painel) ou A4 (retirar arquivo) |
-| S4 | Equipe perdeu o prazo de entrega por motivo justo | Entrega recusada | Admin prorroga por equipe no Django admin | A2 |
+| S3 | Arquivo errado enviado | Antes do prazo, nova versão (vale a última) | Equipe | Depois do prazo: prorrogação da equipe (A2, uma por etapa) para enviar nova versão; retirar o arquivo é a A4 |
+| S4 | Equipe perdeu o prazo de entrega por motivo justo | Entrega recusada | Admin prorroga por equipe (rota ou Django admin) | Nenhuma: atendido pela rota (A2) |
 | S5 | Aluno quer sair ou trocar de equipe depois da formação | `formation_closed` | Admin pelo cadastro de integrantes no Django admin | Fora do MVP (Art. 18), já decidido |
 | S6 | Equipe marcada incompleta no fim da formação | A situação congela e bloqueia as entregas | Admin corrige o que faltava e usa a ação | **Corrigido (#324):** ação "Reclassificar situação" na lista de equipes do Django admin apura de novo com a regra do fim da formação (só equipe ativa, formação encerrada para ela e edição não encerrada) |
 | S7 | Aluno desativado continua integrante | Vínculo ativo; conta para o mínimo | Se for o líder, ver S2 | Nenhuma |
@@ -72,6 +72,6 @@ O aluno forma a equipe (cria, convida, pede para entrar, responde, sai), troca o
 ## Ordem sugerida
 
 1. Feito na #304: P6, P8 e P9. P1, P2 e P7 decididos como estão.
-2. Decisões de contrato: A1 (datas da etapa publicada pelo painel), A3 (admin reabrir avaliação), A2, A4, A5.
+2. Decisões de contrato: A1 (datas da etapa publicada pelo painel), A3 (admin reabrir avaliação), A4, A5. A2 já atendida pela rota.
 3. P4 corrigido na #317 (trava no desafio e filtro no Django admin).
-4. Alunos: S1 corrigido na #319, S8 na #322, S6 e S9 na #324. S3 e S4 dependem de A2 e A4.
+4. Alunos: S1 corrigido na #319, S8 na #322, S6 e S9 na #324. S4 atendido pela rota da A2; S3 só depende da A4 para retirar o arquivo.
