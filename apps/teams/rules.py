@@ -40,6 +40,23 @@ def is_formation_open_for_team(team, now=None) -> bool:
     )
 
 
+def get_formation_deadline(team):
+    """Último instante em que a equipe ainda forma (RF23), ou None.
+
+    O mais tarde entre o fim da etapa e a janela extra: adiar a etapa pode
+    ultrapassar uma janela já concedida.
+    """
+    if team.edition.status != EditionStatus.PUBLISHED:
+        return None
+    stage = (
+        Stage.objects.filter(edition=team.edition, kind=StageKind.FORMATION)
+        .order_by("-ends_at")
+        .first()
+    )
+    ends = [stage.ends_at if stage else None, team.formation_extended_until]
+    return max(filter(None, ends), default=None)
+
+
 def ensure_member_edition_matches_team(team, edition_id: int) -> None:
     """Exige que a edição repetida no integrante seja a da equipe."""
     if team.edition_id != edition_id:

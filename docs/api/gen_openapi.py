@@ -465,9 +465,11 @@ SC["TeamCreate"] = obj({"name": STR(ex="Equipe Aurora", maxLength=150),
                         "invitations": arr(ref("InvitationCreate"), minItems=1,
                                            description="Alunos a convidar, por student_id ou email. De min_members - 1 a max_members - 1 (nunca menos de 1).")},
                        ["name", "invitations"], strict=True)
+SC["TeamLeader"] = obj({"name": STR(ex="Maria Souza"), "course": ref("CourseSummary")}, ["name", "course"],
+                       desc="Líder ativo da equipe.")
 SC["TeamListing"] = obj({"id": INT(ex=12), "name": STR(ex="Equipe Aurora"), "code": STR(ex="DXA7K2"), "member_count": INT(ex=3),
-                         "available_slots": INT(ex=2), "courses": arr(ref("CourseSummary"))},
-                        ["id", "name", "code", "member_count", "available_slots", "courses"])
+                         "available_slots": INT(ex=2), "courses": arr(ref("CourseSummary")), "leader": nul(ref("TeamLeader"))},
+                        ["id", "name", "code", "member_count", "available_slots", "courses", "leader"])
 SC["AdminTeamListItem"] = obj({"id": INT(ex=12), "edition_id": INT(ex=3), "name": STR(ex="Equipe Aurora"), "code": STR(ex="DXA7K2"),
                                "status": ref("TeamStatus"), "situation": nul(ref("TeamSituation")), "member_count": INT(ex=4),
                                "project": nul(ref("ProjectRef"))},
@@ -519,6 +521,14 @@ SC["Invitation"] = obj(
         "status": ref("InvitationStatus"),
         "created_at": DT(),
         "responded_at": nul(DT(ex=None)),
+        "leader": nul(ref("TeamLeader")),
+        "expires_at": nul(
+            DT(
+                "Prazo para responder: o mais tarde entre o fim da etapa de "
+                "formação e a janela extra da equipe. Só em convite PENDING.",
+                "2026-10-30T23:59:00Z",
+            )
+        ),
     },
     [
         "id",
@@ -527,6 +537,8 @@ SC["Invitation"] = obj(
         "status",
         "created_at",
         "responded_at",
+        "leader",
+        "expires_at",
     ],
 )
 SC["InvitationResponse"] = obj({"status": STR(ex="ACCEPTED", enum=["ACCEPTED", "DECLINED"])}, ["status"], strict=True)
@@ -644,10 +656,13 @@ SC["PendingAction"] = obj({"kind": ref("PendingActionKind"), "description": STR(
                            "reference_id": nul(INT("Identificador do recurso relacionado (convite, solicitação, etapa).", 88))},
                           ["kind", "description", "reference_id"])
 SC["StudentDashboard"] = obj({
-    "edition": nul(ref("EditionSummary")), "team": nul(ref("Team")), "is_leader": BOOL(ex=True),
+    "edition": nul(ref("EditionSummary")),
+    "min_members": nul(INT("Mínimo de integrantes por equipe na edição vigente.", 3)),
+    "max_members": nul(INT("Máximo de integrantes por equipe na edição vigente.", 5)),
+    "team": nul(ref("Team")), "is_leader": BOOL(ex=True),
     "incomplete_requirements": arr(ref("IncompleteRequirement"), description="Vazio quando a equipe não foi marcada como incompleta (P-23)."),
     "project": nul(ref("Project")), "stages": arr(ref("DashboardStage")), "pending_actions": arr(ref("PendingAction")),
-}, ["edition", "team", "is_leader", "incomplete_requirements", "project", "stages", "pending_actions"])
+}, ["edition", "min_members", "max_members", "team", "is_leader", "incomplete_requirements", "project", "stages", "pending_actions"])
 
 # ---------------------------------------------------------------- evaluations
 SC["TeacherProjectRow"] = obj({
