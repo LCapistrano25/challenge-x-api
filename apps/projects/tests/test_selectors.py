@@ -28,6 +28,7 @@ from apps.projects.selectors import (
     get_phase_status,
     get_project_deliverables,
     get_receipt_by_version,
+    get_submission_deadline,
     get_team_courses,
     get_valid_version,
 )
@@ -311,3 +312,13 @@ def test_comprovante_nulo_para_versao_inexistente():
 def test_comprovante_nulo_para_versao_sem_comprovante():
     version = SubmissionVersionFactory()
     assert get_receipt_by_version(version.pk) is None
+
+
+def test_prazo_da_etapa_adiada_vence_prorrogacao_menor():
+    stage = StageFactory(ends_at=timezone.now() + timedelta(days=5))
+    extension = DeadlineExtensionFactory(
+        project=ProjectFactory(team__edition=stage.edition),
+        stage=stage,
+        ends_at=timezone.now() + timedelta(days=1),
+    )
+    assert get_submission_deadline(extension.project, stage) == stage.ends_at

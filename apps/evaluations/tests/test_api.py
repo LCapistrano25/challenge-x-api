@@ -18,6 +18,7 @@ from apps.editions.factories import StageCriterionFactory, StageFactory
 from apps.evaluations.enums import EvaluationStatus
 from apps.evaluations.models import Evaluation
 from apps.projects.factories import (
+    DeadlineExtensionFactory,
     ProjectFactory,
     SubmissionFactory,
     SubmissionVersionFactory,
@@ -52,6 +53,7 @@ def ctx():
     return SimpleNamespace(
         user=professor.user,
         url=f"/api/projects/{projeto.pk}/stages/{etapa.pk}/evaluation",
+        course=projeto.challenge.course,
         c1=StageCriterionFactory(stage=etapa, max_score=Decimal("1.50")),
         c2=StageCriterionFactory(stage=etapa, max_score=Decimal("1.50")),
     )
@@ -288,3 +290,19 @@ def test_put_aceita_comentario_nulo(ctx):
     response = client_for(ctx.user).put(ctx.url, body, format="json")
 
     assert response.status_code == 200
+
+
+def test_painel_usa_o_prazo_da_etapa_quando_maior_que_a_prorrogacao(ctx):
+    etapa = ctx.c1.stage
+    etapa.ends_at = timezone.now() + timedelta(days=5)
+    etapa.evaluation_ends_at = timezone.now() + timedelta(days=9)
+    etapa.save()
+    projeto = ProjectFactory(team__edition=etapa.edition, challenge__course=ctx.course)
+    DeadlineExtensionFactory(
+        project=projeto, stage=etapa, ends_at=timezone.now() - timedelta(hours=1)
+    )
+
+    linhas = client_for(ctx.user).get(PAINEL).data["results"]
+
+    linha = next(x for x in linhas if x["project"]["id"] == projeto.pk)
+    assert linha["deliverable_status"] == "NOT_SUBMITTED"
