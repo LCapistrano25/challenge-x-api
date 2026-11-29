@@ -3706,6 +3706,7 @@ paths:
         - registration_number continua única.
         - term entre 1 e term_count do curso informado ou atual.
         - Preserva vínculos com equipes, projetos, entregas e avaliações.
+        - Não troca o curso de aluno em equipe ativa de edição não encerrada (400 em details.course_id, #322); o Django admin continua permitindo, para corrigir cadastro errado.
       x-status: confirmed
       x-requirements:
       - RFXX

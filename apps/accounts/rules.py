@@ -90,6 +90,31 @@ def ensure_role_change_allowed(user) -> None:
         )
 
 
+def ensure_course_change_allowed(student, course_id: int) -> None:
+    """Aluno em equipe ativa de edição não encerrada não troca de curso (#322, S8).
+
+    O desafio da equipe poderia ficar sem representante do curso sem ser
+    invalidado. O Django admin não chama esta regra: é a saída para cadastro
+    errado.
+    """
+    if course_id == student.course_id:
+        return
+    # teams fica acima de accounts: lê pelo registro, sem importar o app.
+    members = apps.get_model("teams", "TeamMember").objects
+    in_team = (
+        members.filter(student=student, active=True, team__status="ACTIVE")
+        .exclude(team__edition__status="CLOSED")
+        .exists()
+    )
+    if in_team:
+        raise ValidationError(
+            {
+                "course_id": "O aluno está numa equipe ativa da edição; remova-o "
+                "da equipe ou corrija o curso pelo Django admin."
+            }
+        )
+
+
 def ensure_reviewer_in_current_edition(user) -> None:
     """Exige o avaliador externo vinculado à edição vigente, não encerrada (RF41).
 
