@@ -1,17 +1,25 @@
+from datetime import timedelta
+
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.accounts.enums import UserRole
 from apps.accounts.exceptions import NotAdminActor
 from apps.accounts.factories import StudentFactory, UserFactory
 from apps.editions.enums import EditionStatus
 from apps.editions.exceptions import EditionClosed
-from apps.editions.factories import EditionFactory
+from apps.editions.factories import EditionFactory, StageFactory
 from apps.notifications.models import Notification
 from apps.projects.enums import ProjectStatus
 from apps.projects.factories import ProjectFactory
-from apps.teams.enums import MemberRole, RequestStatus, TeamStatus
-from apps.teams.exceptions import InvalidNewLeader, TeamNotActive, TeamNotDisqualified
+from apps.teams.enums import MemberRole, RequestStatus, TeamSituation, TeamStatus
+from apps.teams.exceptions import (
+    InvalidNewLeader,
+    TeamNotActive,
+    TeamNotDisqualified,
+    TeamReclassifyRejected,
+)
 from apps.teams.factories import (
     LeadershipRequestFactory,
     TeamFactory,
@@ -20,6 +28,7 @@ from apps.teams.factories import (
 from apps.teams.models import Team, TeamMember
 from apps.teams.use_cases.assign_leader import assign_leader
 from apps.teams.use_cases.disqualify_team import disqualify_team
+from apps.teams.use_cases.reclassify_team import reclassify_team
 from apps.teams.use_cases.reinstate_team import reinstate_team
 
 pytestmark = pytest.mark.django_db
@@ -210,3 +219,74 @@ def test_trocar_lider_cancela_o_pedido_pendente_da_equipe(admin_user):
     assert pending.decided_at is not None
     assert decided.status == RequestStatus.REJECTED
     assert other_team.status == RequestStatus.PENDING
+
+
+# Reclassificar situação (#324, S6)
+
+
+def _formacao_encerrada(team):
+    now = timezone.now()
+    StageFactory(
+        edition=team.edition,
+        formation=True,
+        starts_at=now - timedelta(days=10),
+        ends_at=now - timedelta(hours=1),
+    )
+
+
+def test_reclassificar_libera_equipe_corrigida(admin_user):
+    team = TeamFactory(edition__min_members=1, situation=TeamSituation.INCOMPLETE)
+    ProjectFactory(team=team)
+    _formacao_encerrada(team)
+
+    reclassify_team(actor=admin_user, team=team)
+
+    team.refresh_from_db()
+    assert team.situation == TeamSituation.COMPLETE
+
+
+def test_reclassificar_mantem_incompleta_se_ainda_falta(admin_user):
+    team = TeamFactory(situation=TeamSituation.COMPLETE)  # sem projeto
+    _formacao_encerrada(team)
+
+    reclassify_team(actor=admin_user, team=team)
+
+    team.refresh_from_db()
+    assert team.situation == TeamSituation.INCOMPLETE
+
+
+def test_reclassificar_recusa_formacao_aberta_sem_mudar_nada(admin_user):
+    team = TeamFactory(situation=TeamSituation.INCOMPLETE)
+    now = timezone.now()
+    StageFactory(
+        edition=team.edition,
+        formation=True,
+        starts_at=now - timedelta(days=1),
+        ends_at=now + timedelta(days=1),
+    )
+
+    with pytest.raises(TeamReclassifyRejected):
+        reclassify_team(actor=admin_user, team=team)
+
+    team.refresh_from_db()
+    assert team.situation == TeamSituation.INCOMPLETE
+
+
+def test_reclassificar_recusa_equipe_desclassificada(admin_user, disqualified):
+    with pytest.raises(TeamNotActive):
+        reclassify_team(actor=admin_user, team=disqualified)
+
+
+def test_acao_do_admin_reclassifica(client, admin_user):
+    team = TeamFactory(edition__min_members=1, situation=TeamSituation.INCOMPLETE)
+    ProjectFactory(team=team)
+    _formacao_encerrada(team)
+    client.force_login(admin_user)
+
+    client.post(
+        reverse("admin:teams_team_changelist"),
+        {"action": "reclassify_team_action", "_selected_action": [team.pk]},
+    )
+
+    team.refresh_from_db()
+    assert team.situation == TeamSituation.COMPLETE

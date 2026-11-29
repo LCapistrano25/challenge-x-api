@@ -13,6 +13,7 @@ from apps.teams.models import (
     TeamMember,
 )
 from apps.teams.use_cases.assign_leader import assign_leader
+from apps.teams.use_cases.reclassify_team import reclassify_team
 from apps.teams.use_cases.reinstate_team import reinstate_team
 
 
@@ -62,6 +63,17 @@ def reinstate_team_action(modeladmin, request, queryset):
     )
 
 
+@admin.action(description="Reclassificar situação")
+def reclassify_team_action(modeladmin, request, queryset):
+    _run_for_each(
+        modeladmin,
+        request,
+        queryset,
+        lambda actor, obj: reclassify_team(actor=actor, team=obj),
+        "situação apurada de novo.",
+    )
+
+
 @admin.action(description="Tornar líder da equipe")
 def assign_leader_action(modeladmin, request, queryset):
     _run_for_each(
@@ -80,7 +92,7 @@ class TeamAdmin(admin.ModelAdmin):
     list_select_related = ("edition",)
     search_fields = ("name", "code")
     inlines = (TeamMemberInline,)
-    actions = (reinstate_team_action,)
+    actions = (reinstate_team_action, reclassify_team_action)
 
 
 @admin.register(TeamMember)
