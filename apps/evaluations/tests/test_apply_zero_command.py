@@ -42,10 +42,9 @@ def test_aplica_zero_a_quem_nao_entregou(project):
 
 def test_rodar_de_novo_nao_duplica(project):
     etapa_encerrada(project)
-    rodar()
+    assert "aplicadas: 1" in rodar()
 
-    rodar()
-
+    assert "aplicadas: 0" in rodar()
     assert StageScore.objects.count() == 1
 
 
