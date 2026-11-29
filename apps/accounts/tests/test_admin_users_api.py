@@ -12,7 +12,10 @@ from apps.accounts.factories import (
 from apps.accounts.models import TeacherCourse
 from apps.core.factories import CourseFactory
 from apps.core.tests.contract import mismatches, schema
+from apps.editions.enums import EditionStatus
 from apps.editions.factories import EditionReviewerFactory
+from apps.teams.enums import TeamStatus
+from apps.teams.factories import TeamMemberFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -335,3 +338,64 @@ def test_desativar_derruba_a_sessao_aberta(admin_client):
     )
 
     assert session.get("/api/auth/me").status_code == 401
+
+
+# Troca de curso de aluno em equipe (#322, S8)
+
+
+def trocar_curso(admin_client, student, course):
+    return admin_client.patch(
+        f"/api/admin/students/{student.pk}",
+        {"course_id": course.pk},
+        format="json",
+    )
+
+
+def test_aluno_em_equipe_ativa_nao_troca_de_curso(admin_client):
+    member = TeamMemberFactory()
+    student = member.student
+    antigo = student.course_id
+
+    response = trocar_curso(admin_client, student, CourseFactory(term_count=10))
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "validation_error"
+    assert "course_id" in response.json()["error"]["details"]
+    student.refresh_from_db()
+    assert student.course_id == antigo
+
+
+@pytest.mark.parametrize(
+    "vinculo",
+    [
+        {"team__edition__status": EditionStatus.CLOSED},
+        {"team__status": TeamStatus.DISBANDED},
+        {"team__disqualified": True},
+        {"active": False, "left_at": "2026-11-01T00:00Z"},
+    ],
+    ids=["edicao_encerrada", "equipe_desfeita", "equipe_desclassificada", "saiu"],
+)
+def test_troca_de_curso_liberada_fora_da_equipe_ativa(admin_client, vinculo):
+    student = TeamMemberFactory(**vinculo).student
+    course = CourseFactory(term_count=10)
+
+    response = trocar_curso(admin_client, student, course)
+
+    assert response.status_code == 200
+    assert response.data["course"]["id"] == course.pk
+
+
+def test_mesmo_curso_nao_e_troca(admin_client):
+    student = TeamMemberFactory().student
+
+    response = trocar_curso(admin_client, student, student.course)
+
+    assert response.status_code == 200
+
+
+def test_django_admin_continua_corrigindo_o_curso():
+    # Saída de emergência para cadastro errado: o model não chama a regra.
+    student = TeamMemberFactory().student
+    student.course = CourseFactory(term_count=10)
+
+    student.full_clean()

@@ -871,7 +871,7 @@ op("post", "/api/auth/external-evaluators", "accountsCreateExternalEvaluator", "
 
 for kind, plural, sch, upd, ptype, rfname, extra_rules in [
     ("aluno", "students", "StudentAdmin", "StudentAdminUpdate", PStudent, "RFXX — Atualizar cadastro de aluno",
-     ["registration_number continua única.", "term entre 1 e term_count do curso informado ou atual.", "Preserva vínculos com equipes, projetos, entregas e avaliações."]),
+     ["registration_number continua única.", "term entre 1 e term_count do curso informado ou atual.", "Preserva vínculos com equipes, projetos, entregas e avaliações.", "Não troca o curso de aluno em equipe ativa de edição não encerrada (400 em details.course_id, #322); o Django admin continua permitindo, para corrigir cadastro errado."]),
     ("professor", "teachers", "TeacherAdmin", "TeacherAdminUpdate", PTeacher, "RFXX — Atualizar cadastro de professor",
      ["Cursos devem existir; o mesmo course_id repetido na lista responde 400 validation_error.", "Inativar um vínculo (active=false) remove o escopo de avaliação naquele curso, preservando o histórico."]),
     ("avaliador externo", "external-evaluators", "ExternalEvaluatorAdmin", "ExternalEvaluatorAdminUpdate", PEval, "RFXX — Atualizar cadastro de avaliador externo",

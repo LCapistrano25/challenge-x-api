@@ -180,6 +180,7 @@ Os schemas `Certificate`, `CertificateTemplate`, `CertificateTemplateWrite` e o 
 | **Confirmar antes de finalizar a avaliação** (P7, 28/11) | `PUT /api/projects/{project_id}/stages/{stage_id}/evaluation` com `status: FINALIZED` | Antes de enviar, peça confirmação: "Depois de finalizada, a avaliação não pode ser alterada; só a coordenação corrige." Até lá, o professor salva como rascunho (`DRAFT`) quantas vezes quiser. |
 | **Desafio exige professores no curso** (P4, #317) | `POST /api/admin/editions/{edition_id}/challenges` e `PATCH /api/admin/challenges/{challenge_id}` | Em edição publicada, criar, reativar ou trocar o curso do desafio sem professores ativos suficientes no curso dá **400 `validation_error`** em `details.course_id`. Mostre a mensagem junto do campo de curso. Editar só a descrição não é afetado. |
 | **Janela extra de formação vale para o projeto** (S1, #319) | `PUT /api/teams/{team_id}/project/challenge`, `.../category`, `.../details` e `PATCH /api/teams/{team_id}` | Com `formation_extended_until` no futuro (equipe que ganhou 48h para repor a vaga), o líder pode escolher desafio e categoria, editar os dados e renomear a equipe mesmo com a etapa de formação encerrada. Não esconda essas telas só pelas datas da etapa: considere também `formation_extended_until`. |
+| **Curso de aluno em equipe** (S8, #322) | `PATCH /api/admin/students/{user_id}` | Trocar o curso de aluno que está em equipe ativa de edição não encerrada dá **400 `validation_error`** em `details.course_id`. Mostre a mensagem junto do campo de curso. |
 
 ---
 

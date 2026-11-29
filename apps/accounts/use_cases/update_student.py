@@ -5,7 +5,11 @@ from django.db import IntegrityError, transaction
 
 from apps.accounts.exceptions import RegistrationNumberTaken, UserNotFound
 from apps.accounts.models import Student, User
-from apps.accounts.rules import ensure_actor_is_admin, ensure_term_within_course
+from apps.accounts.rules import (
+    ensure_actor_is_admin,
+    ensure_course_change_allowed,
+    ensure_term_within_course,
+)
 from apps.core.models import Course
 
 
@@ -30,6 +34,7 @@ def update_student(
         course = Course.objects.filter(pk=course_id, active=True).first()
         if course is None:
             raise ValidationError({"course_id": "Curso inválido."})
+        ensure_course_change_allowed(student, course.pk)
         student.course = course
     if term is not None:
         student.term = term
