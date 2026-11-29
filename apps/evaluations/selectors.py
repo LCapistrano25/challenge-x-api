@@ -84,7 +84,7 @@ def list_teacher_rows(
             if stage.edition_id != project.edition_id:
                 continue
             key = (project.pk, stage.pk)
-            deadline = extensions.get(key, stage.ends_at)
+            deadline = max(stage.ends_at, extensions.get(key, stage.ends_at))
             if any(at <= deadline for at in sent_at[key]):
                 deliverable = DeliveryStatus.SUBMITTED
             elif now <= deadline:
