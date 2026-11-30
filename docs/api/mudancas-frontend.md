@@ -502,6 +502,27 @@ As respostas passam a usar os nomes do contrato. Os antigos deixam de existir, s
 
 ---
 
+## 14. Campos novos nas telas de equipe (#338)
+
+Resposta ao pedido sobre campos que o contrato não tinha. Nada foi removido.
+
+| Rota | Campo novo | Para o front |
+|---|---|---|
+| `GET /api/me/dashboard` | `min_members`, `max_members` (inteiro ou `null`) | Vagas da equipe. A criação exige de `min_members - 1` a `max_members - 1` convites. `null` sem edição publicada. |
+| `GET /api/teams` | `leader` (`{name, course: {id, name}}` ou `null`) | Líder no cartão. `null` = equipe sem líder. |
+| Respostas `Invitation` | `leader` (mesmo formato) | Líder **atual**, não necessariamente quem convidou: rotular "Líder". |
+| Respostas `Invitation` | `expires_at` (data e hora ou `null`) | Prazo para responder; substitui o fim da formação calculado na tela. `null` em convite que não está `PENDING`. |
+
+**Já dá para obter:**
+
+- Cursos e vagas da equipe do convite: `GET /api/teams?search={team.code}`, item com o mesmo `id`. Equipe cheia, desclassificada ou desfeita não aparece.
+- Solicitação de liderança (professor): projeto e curso em `GET /api/teams/{team_id}/project` (`title`, `challenge.course.name`); integrantes em `GET /api/teams/{team_id}`; etapa pelas datas de `GET /api/public/editions/current`. Filtro por curso no cliente, depois de carregar todas as páginas. Em pedido pendente não há líder atual.
+- Observações sobre integrantes: equipe e projeto nas mesmas rotas; semestre pelo `edition_id` cruzado com as edições públicas; etapa comparando `created_at` às datas das etapas (só na edição vigente).
+
+**Não entra (remover ou derivar na tela):** `description` e `interest_area` (e o filtro), `previous_leader` (aviso genérico quando nenhum integrante é `LEADER`), `JoinRequest.message`, `reason` (cortar `justification`), `attachment`, `summary` (cortar `text`) e `author_role_label` (texto fixo "Líder").
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -519,6 +540,7 @@ As respostas passam a usar os nomes do contrato. Os antigos deixam de existir, s
 - [ ] `institution` com máximo de 150 caracteres
 - [ ] Entrega: tipos `CANVAS` e `SWOT`, item com `content`, limites de 5000 caracteres e 20 itens, texto puro
 - [ ] Trocar os nomes de campo das entregas e do comprovante (item 11)
+- [ ] Usar `leader`, `expires_at`, `min_members` e `max_members` e tirar das telas o que não entra (item 14)
 
 ## Pontos em aberto (confirmar com o backend)
 

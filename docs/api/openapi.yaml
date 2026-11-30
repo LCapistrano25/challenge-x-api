@@ -5525,6 +5525,12 @@ paths:
                 status: PENDING
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
+                leader:
+                  name: Maria Souza
+                  course:
+                    id: 1
+                    name: Engenharia de Software
+                expires_at: '2026-10-30T23:59:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -5811,6 +5817,8 @@ paths:
                   semester: 1
                   name: Desafio X 2026/1
                   status: SETUP
+                min_members: 3
+                max_members: 5
                 team:
                   id: 12
                   edition_id: 3
@@ -5931,6 +5939,12 @@ paths:
                 status: PENDING
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
+                leader:
+                  name: Maria Souza
+                  course:
+                    id: 1
+                    name: Engenharia de Software
+                expires_at: '2026-10-30T23:59:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -7450,6 +7464,11 @@ paths:
                   courses:
                   - id: 1
                     name: Engenharia de Software
+                  leader:
+                    name: Maria Souza
+                    course:
+                      id: 1
+                      name: Engenharia de Software
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -7743,6 +7762,12 @@ paths:
                 status: PENDING
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
+                leader:
+                  name: Maria Souza
+                  course:
+                    id: 1
+                    name: Engenharia de Software
+                expires_at: '2026-10-30T23:59:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -7830,6 +7855,12 @@ paths:
                 status: PENDING
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
+                leader:
+                  name: Maria Souza
+                  course:
+                    id: 1
+                    name: Engenharia de Software
+                expires_at: '2026-10-30T23:59:00Z'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -11851,6 +11882,19 @@ components:
       - name
       - invitations
       additionalProperties: false
+    TeamLeader:
+      type: object
+      description: Líder ativo da equipe.
+      properties:
+        name:
+          type: string
+          examples:
+          - Maria Souza
+        course:
+          $ref: '#/components/schemas/CourseSummary'
+      required:
+      - name
+      - course
     TeamListing:
       type: object
       properties:
@@ -11878,6 +11922,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CourseSummary'
+        leader:
+          oneOf:
+          - $ref: '#/components/schemas/TeamLeader'
+          - type: 'null'
       required:
       - id
       - name
@@ -11885,6 +11933,7 @@ components:
       - member_count
       - available_slots
       - courses
+      - leader
     AdminTeamListItem:
       type: object
       properties:
@@ -12023,6 +12072,19 @@ components:
           format: date-time
           examples:
           - null
+        leader:
+          oneOf:
+          - $ref: '#/components/schemas/TeamLeader'
+          - type: 'null'
+        expires_at:
+          type:
+          - string
+          - 'null'
+          description: 'Prazo para responder: o mais tarde entre o fim da etapa de formação e a janela extra da equipe. Só
+            em convite PENDING.'
+          format: date-time
+          examples:
+          - '2026-10-30T23:59:00Z'
       required:
       - id
       - team
@@ -12030,6 +12092,8 @@ components:
       - status
       - created_at
       - responded_at
+      - leader
+      - expires_at
     InvitationResponse:
       type: object
       properties:
@@ -12930,6 +12994,20 @@ components:
           oneOf:
           - $ref: '#/components/schemas/EditionSummary'
           - type: 'null'
+        min_members:
+          type:
+          - integer
+          - 'null'
+          description: Mínimo de integrantes por equipe na edição vigente.
+          examples:
+          - 3
+        max_members:
+          type:
+          - integer
+          - 'null'
+          description: Máximo de integrantes por equipe na edição vigente.
+          examples:
+          - 5
         team:
           oneOf:
           - $ref: '#/components/schemas/Team'
@@ -12957,6 +13035,8 @@ components:
             $ref: '#/components/schemas/PendingAction'
       required:
       - edition
+      - min_members
+      - max_members
       - team
       - is_leader
       - incomplete_requirements

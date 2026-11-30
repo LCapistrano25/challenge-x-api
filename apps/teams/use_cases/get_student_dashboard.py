@@ -171,6 +171,8 @@ def get_student_dashboard(*, actor: User) -> dict:
 
     dashboard = {
         "edition": _serialize_edition(edition),
+        "min_members": edition.min_members if edition else None,
+        "max_members": edition.max_members if edition else None,
         "team": None,
         "is_leader": False,
         "incomplete_requirements": [],

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from apps.teams.enums import InvitationStatus, RequestStatus, TeamStatus
+from apps.teams.enums import InvitationStatus, MemberRole, RequestStatus, TeamStatus
 from apps.teams.models import (
     Invitation,
     JoinRequest,
@@ -9,6 +9,23 @@ from apps.teams.models import (
     Team,
     TeamMember,
 )
+from apps.teams.rules import get_formation_deadline
+
+
+def _leader(team):
+    """Schema TeamLeader do contrato: líder ativo da equipe, ou None."""
+    member = (
+        team.members.filter(active=True, role=MemberRole.LEADER)
+        .select_related("student__user", "student__course")
+        .first()
+    )
+    if member is None:
+        return None
+    student = member.student
+    return {
+        "name": student.user.name,
+        "course": {"id": student.course_id, "name": student.course.name},
+    }
 
 
 class TeamLeaveSerializer(serializers.Serializer):
@@ -146,6 +163,8 @@ class TeamCreateSerializer(serializers.Serializer):
 class InvitationSerializer(serializers.ModelSerializer):
     team = serializers.SerializerMethodField()
     student = serializers.SerializerMethodField()
+    leader = serializers.SerializerMethodField()
+    expires_at = serializers.SerializerMethodField()
 
     class Meta:
         model = Invitation
@@ -156,7 +175,20 @@ class InvitationSerializer(serializers.ModelSerializer):
             "status",
             "created_at",
             "responded_at",
+            "leader",
+            "expires_at",
         ]
+
+    def get_leader(self, obj):
+        return _leader(obj.team)
+
+    def get_expires_at(self, obj):
+        if obj.status != InvitationStatus.PENDING:
+            return None
+        deadline = get_formation_deadline(obj.team)
+        if deadline is None:
+            return None
+        return serializers.DateTimeField().to_representation(deadline)
 
     def get_team(self, obj):
         return {
@@ -244,6 +276,7 @@ class TeamAvailabilitySerializer(serializers.ModelSerializer):
     )
     available_slots = serializers.SerializerMethodField()
     courses = serializers.SerializerMethodField()
+    leader = serializers.SerializerMethodField()
 
     class Meta:
         model = Team
@@ -254,7 +287,11 @@ class TeamAvailabilitySerializer(serializers.ModelSerializer):
             "member_count",
             "available_slots",
             "courses",
+            "leader",
         ]
+
+    def get_leader(self, obj):
+        return _leader(obj)
 
     def get_available_slots(self, obj):
         return obj.edition.max_members - obj.active_members_count
