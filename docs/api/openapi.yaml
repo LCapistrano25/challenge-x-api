@@ -4604,6 +4604,54 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
   /api/admin/teams/{team_id}/deadline-extensions:
+    get:
+      tags:
+      - projects
+      operationId: projectsListDeadlineExtensions
+      summary: Histórico de prorrogações da equipe
+      description: |-
+        Lista as prorrogações de prazo da equipe, da mais antiga para a mais nova.
+
+        **Requisitos:** RF14, RF16
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Equipe sem prorrogação, ou sem projeto, devolve lista vazia.
+      x-status: confirmed
+      x-requirements:
+      - RF14
+      - RF16
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/TeamId'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeadlineExtension'
+              example:
+              - id: 3
+                team_id: 15
+                project_id: 9
+                stage_id: 12
+                ends_at: '2026-11-25T23:59:00Z'
+                reason: Atestado médico do líder.
+                granted_by: 1
+                granted_at: '2026-11-20T14:30:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
     post:
       tags:
       - projects

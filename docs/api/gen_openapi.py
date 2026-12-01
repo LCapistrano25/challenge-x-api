@@ -1305,6 +1305,10 @@ op("get", "/api/deliverable-versions/{version_id}/receipt", "projectsGetReceipt"
           "A consulta continua permitida com equipe desclassificada, edição encerrada ou prazo vencido.",
           "file_url é nulo enquanto o PDF do comprovante não for gerado."], pend=["P-43"])
 
+op("get", "/api/admin/teams/{team_id}/deadline-extensions", "projectsListDeadlineExtensions", "projects", "Histórico de prorrogações da equipe", ["RF14", "RF16"], ["ADMIN"],
+   "Lista as prorrogações de prazo da equipe, da mais antiga para a mais nova.",
+   params=["TeamId"], ok=arr(ref("DeadlineExtension")), errs=["404"],
+   rules=["Equipe sem prorrogação, ou sem projeto, devolve lista vazia."])
 op("post", "/api/admin/teams/{team_id}/deadline-extensions", "projectsCreateDeadlineExtension", "projects", "Prorrogar o prazo de uma equipe", ["RF14"], ["ADMIN"],
    "Concede à equipe um prazo de entrega maior que o da etapa e grava a prorrogação no histórico, que não pode ser alterado nem excluído.",
    params=["TeamId"], body=ref("DeadlineExtensionWrite"), ok=ref("DeadlineExtension"), ok_code="201", ok_desc="Prorrogação registrada.", errs=["404"],
