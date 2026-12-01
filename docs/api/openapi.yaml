@@ -2067,6 +2067,71 @@ paths:
                   code: storage_unavailable
                   message: Armazenamento indisponível.
                   details: null
+  /api/admin/editions/{edition_id}/results:
+    get:
+      tags:
+      - results
+      operationId: resultsRetrieve
+      summary: Consultar o resultado da edição
+      description: |-
+        Retorna o ranking gravado, os finalistas, o pódio e a homologação, sem recalcular.
+
+        **Requisitos:** RF15
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Somente leitura; vale em qualquer situação da edição, inclusive homologada e encerrada.
+        - Antes do primeiro cálculo, results vem vazio e approved_at nulo.
+        - excluded reflete quem está fora do ranking no momento da consulta.
+      x-status: confirmed
+      x-requirements:
+      - RF15
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/EditionId'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditionResults'
+              example:
+                edition_id: 3
+                approved_at: null
+                results:
+                - project:
+                    id: 40
+                    title: Monitoramento inteligente do consumo de água
+                  team:
+                    id: 12
+                    name: Equipe Aurora
+                    code: DXA7K2
+                  course:
+                    id: 1
+                    name: Engenharia de Software
+                  category:
+                    id: 2
+                    name: Protótipos e Artefatos
+                  final_score: '7.50'
+                  course_rank: 1
+                  finalist: true
+                  category_rank: 1
+                  award: 1
+                excluded:
+                - project_id: 40
+                  team_id: 12
+                  reason: DISQUALIFIED
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/admin/editions/{edition_id}/results/calculate:
     post:
       tags:
