@@ -100,7 +100,7 @@ def op(method, path, opid, tag, summary, rf, roles, desc, *, authz=None, rules=(
     if authz: lines += ["", "**Autorização adicional:** " + authz]
     if rules: lines += ["", "**Regras de negócio:**"] + ["- " + r for r in rules]
     if pend: lines += ["", "**Pendências relacionadas (api-pendencias.md):** " + ", ".join(pend)]
-    HIGH = {"P-19", "P-21"}  # só as de prioridade alta ainda abertas
+    HIGH = set()  # pendências de prioridade alta abertas (P-19 e P-21 resolvidas)
     blocking = sorted(set(pend) & HIGH)
     status = "proposed" if blocking else "confirmed"
     if blocking:
@@ -666,10 +666,18 @@ SC["StudentDashboard"] = obj({
 
 # ---------------------------------------------------------------- evaluations
 SC["TeacherProjectRow"] = obj({
-    "project": ref("ProjectRef"), "team": ref("TeamRef"), "challenge_course": ref("CourseSummary"), "stage": ref("StageRef"),
+    "project": ref("ProjectRef"), "team": ref("TeamRef"), "team_status": ref("TeamStatus"),
+    "challenge_course": ref("CourseSummary"), "stage": ref("StageRef"),
     "deliverable_status": ref("DeliverableStatus"), "evaluation_count": INT("Avaliações finalizadas na etapa.", 1),
     "min_evaluations": INT(ex=2), "my_evaluation_status": ref("MyEvaluationStatus"),
-}, ["project", "team", "challenge_course", "stage", "deliverable_status", "evaluation_count", "min_evaluations", "my_evaluation_status"])
+}, ["project", "team", "team_status", "challenge_course", "stage", "deliverable_status", "evaluation_count", "min_evaluations", "my_evaluation_status"])
+SC["AdminEvaluation"] = obj({
+    "id": INT(ex=201), "stage": obj({"id": INT(ex=7), "name": STR(ex="Entrega Preliminar")}, ["id", "name"]),
+    "teacher": ref("UserSummary"), "finalized_at": DT(ex="2026-04-25T18:00:00Z"),
+    "items": arr(obj({"stage_criterion_id": INT(ex=51), "criterion_name": STR(ex="Inovação"),
+                      "points": DEC("Pontos atuais, já com as retificações.", "8.00"), "max_score": DEC(ex="10.00")},
+                     ["stage_criterion_id", "criterion_name", "points", "max_score"])),
+}, ["id", "stage", "teacher", "finalized_at", "items"], desc="Avaliação finalizada, para o admin retificar a nota.")
 SC["EvaluationItem"] = obj({"stage_criterion_id": INT(ex=51), "points": DEC("Nota do critério, de 0 ao max_score do critério (padrão 10).", "8.00"), "comment": nul(TXT(ex="Boa fundamentação."))},
                            ["stage_criterion_id", "points", "comment"])
 SC["Evaluation"] = obj({"id": INT(ex=201), "project_id": INT(ex=40), "stage_id": INT(ex=7), "status": ref("EvaluationStatus"),
@@ -1311,7 +1319,8 @@ op("get", "/api/teacher/projects", "evaluationsListTeacherProjects", "evaluation
    authz="Somente projetos cujo desafio pertence a curso com vínculo ativo do professor. Não há atribuição individual de projetos.",
    rules=["Uma linha por projeto e etapa pontuada de entrega, só de edição publicada.",
           "deliverable_status é derivado (P-27): versão no prazo da equipe = SUBMITTED; sem versão e prazo aberto = NOT_SUBMITTED; sem versão e prazo encerrado = NOT_DELIVERED.",
-          "pending_only devolve só entregas SUBMITTED que o professor autenticado ainda não finalizou."],
+          "pending_only devolve só entregas SUBMITTED, de equipe ativa, que o professor autenticado ainda não finalizou.",
+          "team_status informa a situação da equipe; desclassificada ou desfeita continua na lista completa, mas não pode ser avaliada."],
    pend=["P-27"])
 op("get", "/api/projects/{project_id}/stages/{stage_id}/evaluation", "evaluationsGetMyEvaluation", "evaluations", "Formulário e avaliação do professor",
    ["RF38"], ["TEACHER"], "Retorna critérios e pontuações máximas da etapa e a avaliação do professor autenticado, se existir.",
@@ -1331,6 +1340,15 @@ op("put", "/api/projects/{project_id}/stages/{stage_id}/evaluation", "evaluation
           "Violações de regra (avaliação finalizada, prazo, entrega inválida, equipe não ativa, critério repetido) voltam como 400 validation_error; professor sem vínculo com o curso volta 403 teacher_not_in_course."],
    conflicts=[CLOSED],
    pend=["P-19", "P-21", "P-33"])
+op("get", "/api/admin/projects/{project_id}/evaluations", "evaluationsListProjectEvaluations", "evaluations", "Avaliações finalizadas do projeto",
+   ["RF14"], ["ADMIN"], "Lista as avaliações finalizadas do projeto, com os pontos atuais de cada critério, para o admin retificar a nota.",
+   params=["ProjectId"], ok=arr(ref("AdminEvaluation")), errs=["404"],
+   rules=["Somente avaliações finalizadas, na ordem das etapas; rascunho continua só do professor."])
+op("get", "/api/admin/evaluations/{evaluation_id}/rectifications", "evaluationsListRectifications", "evaluations", "Histórico de retificações da avaliação",
+   ["RF14", "RF16"], ["ADMIN"], "Lista as retificações gravadas na avaliação, da mais antiga para a mais nova.",
+   params=["EvaluationId"], ok=arr(ref("Rectification")), errs=["404"],
+   rules=["stage_score é a nota atual da etapa, igual em todos os itens; não é a nota da época do ajuste.",
+          "Avaliação sem retificação devolve lista vazia."])
 op("post", "/api/admin/evaluations/{evaluation_id}/rectifications", "evaluationsCreateRectification", "evaluations", "Retificar a nota de um critério",
    ["RF14"], ["ADMIN"], "Altera os pontos de um critério de uma avaliação finalizada e grava o ajuste no histórico, que não pode ser alterado nem excluído.",
    params=["EvaluationId"], body=ref("RectificationWrite"), ok=ref("Rectification"), ok_code="201", ok_desc="Retificação registrada.", errs=["404"],

@@ -23,6 +23,7 @@ from apps.projects.factories import (
     SubmissionFactory,
     SubmissionVersionFactory,
 )
+from apps.teams.models import Team
 
 pytestmark = pytest.mark.django_db
 
@@ -306,3 +307,23 @@ def test_painel_usa_o_prazo_da_etapa_quando_maior_que_a_prorrogacao(ctx):
 
     linha = next(x for x in linhas if x["project"]["id"] == projeto.pk)
     assert linha["deliverable_status"] == "NOT_SUBMITTED"
+
+
+@pytest.mark.parametrize("situacao", ["DISQUALIFIED", "DISBANDED"])
+def test_painel_mostra_a_situacao_e_tira_equipe_inativa_das_pendencias(ctx, situacao):
+    client = client_for(ctx.user)
+    [linha] = client.get(PAINEL, {"pending_only": "true"}).json()["results"]
+    assert linha["team_status"] == "ACTIVE"
+
+    dados = {"status": situacao}
+    if situacao == "DISQUALIFIED":
+        dados |= {
+            "disqualification_reason": "Plágio.",
+            "disqualified_at": timezone.now(),
+            "disqualified_by": UserFactory(role=UserRole.ADMIN),
+        }
+    Team.objects.filter(pk=linha["team"]["id"]).update(**dados)
+
+    assert client.get(PAINEL, {"pending_only": "true"}).json()["results"] == []
+    [inativa] = client.get(PAINEL).json()["results"]
+    assert inativa["team_status"] == situacao
