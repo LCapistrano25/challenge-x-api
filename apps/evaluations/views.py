@@ -22,9 +22,12 @@ from apps.evaluations.rules import (
 from apps.evaluations.selectors import (
     get_project_scores,
     list_finalists,
+    list_finalized_evaluations,
+    list_rectifications,
     list_teacher_rows,
 )
 from apps.evaluations.serializers import (
+    AdminEvaluationSerializer,
     EvaluationFormSerializer,
     EvaluationSerializer,
     EvaluationWriteSerializer,
@@ -132,8 +135,25 @@ class ProjectScoresView(APIView):
         return Response(ProjectScoresSerializer(data).data)
 
 
-class RectificationCreateView(APIView):
+class AdminProjectEvaluationListView(APIView):
     permission_classes = [IsAdmin]
+
+    def get(self, request, project_id):
+        project = Project.objects.filter(pk=project_id).first()
+        if project is None:
+            raise NotFound("Projeto não encontrado.")
+        evaluations = list_finalized_evaluations(project)
+        return Response(AdminEvaluationSerializer(evaluations, many=True).data)
+
+
+class RectificationView(APIView):
+    permission_classes = [IsAdmin]
+
+    def get(self, request, evaluation_id):
+        if not Evaluation.objects.filter(pk=evaluation_id).exists():
+            raise NotFound("Avaliação não encontrada.")
+        rectifications = list_rectifications(evaluation_id)
+        return Response(RectificationSerializer(rectifications, many=True).data)
 
     def post(self, request, evaluation_id):
         if not Evaluation.objects.filter(pk=evaluation_id).exists():

@@ -1,7 +1,7 @@
 from collections import Counter, defaultdict
 from decimal import Decimal
 
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from apps.accounts.models import ExternalReviewer, Teacher
@@ -9,10 +9,18 @@ from apps.editions.enums import EditionStatus, StageKind
 from apps.editions.models import EditionReviewer, Stage
 from apps.evaluations.enums import EvaluationStatus, FinalEvaluationStatus, ScoreStatus
 from apps.evaluations.exceptions import FinalFormNotPublished
-from apps.evaluations.models import Evaluation, FinalEvaluation, FinalForm, StageScore
+from apps.evaluations.models import (
+    Evaluation,
+    EvaluationItem,
+    FinalEvaluation,
+    FinalForm,
+    ScoreRectification,
+    StageScore,
+)
 from apps.projects.enums import DeliveryStatus
 from apps.projects.models import DeadlineExtension, Project, SubmissionVersion
 from apps.projects.selectors import get_delivery_status
+from apps.teams.enums import TeamStatus
 
 
 def list_teacher_rows(
@@ -27,7 +35,8 @@ def list_teacher_rows(
     Vale para projetos de edição publicada cujo desafio é de curso com vínculo
     ativo do professor. O status da entrega é derivado (P-27): versão no prazo
     da equipe = enviada; sem versão, prazo aberto = não enviada e prazo
-    encerrado = não entregue.
+    encerrado = não entregue. Equipe inativa aparece na lista, mas nunca como
+    pendência: o professor não pode avaliá-la.
 
     shortcut: monta as linhas em memória, em poucas consultas; trocar por
     paginação no banco se a edição passar de alguns milhares de projetos. A regra
@@ -93,7 +102,8 @@ def list_teacher_rows(
                 deliverable = DeliveryStatus.NOT_DELIVERED
             my_status = mine.get(key, "NOT_STARTED")
             if pending_only and (
-                deliverable != DeliveryStatus.SUBMITTED
+                project.team.status != TeamStatus.ACTIVE
+                or deliverable != DeliveryStatus.SUBMITTED
                 or my_status == EvaluationStatus.FINALIZED
             ):
                 continue
@@ -110,6 +120,26 @@ def list_teacher_rows(
                 }
             )
     return rows
+
+
+def list_finalized_evaluations(project: Project):
+    """Avaliações finalizadas do projeto, para o admin retificar a nota (RF14)."""
+    items = EvaluationItem.objects.select_related("stage_criterion__criterion")
+    return (
+        Evaluation.objects.filter(project=project, status=EvaluationStatus.FINALIZED)
+        .select_related("stage", "teacher__user")
+        .prefetch_related(Prefetch("items", items.order_by("stage_criterion_id")))
+        .order_by("stage__order", "finalized_at", "pk")
+    )
+
+
+def list_rectifications(evaluation_id: int):
+    """Histórico de retificações da avaliação, da mais antiga para a mais nova."""
+    return (
+        ScoreRectification.objects.filter(item__evaluation_id=evaluation_id)
+        .select_related("item__evaluation__project", "item__evaluation__stage")
+        .order_by("rectified_at", "pk")
+    )
 
 
 def get_project_scores(project: Project) -> list[dict]:
