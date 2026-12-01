@@ -176,3 +176,26 @@ def test_api_update_sdg_without_fields_returns_400(api_client, admin_user):
     response = api_client.patch(f"/api/admin/sdgs/{sdg.pk}", data={}, format="json")
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+
+@pytest.mark.django_db
+def test_api_create_e_update_sdg_aceitam_descricao_e_icone_nulos(
+    api_client, admin_user
+):
+    Sdg.objects.all().delete()
+    api_client.force_authenticate(user=admin_user)
+
+    criada = api_client.post(
+        "/api/admin/sdgs",
+        {"number": 4, "title": "Educação", "description": None, "icon": None},
+        format="json",
+    )
+    assert criada.status_code == status.HTTP_201_CREATED
+    assert (criada.data["description"], criada.data["icon"]) == ("", "")
+
+    url = f"/api/admin/sdgs/{criada.data['id']}"
+    api_client.patch(url, {"description": "Texto", "icon": "a.svg"}, format="json")
+    limpa = api_client.patch(url, {"description": None, "icon": None}, format="json")
+
+    assert limpa.status_code == status.HTTP_200_OK
+    assert (limpa.data["description"], limpa.data["icon"]) == ("", "")
