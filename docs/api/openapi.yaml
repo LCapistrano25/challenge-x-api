@@ -4562,6 +4562,9 @@ paths:
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - search procura parte do nome ou do código da equipe, ou do título do projeto, sem diferenciar maiúsculas.
       x-status: confirmed
       x-requirements:
       - RF13
@@ -4793,6 +4796,7 @@ paths:
                 disqualification_reason: null
                 disqualified_at: null
                 disqualified_by: null
+                disqualified_by_name: null
                 formation_extended_until: null
                 members:
                 - id: 101
@@ -6090,6 +6094,7 @@ paths:
                   disqualification_reason: null
                   disqualified_at: null
                   disqualified_by: null
+                  disqualified_by_name: null
                   formation_extended_until: null
                   members:
                   - id: 101
@@ -7626,6 +7631,7 @@ paths:
                 disqualification_reason: null
                 disqualified_at: null
                 disqualified_by: null
+                disqualified_by_name: null
                 formation_extended_until: null
                 members:
                 - id: 101
@@ -7696,6 +7702,8 @@ paths:
 
         **Regras de negócio:**
         - A edição vigente é a edição com status PUBLISHED (P-41).
+        - search procura parte do nome ou do código da equipe, sem diferenciar maiúsculas.
+        - Equipe sem vaga não aparece, nem na busca pelo código.
       x-status: confirmed
       x-requirements:
       - RF24
@@ -7781,6 +7789,7 @@ paths:
                 disqualification_reason: null
                 disqualified_at: null
                 disqualified_by: null
+                disqualified_by_name: null
                 formation_extended_until: null
                 members:
                 - id: 101
@@ -7852,6 +7861,7 @@ paths:
                 disqualification_reason: null
                 disqualified_at: null
                 disqualified_by: null
+                disqualified_by_name: null
                 formation_extended_until: null
                 members:
                 - id: 101
@@ -8491,6 +8501,7 @@ paths:
                 disqualification_reason: null
                 disqualified_at: null
                 disqualified_by: null
+                disqualified_by_name: null
                 formation_extended_until: null
                 members:
                 - id: 101
@@ -12065,6 +12076,13 @@ components:
           minimum: 1
           examples:
           - null
+        disqualified_by_name:
+          type:
+          - string
+          - 'null'
+          description: Nome do responsável pela desclassificação; preenchido só para ADMIN.
+          examples:
+          - null
         formation_extended_until:
           type:
           - string
@@ -12097,6 +12115,7 @@ components:
       - disqualification_reason
       - disqualified_at
       - disqualified_by
+      - disqualified_by_name
       - formation_extended_until
       - members
       - created_at

@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from apps.accounts.enums import UserRole
 from apps.teams.enums import InvitationStatus, MemberRole, RequestStatus, TeamStatus
 from apps.teams.models import (
     Invitation,
@@ -90,6 +91,7 @@ class TeamSerializer(serializers.ModelSerializer):
         read_only=True,
         allow_null=True,
     )
+    disqualified_by_name = serializers.SerializerMethodField()
     members = serializers.SerializerMethodField()
 
     class Meta:
@@ -104,11 +106,19 @@ class TeamSerializer(serializers.ModelSerializer):
             "disqualification_reason",
             "disqualified_at",
             "disqualified_by",
+            "disqualified_by_name",
             "formation_extended_until",
             "members",
             "created_at",
             "updated_at",
         ]
+
+    def get_disqualified_by_name(self, obj):
+        """Nome só para o admin; sem `request` no contexto, fica nulo."""
+        request = self.context.get("request")
+        if request is None or request.user.role != UserRole.ADMIN:
+            return None
+        return obj.disqualified_by.name if obj.disqualified_by_id else None
 
     def get_members(self, obj):
         members = obj.members.filter(active=True).select_related(

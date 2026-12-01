@@ -167,7 +167,7 @@ class TeamDetailView(APIView):
             raise TeamNotFound()
 
         return Response(
-            TeamSerializer(team).data,
+            TeamSerializer(team, context={"request": request}).data,
             status=status.HTTP_200_OK,
         )
 
@@ -696,7 +696,7 @@ class AdminTeamDisqualifyView(APIView):
         )
 
         return Response(
-            TeamSerializer(team).data,
+            TeamSerializer(team, context={"request": request}).data,
             status=status.HTTP_200_OK,
         )
 
