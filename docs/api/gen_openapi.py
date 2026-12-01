@@ -1367,6 +1367,12 @@ op("put", "/api/evaluator/finalists/{project_id}/final-evaluation", "evaluations
    conflicts=[("final_form_not_published", "O formulário da etapa final ainda não foi publicado."), ("final_evaluation_already_finalized", "A avaliação final já foi finalizada."), CLOSED], pend=["P-30"])
 
 # ---------- results
+op("get", "/api/admin/editions/{edition_id}/results", "resultsRetrieve", "results", "Consultar o resultado da edição", ["RF15"], ["ADMIN"],
+   "Retorna o ranking gravado, os finalistas, o pódio e a homologação, sem recalcular.",
+   params=["EditionId"], ok=ref("EditionResults"), errs=["404"],
+   rules=["Somente leitura; vale em qualquer situação da edição, inclusive homologada e encerrada.",
+          "Antes do primeiro cálculo, results vem vazio e approved_at nulo.",
+          "excluded reflete quem está fora do ranking no momento da consulta."])
 op("post", "/api/admin/editions/{edition_id}/results/calculate", "resultsCalculate", "results", "Calcular nota final e ranking", ["RF15"], ["ADMIN"],
    "Calcula e grava a nota final e a posição no curso de cada projeto da edição. Pode repetir até a homologação.",
    params=["EditionId"], ok=ref("EditionResults"), errs=["404"],

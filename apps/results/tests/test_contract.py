@@ -32,3 +32,15 @@ def test_calculo_finalistas_e_homologacao_seguem_o_contrato(
         assert response.status_code == 200
         assert mismatches(response.json(), schema("EditionResults")) == []
     assert approved.json()["results"][0]["project"]["id"] == project.pk
+
+
+def test_consulta_do_resultado_segue_o_contrato(admin, edition, make_project):
+    make_project("3.00", "2.50")
+    make_project("1.00")
+    client = client_for(admin)
+    post(client, edition, "results/calculate")
+
+    response = client.get(url(edition, "results"))
+
+    assert response.status_code == 200
+    assert mismatches(response.json(), schema("EditionResults")) == []
