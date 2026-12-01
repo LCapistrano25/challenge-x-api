@@ -3751,6 +3751,55 @@ paths:
                       message: A edição está encerrada e não pode ser alterada.
                       details: null
   /api/admin/stages/{stage_id}/deadline-extensions:
+    get:
+      tags:
+      - editions
+      operationId: editionsListStageDeadlineExtensions
+      summary: Histórico de adiamentos da etapa
+      description: |-
+        Lista os adiamentos de prazo da etapa, do mais antigo para o mais novo.
+
+        **Requisitos:** RF14, RF16
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Etapa sem adiamento devolve lista vazia.
+      x-status: confirmed
+      x-requirements:
+      - RF14
+      - RF16
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/StageId'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StageDeadlineExtension'
+              example:
+              - id: 2
+                stage_id: 7
+                previous_ends_at: '2026-04-22T23:59:00Z'
+                ends_at: '2026-04-27T23:59:00Z'
+                previous_evaluation_ends_at: '2026-04-29T23:59:00Z'
+                evaluation_ends_at: '2026-05-04T23:59:00Z'
+                reason: Mudança no calendário acadêmico.
+                granted_by: 1
+                granted_at: '2026-04-10T14:30:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
     post:
       tags:
       - editions

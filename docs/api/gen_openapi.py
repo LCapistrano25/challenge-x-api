@@ -1046,6 +1046,10 @@ op("patch", "/api/admin/stages/{stage_id}", "editionsUpdateStage", "editions", "
    "Atualiza a etapa e, opcionalmente, substitui seus campos de entrega.", params=["StageId"], body=ref("StageUpdate"), ok=ref("Stage"), errs=["404"],
    rules=["Mesmas validações do cadastro.", "Congelada após a publicação; o prazo é adiado por POST /api/admin/stages/{stage_id}/deadline-extensions e a prorrogação individual é escopo do RF14 (P-21)."],
    conflicts=[("stage_position_taken", "Já existe etapa nesta posição."), FROZEN, CLOSED], pend=["P-21"])
+op("get", "/api/admin/stages/{stage_id}/deadline-extensions", "editionsListStageDeadlineExtensions", "editions", "Histórico de adiamentos da etapa", ["RF14", "RF16"], ["ADMIN"],
+   "Lista os adiamentos de prazo da etapa, do mais antigo para o mais novo.",
+   params=["StageId"], ok=arr(ref("StageDeadlineExtension")), errs=["404"],
+   rules=["Etapa sem adiamento devolve lista vazia."])
 op("post", "/api/admin/stages/{stage_id}/deadline-extensions", "editionsExtendStageDeadline", "editions", "Adiar o prazo de uma etapa publicada", ["RF07", "RF14"], ["ADMIN"],
    "Adia o prazo da etapa para todas as equipes, antes de ele vencer, e grava o adiamento no histórico.",
    params=["StageId"], body=ref("StageDeadlineExtensionWrite"), ok=ref("StageDeadlineExtension"), ok_code="201", ok_desc="Prazo adiado.", errs=["404"],
