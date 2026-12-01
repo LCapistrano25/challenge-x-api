@@ -14,21 +14,34 @@ from apps.projects.selectors import (
 )
 
 
-class ChallengeSelectionSerializer(serializers.Serializer):
+class StrictSerializer(serializers.Serializer):
+    """Corpo de escrita que recusa campo desconhecido com 400 (#349)."""
+
+    def to_internal_value(self, data):
+        if isinstance(data, dict):
+            unknown = sorted(set(data) - set(self.fields))
+            if unknown:
+                raise serializers.ValidationError(
+                    {field: "Campo não permitido." for field in unknown}
+                )
+        return super().to_internal_value(data)
+
+
+class ChallengeSelectionSerializer(StrictSerializer):
     # Desafio inexistente sai como erro de validação; a elegibilidade é do caso de uso.
     challenge_id = serializers.PrimaryKeyRelatedField(
         queryset=Challenge.objects.all(), source="challenge"
     )
 
 
-class CategorySelectionSerializer(serializers.Serializer):
+class CategorySelectionSerializer(StrictSerializer):
     # Categoria inexistente sai como erro de validação; o resto é do caso de uso.
     category_id = serializers.PrimaryKeyRelatedField(
         queryset=Category.objects.all(), source="category"
     )
 
 
-class ProjectDetailsSerializer(serializers.Serializer):
+class ProjectDetailsSerializer(StrictSerializer):
     title = serializers.CharField(max_length=200)
     summary = serializers.CharField()
     objective = serializers.CharField(required=False, allow_blank=True, default="")
