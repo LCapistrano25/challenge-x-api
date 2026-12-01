@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
-from apps.teams.enums import InvitationStatus, RequestStatus, TeamStatus
+from apps.accounts.enums import UserRole
+from apps.teams.enums import InvitationStatus, MemberRole, RequestStatus, TeamStatus
 from apps.teams.models import (
     Invitation,
     JoinRequest,
@@ -9,6 +10,23 @@ from apps.teams.models import (
     Team,
     TeamMember,
 )
+from apps.teams.rules import get_formation_deadline
+
+
+def _leader(team):
+    """Schema TeamLeader do contrato: líder ativo da equipe, ou None."""
+    member = (
+        team.members.filter(active=True, role=MemberRole.LEADER)
+        .select_related("student__user", "student__course")
+        .first()
+    )
+    if member is None:
+        return None
+    student = member.student
+    return {
+        "name": student.user.name,
+        "course": {"id": student.course_id, "name": student.course.name},
+    }
 
 
 class TeamLeaveSerializer(serializers.Serializer):
@@ -73,6 +91,7 @@ class TeamSerializer(serializers.ModelSerializer):
         read_only=True,
         allow_null=True,
     )
+    disqualified_by_name = serializers.SerializerMethodField()
     members = serializers.SerializerMethodField()
 
     class Meta:
@@ -87,11 +106,19 @@ class TeamSerializer(serializers.ModelSerializer):
             "disqualification_reason",
             "disqualified_at",
             "disqualified_by",
+            "disqualified_by_name",
             "formation_extended_until",
             "members",
             "created_at",
             "updated_at",
         ]
+
+    def get_disqualified_by_name(self, obj):
+        """Nome só para o admin; sem `request` no contexto, fica nulo."""
+        request = self.context.get("request")
+        if request is None or request.user.role != UserRole.ADMIN:
+            return None
+        return obj.disqualified_by.name if obj.disqualified_by_id else None
 
     def get_members(self, obj):
         members = obj.members.filter(active=True).select_related(
@@ -146,6 +173,8 @@ class TeamCreateSerializer(serializers.Serializer):
 class InvitationSerializer(serializers.ModelSerializer):
     team = serializers.SerializerMethodField()
     student = serializers.SerializerMethodField()
+    leader = serializers.SerializerMethodField()
+    expires_at = serializers.SerializerMethodField()
 
     class Meta:
         model = Invitation
@@ -156,7 +185,20 @@ class InvitationSerializer(serializers.ModelSerializer):
             "status",
             "created_at",
             "responded_at",
+            "leader",
+            "expires_at",
         ]
+
+    def get_leader(self, obj):
+        return _leader(obj.team)
+
+    def get_expires_at(self, obj):
+        if obj.status != InvitationStatus.PENDING:
+            return None
+        deadline = get_formation_deadline(obj.team)
+        if deadline is None:
+            return None
+        return serializers.DateTimeField().to_representation(deadline)
 
     def get_team(self, obj):
         return {
@@ -244,6 +286,7 @@ class TeamAvailabilitySerializer(serializers.ModelSerializer):
     )
     available_slots = serializers.SerializerMethodField()
     courses = serializers.SerializerMethodField()
+    leader = serializers.SerializerMethodField()
 
     class Meta:
         model = Team
@@ -254,7 +297,11 @@ class TeamAvailabilitySerializer(serializers.ModelSerializer):
             "member_count",
             "available_slots",
             "courses",
+            "leader",
         ]
+
+    def get_leader(self, obj):
+        return _leader(obj)
 
     def get_available_slots(self, obj):
         return obj.edition.max_members - obj.active_members_count

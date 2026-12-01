@@ -10,7 +10,7 @@ from apps.accounts.permissions import IsAdmin, IsStudent, IsTeacher
 from apps.editions.enums import FieldKind
 from apps.editions.models import Stage
 from apps.projects.files import open_delivery_file
-from apps.projects.models import Project, SubmissionItem
+from apps.projects.models import DeadlineExtension, Project, SubmissionItem
 from apps.projects.rules import (
     ensure_actor_can_view_project,
     ensure_actor_is_team_member,
@@ -227,6 +227,14 @@ class VersionReceiptView(APIView):
 
 class TeamDeadlineExtensionView(APIView):
     permission_classes = [IsAdmin]
+
+    def get(self, request, team_id):
+        extensions = (
+            DeadlineExtension.objects.filter(project__team=get_team(team_id))
+            .select_related("project")
+            .order_by("granted_at", "pk")
+        )
+        return Response(DeadlineExtensionSerializer(extensions, many=True).data)
 
     def post(self, request, team_id):
         team = get_team(team_id)

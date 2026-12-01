@@ -14,6 +14,7 @@ from apps.accounts.factories import (
     TeacherFactory,
     UserFactory,
 )
+from apps.core.tests.contract import mismatches, schema
 from apps.editions.enums import EditionStatus, FieldKind
 from apps.editions.factories import (
     CategoryFactory,
@@ -486,6 +487,34 @@ def test_categoria_ausente_ou_nula_e_erro_de_validacao(team, leader, project, pa
     response = put_category(leader, team, payload)
     assert response.status_code == 400
     assert error_code(response) == "validation_error"
+
+
+@pytest.mark.parametrize("route", ["/challenge", "/details", "/category"])
+def test_corpo_com_campo_extra_e_recusado_sem_alterar_o_projeto(
+    team, leader, project, challenge, category, route
+):
+    # #349: campo desconhecido é 400 e a escrita não acontece.
+    bodies = {
+        "/challenge": {"challenge_id": challenge.pk},
+        "/details": {"title": "X", "summary": "Y"},
+        "/category": {"category_id": category.pk},
+    }
+    before = (project.title, project.summary, project.challenge_id, project.category_id)
+
+    response = client_for(leader).put(
+        url(team, route), {**bodies[route], "extra": 1}, format="json"
+    )
+
+    assert response.status_code == 400
+    assert error_code(response) == "validation_error"
+    assert "extra" in response.data["error"]["details"]
+    project.refresh_from_db()
+    assert (
+        project.title,
+        project.summary,
+        project.challenge_id,
+        project.category_id,
+    ) == before
 
 
 @pytest.mark.parametrize("kind", ["inativa", "outra_edicao"])
@@ -1522,9 +1551,34 @@ def test_prorrogacao_ignora_campos_de_auditoria_no_corpo(admin, extension_ctx):
     assert saved.granted_at.year != 2020
 
 
-@pytest.mark.parametrize("metodo", ["get", "put", "patch", "delete"])
-def test_prorrogacao_so_aceita_post(admin, extension_ctx, metodo):
+@pytest.mark.parametrize("metodo", ["put", "patch", "delete"])
+def test_prorrogacao_nao_altera_nem_apaga(admin, extension_ctx, metodo):
     project, _, _ = extension_ctx
     DeadlineExtensionFactory(project=project)
     response = getattr(client_for(admin), metodo)(extension_url(project.team))
     assert response.status_code == 405
+
+
+def test_historico_de_prorrogacoes_da_equipe(admin, extension_ctx):
+    project, _, body = extension_ctx
+    client = client_for(admin)
+    url = extension_url(project.team)
+    assert client.get(url).json() == []
+
+    criada = client.post(url, body, format="json")
+    DeadlineExtensionFactory()  # de outra equipe
+    response = client.get(url)
+
+    assert response.status_code == 200
+    assert response.json() == [criada.json()]
+    assert mismatches(response.json()[0], schema("DeadlineExtension")) == []
+    assert client.get(extension_url(TeamFactory())).json() == []
+    ausente = "/api/admin/teams/999999/deadline-extensions"
+    assert client.get(ausente).status_code == 404
+
+
+def test_historico_de_prorrogacoes_e_so_do_admin(extension_ctx):
+    project, _, _ = extension_ctx
+    url = extension_url(project.team)
+    assert APIClient().get(url).status_code == 401
+    assert client_for(StudentFactory().user).get(url).status_code == 403

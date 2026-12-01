@@ -483,6 +483,59 @@ As respostas passam a usar os nomes do contrato. Os antigos deixam de existir, s
 
 ---
 
+## 12. Adiar o prazo de uma etapa publicada (#333)
+
+| O quê | Chamada | Para o front |
+|---|---|---|
+| **Adiar o prazo** | `POST /api/admin/stages/{stage_id}/deadline-extensions` com `{"ends_at", "reason", "evaluation_ends_at"?}` | Só admin, edição publicada, antes de o prazo vencer; só adia. Resposta 201 com as datas anteriores e novas. Erros: 409 `edition_not_published`, `edition_closed`, `stage_deadline_closed`; 400 em `details`. Mande `evaluation_ends_at` quando o novo prazo alcançar o fim da avaliação. |
+| **Prorrogação de equipe** | mesma rota de antes | Se a etapa for adiada para depois da prorrogação, a equipe fica com o prazo da etapa. A equipe que já tem prorrogação na etapa não recebe outra, mesmo que o adiamento a ultrapasse. (409 `deadline_extension_already_granted`) |
+
+**Fazer:** botão "Adiar prazo" na tela de etapas da edição publicada, com justificativa.
+
+---
+
+## 13. Confirmar antes de encerrar a edição (#217, A5)
+
+`POST /api/admin/editions/{edition_id}/close` é irreversível: depois dele nem o admin corrige nota, desclassificação, avaliador ou resultado. A rota não mudou.
+
+**Fazer:** diálogo de confirmação no botão de encerrar, avisando que é definitivo e pedindo para conferir notas e resultados antes.
+
+---
+
+## 14. Campos novos nas telas de equipe (#338)
+
+Resposta ao pedido sobre campos que o contrato não tinha. Nada foi removido.
+
+| Rota | Campo novo | Para o front |
+|---|---|---|
+| `GET /api/me/dashboard` | `min_members`, `max_members` (inteiro ou `null`) | Vagas da equipe. A criação exige de `min_members - 1` a `max_members - 1` convites. `null` sem edição publicada. |
+| `GET /api/teams` | `leader` (`{name, course: {id, name}}` ou `null`) | Líder no cartão. `null` = equipe sem líder. |
+| Respostas `Invitation` | `leader` (mesmo formato) | Líder **atual**, não necessariamente quem convidou: rotular "Líder". |
+| Respostas `Invitation` | `expires_at` (data e hora ou `null`) | Prazo para responder; substitui o fim da formação calculado na tela. `null` em convite que não está `PENDING`. |
+
+**Já dá para obter:**
+
+- Cursos e vagas da equipe do convite: `GET /api/teams?search={team.code}`, item com o mesmo `id`. Equipe cheia, desclassificada ou desfeita não aparece.
+- Solicitação de liderança (professor): projeto e curso em `GET /api/teams/{team_id}/project` (`title`, `challenge.course.name`); integrantes em `GET /api/teams/{team_id}`; etapa pelas datas de `GET /api/public/editions/current`. Filtro por curso no cliente, depois de carregar todas as páginas. Em pedido pendente não há líder atual.
+- Observações sobre integrantes: equipe e projeto nas mesmas rotas; semestre pelo `edition_id` cruzado com as edições públicas; etapa comparando `created_at` às datas das etapas (só na edição vigente).
+
+**Não entra (remover ou derivar na tela):** `description` e `interest_area` (e o filtro), `previous_leader` (aviso genérico quando nenhum integrante é `LEADER`), `JoinRequest.message`, `reason` (cortar `justification`), `attachment`, `summary` (cortar `text`) e `author_role_label` (texto fixo "Líder").
+
+---
+
+## 15. Pendências do frontend de 30/11 (#341)
+
+| Pedido | Resposta |
+|---|---|
+| ODS com `description: null` | Corrigido em `POST` e `PATCH`; `icon: null` também. A resposta traz texto vazio. |
+| Consultar o resultado | `GET /api/admin/editions/{edition_id}/results` (`EditionResults`), sem recalcular; vale depois de homologado. `excluded` continua só com ids e motivo. |
+| Avaliações para retificar | `GET /api/admin/projects/{project_id}/evaluations` (lista de `AdminEvaluation`, só finalizadas). A retificação está `confirmed` e pode ser usada. |
+| Histórico de ajustes | `GET /api/admin/stages/{stage_id}/deadline-extensions`, `GET /api/admin/teams/{team_id}/deadline-extensions` e `GET /api/admin/evaluations/{evaluation_id}/rectifications` (listas sem paginação). Não há auditoria geral: são essas as listagens. Em `Rectification`, `stage_score` é a nota atual. |
+| Quem desclassificou | `Team.disqualified_by_name`, preenchido só para o admin; nulo para aluno e professor. |
+| Motivo ao desativar curso | **Não entra**: tirar o motivo da tela. Desativar é reversível e não apaga nada. |
+| Situação da equipe no painel do professor | `TeacherProjectRow.team_status`; `pending_only=true` não lista equipe desclassificada nem desfeita. Dispensa a consulta por equipe. |
+| Busca de equipes pelo código | Já funciona: `GET /api/teams?search=` procura nome e código. Equipe sem vaga não aparece; o convite dela fica sem cursos e vagas. |
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -500,7 +553,8 @@ As respostas passam a usar os nomes do contrato. Os antigos deixam de existir, s
 - [ ] `institution` com máximo de 150 caracteres
 - [ ] Entrega: tipos `CANVAS` e `SWOT`, item com `content`, limites de 5000 caracteres e 20 itens, texto puro
 - [ ] Trocar os nomes de campo das entregas e do comprovante (item 11)
+- [ ] Usar `leader`, `expires_at`, `min_members` e `max_members` e tirar das telas o que não entra (item 14)
 
 ## Pontos em aberto (confirmar com o backend)
 
-- Restam 4 operações marcadas `x-status: proposed`, que ainda podem mudar: `editionsCreateStage`, `editionsUpdateStage`, `evaluationsSaveMyEvaluation` e `evaluationsCreateRectification`.
+- Nenhuma operação está marcada como `x-status: proposed`.

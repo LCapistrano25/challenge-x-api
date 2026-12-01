@@ -139,11 +139,22 @@ class SdgSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     number = serializers.IntegerField(required=False)
     title = serializers.CharField(max_length=200, required=False)
-    description = serializers.CharField(allow_blank=True, required=False)
-    icon = serializers.CharField(max_length=100, allow_blank=True, required=False)
+    description = serializers.CharField(
+        allow_blank=True, allow_null=True, required=False
+    )
+    icon = serializers.CharField(
+        max_length=100, allow_blank=True, allow_null=True, required=False
+    )
     active = serializers.BooleanField(required=False)
     created_at = serializers.DateTimeField(read_only=True)
     updated_at = serializers.DateTimeField(read_only=True)
+
+    # O contrato aceita nulo; as colunas guardam texto vazio.
+    def validate_description(self, value):
+        return value or ""
+
+    def validate_icon(self, value):
+        return value or ""
 
 
 class SdgPublicListView(APIView):

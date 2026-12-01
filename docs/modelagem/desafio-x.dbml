@@ -261,6 +261,24 @@ Table editions_stagecriterion [headercolor: #8a5a00] {
 CHECK stage_criterion_max_score_gt_0: max_score > 0'''
 }
 
+Table editions_stagedeadlineextension [headercolor: #8a5a00] {
+	id bigint [ pk, increment, note: 'ID' ]
+	created_at timestamptz [ not null ]
+	updated_at timestamptz [ not null ]
+	stage_id bigint [ not null ]
+	previous_ends_at timestamptz [ not null ]
+	ends_at timestamptz [ not null ]
+	previous_evaluation_ends_at timestamptz
+	evaluation_ends_at timestamptz
+	reason text [ not null ]
+	granted_by_id bigint [ not null ]
+	granted_at timestamptz [ not null, note: '(padrão: now)' ]
+
+	Note: '''adiamento de etapa (editions.StageDeadlineExtension)
+CHECK stage_extension_postpones_end: ends_at > previous_ends_at
+CHECK stage_extension_has_reason: NOT reason = '''''
+}
+
 Table teams_membernote [headercolor: #6b2d7a] {
 	id bigint [ pk, increment, note: 'ID' ]
 	created_at timestamptz [ not null ]
@@ -842,6 +860,8 @@ Ref: editions_stage.edition_id > editions_edition.id [ delete: restrict ]
 Ref: editions_stagesubmissionfield.stage_id > editions_stage.id [ delete: cascade ]
 Ref: editions_stagecriterion.stage_id > editions_stage.id [ delete: cascade ]
 Ref: editions_stagecriterion.criterion_id > editions_criterion.id [ delete: restrict ]
+Ref: editions_stagedeadlineextension.stage_id > editions_stage.id [ delete: restrict ]
+Ref: editions_stagedeadlineextension.granted_by_id > accounts_user.id [ delete: restrict ]
 Ref: teams_membernote.member_id > teams_teammember.id [ delete: restrict ]
 Ref: teams_membernote.author_id > accounts_student.user_id [ delete: restrict ]
 Ref: teams_invitation.team_id > teams_team.id [ delete: restrict ]

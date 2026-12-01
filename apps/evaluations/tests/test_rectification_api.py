@@ -5,6 +5,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.enums import UserRole
 from apps.accounts.factories import StudentFactory, TeacherFactory, UserFactory
+from apps.core.tests.contract import mismatches, schema
 from apps.editions.enums import EditionStatus
 from apps.editions.factories import StageCriterionFactory
 from apps.evaluations.enums import ScoreStatus
@@ -139,3 +140,60 @@ def test_edicao_encerrada_da_400(admin, item):
     assert response.status_code == 400
     item.refresh_from_db()
     assert item.points == Decimal("1.00")
+
+
+# GET das avaliações do projeto e do histórico de retificações (RF14, RF16)
+
+
+def avaliacoes_url(project_id):
+    return f"/api/admin/projects/{project_id}/evaluations"
+
+
+def test_admin_lista_so_as_finalizadas_com_os_pontos_atuais(admin, item):
+    avaliacao = item.evaluation
+    EvaluationFactory(project=avaliacao.project, stage=avaliacao.stage)  # rascunho
+    client = client_for(admin)
+    client.post(url(avaliacao), corpo(item), format="json")
+
+    response = client.get(avaliacoes_url(avaliacao.project_id))
+
+    assert response.status_code == 200
+    [linha] = response.json()
+    assert linha["id"] == avaliacao.pk
+    assert linha["teacher"]["user_id"] == avaliacao.teacher.pk
+    assert linha["stage"]["id"] == avaliacao.stage_id
+    [criterio] = linha["items"]
+    assert criterio["stage_criterion_id"] == item.stage_criterion_id
+    assert (criterio["points"], criterio["max_score"]) == ("1.50", "2.00")
+    assert mismatches(linha, schema("AdminEvaluation")) == []
+
+
+def test_historico_lista_as_retificacoes_em_ordem(admin, item):
+    client = client_for(admin)
+    assert client.get(url(item.evaluation)).json() == []
+
+    client.post(url(item.evaluation), corpo(item, "1.50"), format="json")
+    client.post(url(item.evaluation), corpo(item, "2.00"), format="json")
+    response = client.get(url(item.evaluation))
+
+    assert response.status_code == 200
+    assert [r["new_points"] for r in response.json()] == ["1.50", "2.00"]
+    for linha in response.json():
+        assert mismatches(linha, schema("Rectification")) == []
+
+
+@pytest.mark.parametrize("fabrica", [StudentFactory, TeacherFactory])
+def test_so_admin_consulta_avaliacoes_e_historico(item, fabrica):
+    client = client_for(fabrica().user)
+
+    for rota in (url(item.evaluation), avaliacoes_url(item.evaluation.project_id)):
+        assert client.get(rota).status_code == 403
+        assert APIClient().get(rota).status_code == 401
+
+
+def test_consultas_de_recurso_inexistente_dao_404(admin):
+    client = client_for(admin)
+
+    assert client.get(avaliacoes_url(999999)).status_code == 404
+    rota = "/api/admin/evaluations/999999/rectifications"
+    assert client.get(rota).status_code == 404

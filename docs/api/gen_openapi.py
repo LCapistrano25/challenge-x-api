@@ -100,7 +100,7 @@ def op(method, path, opid, tag, summary, rf, roles, desc, *, authz=None, rules=(
     if authz: lines += ["", "**Autorização adicional:** " + authz]
     if rules: lines += ["", "**Regras de negócio:**"] + ["- " + r for r in rules]
     if pend: lines += ["", "**Pendências relacionadas (api-pendencias.md):** " + ", ".join(pend)]
-    HIGH = {"P-19", "P-21"}  # só as de prioridade alta ainda abertas
+    HIGH = set()  # pendências de prioridade alta abertas (P-19 e P-21 resolvidas)
     blocking = sorted(set(pend) & HIGH)
     status = "proposed" if blocking else "confirmed"
     if blocking:
@@ -380,6 +380,19 @@ SC["StageUpdate"] = obj({
     "max_score": nul(DEC(ex="3.00")), "min_evaluations": INT(ex=2, minimum=1),
     "submission_fields": arr(ref("DeliverableFieldWrite"), description="Quando informado, substitui o conjunto de campos da etapa."),
 }, desc="Ao menos um campo deve ser informado.", strict=True, minProperties=1)
+SC["StageDeadlineExtensionWrite"] = obj({
+    "ends_at": DT("Novo fim das entregas; precisa ser depois do atual.", "2026-04-27T23:59:00Z"),
+    "evaluation_ends_at": nul(DT("Novo fim da avaliação; só em etapa pontuada e depois do atual. Omitido ou nulo, o atual é mantido.", "2026-05-04T23:59:00Z")),
+    "reason": TXT("Justificativa do adiamento (obrigatória, sem ser só espaços).", "Mudança no calendário acadêmico.", minLength=1),
+}, ["ends_at", "reason"], strict=True)
+SC["StageDeadlineExtension"] = obj({
+    "id": INT(ex=2), "stage_id": INT(ex=7),
+    "previous_ends_at": DT(ex="2026-04-22T23:59:00Z"), "ends_at": DT(ex="2026-04-27T23:59:00Z"),
+    "previous_evaluation_ends_at": nul(DT(ex="2026-04-29T23:59:00Z")), "evaluation_ends_at": nul(DT(ex="2026-05-04T23:59:00Z")),
+    "reason": TXT(ex="Mudança no calendário acadêmico."),
+    "granted_by": INT("Id do administrador.", 1), "granted_at": DT(ex="2026-04-10T14:30:00Z"),
+}, ["id", "stage_id", "previous_ends_at", "ends_at", "previous_evaluation_ends_at", "evaluation_ends_at", "reason", "granted_by", "granted_at"],
+    desc="Adiamento gravado; é o histórico da mudança de prazo e não se altera nem se apaga.")
 SC["StageCriterion"] = obj({"id": INT(ex=51), "criterion": obj({"id": INT(ex=21), "name": STR(ex="Inovação")}, ["id", "name"]), "max_score": DEC("Pontuação máxima do critério na etapa. Padrão 10 (escala do Quadro 1); funciona como peso, sem somar o valor da etapa (D-02).", "10.00")},
                            ["id", "criterion", "max_score"])
 SC["StageCriteriaUpdate"] = obj({"items": arr(obj({"criterion_id": INT(ex=21), "max_score": DEC("Pontuação máxima do critério na etapa. Padrão 10 (escala do Quadro 1); funciona como peso, sem somar o valor da etapa (D-02).", "10.00")}, ["criterion_id", "max_score"], strict=True),
@@ -439,10 +452,11 @@ SC["Team"] = obj({
     "disqualification_reason": nul(TXT(ex=None)),
     "disqualified_at": nul(DT(ex=None)),
     "disqualified_by": nul(USER_ID("Administrador responsável pela desclassificação (P-22).", None)),
+    "disqualified_by_name": nul(STR("Nome do responsável pela desclassificação; preenchido só para ADMIN.", None)),
     "formation_extended_until": nul(DT(ex=None)),
     "members": arr(ref("TeamMember"), description="Somente vínculos ativos."),
     "created_at": DT(), "updated_at": DT(),
-}, ["id", "edition_id", "name", "code", "status", "situation", "disqualification_reason", "disqualified_at", "disqualified_by", "formation_extended_until", "members", "created_at", "updated_at"],
+}, ["id", "edition_id", "name", "code", "status", "situation", "disqualification_reason", "disqualified_at", "disqualified_by", "disqualified_by_name", "formation_extended_until", "members", "created_at", "updated_at"],
     desc="formation_extended_until: fim da janela extra para repor a vaga, concedida uma vez quando uma saída nas últimas 24 horas do prazo deixa a equipe abaixo do mínimo; nulo se não houve.")
 SC["TeamLeave"] = obj({"confirm": BOOL("Confirma a saída que deixa a equipe abaixo do mínimo de integrantes. Corpo opcional; sem ele, confirm é false.", False)},
                       description="Corpo opcional.", strict=True)
@@ -452,9 +466,11 @@ SC["TeamCreate"] = obj({"name": STR(ex="Equipe Aurora", maxLength=150),
                         "invitations": arr(ref("InvitationCreate"), minItems=1,
                                            description="Alunos a convidar, por student_id ou email. De min_members - 1 a max_members - 1 (nunca menos de 1).")},
                        ["name", "invitations"], strict=True)
+SC["TeamLeader"] = obj({"name": STR(ex="Maria Souza"), "course": ref("CourseSummary")}, ["name", "course"],
+                       desc="Líder ativo da equipe.")
 SC["TeamListing"] = obj({"id": INT(ex=12), "name": STR(ex="Equipe Aurora"), "code": STR(ex="DXA7K2"), "member_count": INT(ex=3),
-                         "available_slots": INT(ex=2), "courses": arr(ref("CourseSummary"))},
-                        ["id", "name", "code", "member_count", "available_slots", "courses"])
+                         "available_slots": INT(ex=2), "courses": arr(ref("CourseSummary")), "leader": nul(ref("TeamLeader"))},
+                        ["id", "name", "code", "member_count", "available_slots", "courses", "leader"])
 SC["AdminTeamListItem"] = obj({"id": INT(ex=12), "edition_id": INT(ex=3), "name": STR(ex="Equipe Aurora"), "code": STR(ex="DXA7K2"),
                                "status": ref("TeamStatus"), "situation": nul(ref("TeamSituation")), "member_count": INT(ex=4),
                                "project": nul(ref("ProjectRef"))},
@@ -506,6 +522,14 @@ SC["Invitation"] = obj(
         "status": ref("InvitationStatus"),
         "created_at": DT(),
         "responded_at": nul(DT(ex=None)),
+        "leader": nul(ref("TeamLeader")),
+        "expires_at": nul(
+            DT(
+                "Prazo para responder: o mais tarde entre o fim da etapa de "
+                "formação e a janela extra da equipe. Só em convite PENDING.",
+                "2026-10-30T23:59:00Z",
+            )
+        ),
     },
     [
         "id",
@@ -514,6 +538,8 @@ SC["Invitation"] = obj(
         "status",
         "created_at",
         "responded_at",
+        "leader",
+        "expires_at",
     ],
 )
 SC["InvitationResponse"] = obj({"status": STR(ex="ACCEPTED", enum=["ACCEPTED", "DECLINED"])}, ["status"], strict=True)
@@ -631,17 +657,28 @@ SC["PendingAction"] = obj({"kind": ref("PendingActionKind"), "description": STR(
                            "reference_id": nul(INT("Identificador do recurso relacionado (convite, solicitação, etapa).", 88))},
                           ["kind", "description", "reference_id"])
 SC["StudentDashboard"] = obj({
-    "edition": nul(ref("EditionSummary")), "team": nul(ref("Team")), "is_leader": BOOL(ex=True),
+    "edition": nul(ref("EditionSummary")),
+    "min_members": nul(INT("Mínimo de integrantes por equipe na edição vigente.", 3)),
+    "max_members": nul(INT("Máximo de integrantes por equipe na edição vigente.", 5)),
+    "team": nul(ref("Team")), "is_leader": BOOL(ex=True),
     "incomplete_requirements": arr(ref("IncompleteRequirement"), description="Vazio quando a equipe não foi marcada como incompleta (P-23)."),
     "project": nul(ref("Project")), "stages": arr(ref("DashboardStage")), "pending_actions": arr(ref("PendingAction")),
-}, ["edition", "team", "is_leader", "incomplete_requirements", "project", "stages", "pending_actions"])
+}, ["edition", "min_members", "max_members", "team", "is_leader", "incomplete_requirements", "project", "stages", "pending_actions"])
 
 # ---------------------------------------------------------------- evaluations
 SC["TeacherProjectRow"] = obj({
-    "project": ref("ProjectRef"), "team": ref("TeamRef"), "challenge_course": ref("CourseSummary"), "stage": ref("StageRef"),
+    "project": ref("ProjectRef"), "team": ref("TeamRef"), "team_status": ref("TeamStatus"),
+    "challenge_course": ref("CourseSummary"), "stage": ref("StageRef"),
     "deliverable_status": ref("DeliverableStatus"), "evaluation_count": INT("Avaliações finalizadas na etapa.", 1),
     "min_evaluations": INT(ex=2), "my_evaluation_status": ref("MyEvaluationStatus"),
-}, ["project", "team", "challenge_course", "stage", "deliverable_status", "evaluation_count", "min_evaluations", "my_evaluation_status"])
+}, ["project", "team", "team_status", "challenge_course", "stage", "deliverable_status", "evaluation_count", "min_evaluations", "my_evaluation_status"])
+SC["AdminEvaluation"] = obj({
+    "id": INT(ex=201), "stage": obj({"id": INT(ex=7), "name": STR(ex="Entrega Preliminar")}, ["id", "name"]),
+    "teacher": ref("UserSummary"), "finalized_at": DT(ex="2026-04-25T18:00:00Z"),
+    "items": arr(obj({"stage_criterion_id": INT(ex=51), "criterion_name": STR(ex="Inovação"),
+                      "points": DEC("Pontos atuais, já com as retificações.", "8.00"), "max_score": DEC(ex="10.00")},
+                     ["stage_criterion_id", "criterion_name", "points", "max_score"])),
+}, ["id", "stage", "teacher", "finalized_at", "items"], desc="Avaliação finalizada, para o admin retificar a nota.")
 SC["EvaluationItem"] = obj({"stage_criterion_id": INT(ex=51), "points": DEC("Nota do critério, de 0 ao max_score do critério (padrão 10).", "8.00"), "comment": nul(TXT(ex="Boa fundamentação."))},
                            ["stage_criterion_id", "points", "comment"])
 SC["Evaluation"] = obj({"id": INT(ex=201), "project_id": INT(ex=40), "stage_id": INT(ex=7), "status": ref("EvaluationStatus"),
@@ -1008,8 +1045,24 @@ op("get", "/api/admin/stages/{stage_id}", "editionsGetStage", "editions", "Consu
    params=["StageId"], ok=ref("Stage"), errs=["404"])
 op("patch", "/api/admin/stages/{stage_id}", "editionsUpdateStage", "editions", "Atualizar etapa", ["RF07"], ["ADMIN"],
    "Atualiza a etapa e, opcionalmente, substitui seus campos de entrega.", params=["StageId"], body=ref("StageUpdate"), ok=ref("Stage"), errs=["404"],
-   rules=["Mesmas validações do cadastro.", "Congelada após a publicação; prorrogação individual é escopo do RF14 (P-21)."],
+   rules=["Mesmas validações do cadastro.", "Congelada após a publicação; o prazo é adiado por POST /api/admin/stages/{stage_id}/deadline-extensions e a prorrogação individual é escopo do RF14 (P-21)."],
    conflicts=[("stage_position_taken", "Já existe etapa nesta posição."), FROZEN, CLOSED], pend=["P-21"])
+op("get", "/api/admin/stages/{stage_id}/deadline-extensions", "editionsListStageDeadlineExtensions", "editions", "Histórico de adiamentos da etapa", ["RF14", "RF16"], ["ADMIN"],
+   "Lista os adiamentos de prazo da etapa, do mais antigo para o mais novo.",
+   params=["StageId"], ok=arr(ref("StageDeadlineExtension")), errs=["404"],
+   rules=["Etapa sem adiamento devolve lista vazia."])
+op("post", "/api/admin/stages/{stage_id}/deadline-extensions", "editionsExtendStageDeadline", "editions", "Adiar o prazo de uma etapa publicada", ["RF07", "RF14"], ["ADMIN"],
+   "Adia o prazo da etapa para todas as equipes, antes de ele vencer, e grava o adiamento no histórico.",
+   params=["StageId"], body=ref("StageDeadlineExtensionWrite"), ok=ref("StageDeadlineExtension"), ok_code="201", ok_desc="Prazo adiado.", errs=["404"],
+   rules=["Só edição publicada (409 edition_not_published; em configuração use o PATCH da etapa).",
+          "Só enquanto o fim das entregas atual não venceu (409 stage_deadline_closed).",
+          "Só adia: ends_at e evaluation_ends_at precisam ser depois dos atuais (400 validation_error).",
+          "O fim da avaliação, novo ou atual, precisa ser depois do novo fim das entregas (400 em details.evaluation_ends_at); etapa não pontuada não recebe evaluation_ends_at.",
+          "Justificativa obrigatória. Pode haver mais de um adiamento por etapa.",
+          "A equipe que já tem prorrogação na etapa não recebe outra, mesmo que o adiamento a ultrapasse.",
+          "O administrador (granted_by) e a data (granted_at) vêm da sessão e do servidor, nunca do corpo."],
+   conflicts=[("edition_not_published", "Somente edições publicadas têm o prazo adiado por esta rota."), CLOSED,
+              ("stage_deadline_closed", "O prazo da etapa já venceu e não pode ser adiado.")])
 op("get", "/api/admin/stages/{stage_id}/criteria", "editionsListStageCriteria", "editions", "Listar critérios da etapa", ["RF08"], ["ADMIN"],
    "Lista a matriz de avaliação da etapa.", params=["StageId"], ok=arr(ref("StageCriterion")), errs=["404"])
 op("put", "/api/admin/stages/{stage_id}/criteria", "editionsSetStageCriteria", "editions", "Definir critérios e pontuações da etapa", ["RF08"], ["ADMIN"],
@@ -1086,7 +1139,9 @@ op("post", "/api/teams", "teamsCreate", "teams", "Criar equipe", ["RF21"], ["STU
    conflicts=[FORM_CLOSED, IN_TEAM, ("team_name_taken", "Já existe equipe com este nome na edição."), ("no_current_edition", "Não há edição vigente.")],
    pend=["P-41"])
 op("get", "/api/teams", "teamsListAvailable", "teams", "Consultar equipes com vagas", ["RF24"], ["STUDENT"],
-   "Lista equipes ativas da edição vigente com vagas disponíveis.", params=["Search"] + PAGE, ok=PTeamListing, rules=[EV])
+   "Lista equipes ativas da edição vigente com vagas disponíveis.", params=["Search"] + PAGE, ok=PTeamListing,
+   rules=[EV, "search procura parte do nome ou do código da equipe, sem diferenciar maiúsculas.",
+          "Equipe sem vaga não aparece, nem na busca pelo código."])
 op("get", "/api/teams/{team_id}", "teamsGet", "teams", "Consultar equipe", ["RF13", "RF20"], ["STUDENT", "TEACHER", "ADMIN"],
    "Retorna a equipe com integrantes ativos e situação.", params=["TeamId"], ok=ref("Team"), errs=["404"],
    authz="STUDENT: integrante ativo. TEACHER: vínculo ativo com o curso do desafio do projeto da equipe. ADMIN: qualquer equipe. Sem acesso retorna 404.")
@@ -1179,7 +1234,8 @@ op("get", "/api/teams/{team_id}/member-notes", "teamsListMemberNotes", "teams", 
    "Lista as observações confidenciais registradas pelos líderes da equipe.", params=["TeamId"], ok=arr(ref("MemberNote")), errs=["404"],
    authz="TEACHER com vínculo ativo no curso do desafio do projeto; ADMIN.")
 op("get", "/api/admin/teams", "teamsAdminList", "teams", "Listar equipes (administração)", ["RF13"], ["ADMIN"], "Lista equipes com situação.",
-   params=["EditionFilter", "TeamStatusFilter", "Search"] + PAGE, ok=PAdminTeam)
+   params=["EditionFilter", "TeamStatusFilter", "Search"] + PAGE, ok=PAdminTeam,
+   rules=["search procura parte do nome ou do código da equipe, ou do título do projeto, sem diferenciar maiúsculas."])
 op("post", "/api/admin/teams/{team_id}/disqualify", "teamsDisqualify", "teams", "Desclassificar equipe", ["RF13"], ["ADMIN"],
    "Aplica a desclassificação formal com justificativa.", params=["TeamId"], body=ref("TeamDisqualify"), ok=ref("Team"), errs=["404"],
    rules=["A equipe deixa de enviar entregas, fica fora de finalistas, ranking e certificados e some da vitrine pública.",
@@ -1253,13 +1309,17 @@ op("get", "/api/deliverable-versions/{version_id}/receipt", "projectsGetReceipt"
           "A consulta continua permitida com equipe desclassificada, edição encerrada ou prazo vencido.",
           "file_url é nulo enquanto o PDF do comprovante não for gerado."], pend=["P-43"])
 
+op("get", "/api/admin/teams/{team_id}/deadline-extensions", "projectsListDeadlineExtensions", "projects", "Histórico de prorrogações da equipe", ["RF14", "RF16"], ["ADMIN"],
+   "Lista as prorrogações de prazo da equipe, da mais antiga para a mais nova.",
+   params=["TeamId"], ok=arr(ref("DeadlineExtension")), errs=["404"],
+   rules=["Equipe sem prorrogação, ou sem projeto, devolve lista vazia."])
 op("post", "/api/admin/teams/{team_id}/deadline-extensions", "projectsCreateDeadlineExtension", "projects", "Prorrogar o prazo de uma equipe", ["RF14"], ["ADMIN"],
    "Concede à equipe um prazo de entrega maior que o da etapa e grava a prorrogação no histórico, que não pode ser alterado nem excluído.",
    params=["TeamId"], body=ref("DeadlineExtensionWrite"), ok=ref("DeadlineExtension"), ok_code="201", ok_desc="Prorrogação registrada.", errs=["404"],
    rules=["Uma prorrogação por projeto e etapa; a segunda recebe 409 deadline_extension_already_granted.",
           "O novo prazo precisa ser depois do fim da etapa e a etapa, da edição do projeto (400 validation_error).",
           "Justificativa obrigatória.",
-          "Vale só para esta equipe; os envios e a nota zero passam a usar o novo prazo.",
+          "Vale só para esta equipe; vale o maior entre o prazo da etapa e a prorrogação, para os envios, a avaliação e a nota zero.",
           "Equipe sem projeto, equipe ou etapa inexistente: 404. Edição encerrada não aceita (RN33).",
           "O administrador (granted_by) e a data (granted_at) vêm da sessão e do servidor, nunca do corpo."],
    conflicts=[("deadline_extension_already_granted", "A equipe já tem prorrogação de prazo nesta etapa."), CLOSED], pend=["P-46"])
@@ -1271,7 +1331,8 @@ op("get", "/api/teacher/projects", "evaluationsListTeacherProjects", "evaluation
    authz="Somente projetos cujo desafio pertence a curso com vínculo ativo do professor. Não há atribuição individual de projetos.",
    rules=["Uma linha por projeto e etapa pontuada de entrega, só de edição publicada.",
           "deliverable_status é derivado (P-27): versão no prazo da equipe = SUBMITTED; sem versão e prazo aberto = NOT_SUBMITTED; sem versão e prazo encerrado = NOT_DELIVERED.",
-          "pending_only devolve só entregas SUBMITTED que o professor autenticado ainda não finalizou."],
+          "pending_only devolve só entregas SUBMITTED, de equipe ativa, que o professor autenticado ainda não finalizou.",
+          "team_status informa a situação da equipe; desclassificada ou desfeita continua na lista completa, mas não pode ser avaliada."],
    pend=["P-27"])
 op("get", "/api/projects/{project_id}/stages/{stage_id}/evaluation", "evaluationsGetMyEvaluation", "evaluations", "Formulário e avaliação do professor",
    ["RF38"], ["TEACHER"], "Retorna critérios e pontuações máximas da etapa e a avaliação do professor autenticado, se existir.",
@@ -1291,6 +1352,15 @@ op("put", "/api/projects/{project_id}/stages/{stage_id}/evaluation", "evaluation
           "Violações de regra (avaliação finalizada, prazo, entrega inválida, equipe não ativa, critério repetido) voltam como 400 validation_error; professor sem vínculo com o curso volta 403 teacher_not_in_course."],
    conflicts=[CLOSED],
    pend=["P-19", "P-21", "P-33"])
+op("get", "/api/admin/projects/{project_id}/evaluations", "evaluationsListProjectEvaluations", "evaluations", "Avaliações finalizadas do projeto",
+   ["RF14"], ["ADMIN"], "Lista as avaliações finalizadas do projeto, com os pontos atuais de cada critério, para o admin retificar a nota.",
+   params=["ProjectId"], ok=arr(ref("AdminEvaluation")), errs=["404"],
+   rules=["Somente avaliações finalizadas, na ordem das etapas; rascunho continua só do professor."])
+op("get", "/api/admin/evaluations/{evaluation_id}/rectifications", "evaluationsListRectifications", "evaluations", "Histórico de retificações da avaliação",
+   ["RF14", "RF16"], ["ADMIN"], "Lista as retificações gravadas na avaliação, da mais antiga para a mais nova.",
+   params=["EvaluationId"], ok=arr(ref("Rectification")), errs=["404"],
+   rules=["stage_score é a nota atual da etapa, igual em todos os itens; não é a nota da época do ajuste.",
+          "Avaliação sem retificação devolve lista vazia."])
 op("post", "/api/admin/evaluations/{evaluation_id}/rectifications", "evaluationsCreateRectification", "evaluations", "Retificar a nota de um critério",
    ["RF14"], ["ADMIN"], "Altera os pontos de um critério de uma avaliação finalizada e grava o ajuste no histórico, que não pode ser alterado nem excluído.",
    params=["EvaluationId"], body=ref("RectificationWrite"), ok=ref("Rectification"), ok_code="201", ok_desc="Retificação registrada.", errs=["404"],
@@ -1327,6 +1397,12 @@ op("put", "/api/evaluator/finalists/{project_id}/final-evaluation", "evaluations
    conflicts=[("final_form_not_published", "O formulário da etapa final ainda não foi publicado."), ("final_evaluation_already_finalized", "A avaliação final já foi finalizada."), CLOSED], pend=["P-30"])
 
 # ---------- results
+op("get", "/api/admin/editions/{edition_id}/results", "resultsRetrieve", "results", "Consultar o resultado da edição", ["RF15"], ["ADMIN"],
+   "Retorna o ranking gravado, os finalistas, o pódio e a homologação, sem recalcular.",
+   params=["EditionId"], ok=ref("EditionResults"), errs=["404"],
+   rules=["Somente leitura; vale em qualquer situação da edição, inclusive homologada e encerrada.",
+          "Antes do primeiro cálculo, results vem vazio e approved_at nulo.",
+          "excluded reflete quem está fora do ranking no momento da consulta."])
 op("post", "/api/admin/editions/{edition_id}/results/calculate", "resultsCalculate", "results", "Calcular nota final e ranking", ["RF15"], ["ADMIN"],
    "Calcula e grava a nota final e a posição no curso de cada projeto da edição. Pode repetir até a homologação.",
    params=["EditionId"], ok=ref("EditionResults"), errs=["404"],

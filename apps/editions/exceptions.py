@@ -46,6 +46,11 @@ class EditionNotPublished(EditionError):
     default_message = "Somente edições publicadas podem ser encerradas."
 
 
+class StageDeadlinePassed(EditionError):
+    code = "stage_deadline_closed"
+    default_message = "O prazo da etapa já venceu e não pode ser adiado."
+
+
 class EditionAlreadyClosed(EditionError):
     code = "edition_already_closed"
     default_message = "A edição já está encerrada."

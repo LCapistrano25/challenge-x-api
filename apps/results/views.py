@@ -26,6 +26,13 @@ def results_response(edition):
     return Response(EditionResultsSerializer(get_edition_results(edition)).data)
 
 
+class ResultsView(APIView):
+    permission_classes = [IsAdmin]
+
+    def get(self, request, edition_id):
+        return results_response(get_edition(edition_id))
+
+
 class ResultsCalculateView(APIView):
     permission_classes = [IsAdmin]
 

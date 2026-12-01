@@ -1,7 +1,9 @@
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.db.models import F, Q
+from django.utils import timezone
 
+from apps.accounts.enums import UserRole
 from apps.core.models import TimeStampedModel
 from apps.editions.enums import FieldKind, StageKind
 from apps.editions.exceptions import EditionClosed
@@ -182,3 +184,42 @@ class StageCriterion(TimeStampedModel):
 
     def __str__(self):
         return f"{self.stage} - {self.criterion}"
+
+
+class StageDeadlineExtension(TimeStampedModel):
+    """Adiamento do prazo de uma etapa publicada, para todas as equipes (RF07, #333).
+
+    É o próprio histórico: o admin cria e ninguém altera nem apaga.
+    """
+
+    stage = models.ForeignKey(
+        Stage, on_delete=models.PROTECT, related_name="stage_extensions"
+    )
+    previous_ends_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    previous_evaluation_ends_at = models.DateTimeField(null=True, blank=True)
+    evaluation_ends_at = models.DateTimeField(null=True, blank=True)
+    reason = models.TextField()
+    granted_by = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.PROTECT,
+        related_name="granted_stage_extensions",
+        limit_choices_to={"role": UserRole.ADMIN},
+    )
+    granted_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        verbose_name = "adiamento de etapa"
+        verbose_name_plural = "adiamentos de etapa"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(ends_at__gt=F("previous_ends_at")),
+                name="stage_extension_postpones_end",
+            ),
+            models.CheckConstraint(
+                condition=~Q(reason=""), name="stage_extension_has_reason"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.stage} — até {self.ends_at:%d/%m/%Y %H:%M}"

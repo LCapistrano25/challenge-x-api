@@ -445,3 +445,23 @@ class StageWriteSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
         if self.partial and not attrs:
             raise serializers.ValidationError("Informe ao menos um campo.")
         return attrs
+
+
+class StageDeadlineExtensionWriteSerializer(
+    RejectUnknownFieldsMixin, serializers.Serializer
+):
+    ends_at = StageDateTimeField()
+    evaluation_ends_at = StageDateTimeField(required=False, allow_null=True)
+    reason = StrictCharField()
+
+
+class StageDeadlineExtensionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    stage_id = serializers.IntegerField()
+    previous_ends_at = serializers.DateTimeField()
+    ends_at = serializers.DateTimeField()
+    previous_evaluation_ends_at = serializers.DateTimeField()
+    evaluation_ends_at = serializers.DateTimeField()
+    reason = serializers.CharField()
+    granted_by = serializers.IntegerField(source="granted_by_id")
+    granted_at = serializers.DateTimeField()

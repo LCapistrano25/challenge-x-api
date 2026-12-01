@@ -25,8 +25,13 @@ urlpatterns = [
     ),
     path(
         "admin/evaluations/<int:evaluation_id>/rectifications",
-        views.RectificationCreateView.as_view(),
-        name="rectification-create",
+        views.RectificationView.as_view(),
+        name="rectifications",
+    ),
+    path(
+        "admin/projects/<int:project_id>/evaluations",
+        views.AdminProjectEvaluationListView.as_view(),
+        name="admin-project-evaluations",
     ),
     path(
         "projects/<int:project_id>/scores",

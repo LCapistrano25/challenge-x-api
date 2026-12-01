@@ -33,9 +33,9 @@ def get_active_categories(edition):
 
 
 def get_submission_deadline(project, stage):
-    """Prazo de entrega da equipe: a prorrogação, se houver, senão o da etapa."""
+    """Prazo da equipe: o maior entre o da etapa e a prorrogação (RF14, #333)."""
     extension = project.deadline_extensions.filter(stage=stage).first()
-    return extension.ends_at if extension else stage.ends_at
+    return max(stage.ends_at, extension.ends_at) if extension else stage.ends_at
 
 
 def get_valid_version(submission: Submission) -> SubmissionVersion | None:

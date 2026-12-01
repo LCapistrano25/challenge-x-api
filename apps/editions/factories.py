@@ -5,7 +5,8 @@ import factory
 from django.utils import timezone
 from factory.django import DjangoModelFactory
 
-from apps.accounts.factories import ExternalReviewerFactory
+from apps.accounts.enums import UserRole
+from apps.accounts.factories import ExternalReviewerFactory, UserFactory
 from apps.core.factories import CourseFactory, SdgFactory
 from apps.editions.enums import FieldKind, StageKind
 from apps.editions.models import (
@@ -17,6 +18,7 @@ from apps.editions.models import (
     EditionSdg,
     Stage,
     StageCriterion,
+    StageDeadlineExtension,
     StageSubmissionField,
 )
 
@@ -119,3 +121,14 @@ class EditionReviewerFactory(DjangoModelFactory):
 
     edition = factory.SubFactory(EditionFactory)
     reviewer = factory.SubFactory(ExternalReviewerFactory)
+
+
+class StageDeadlineExtensionFactory(DjangoModelFactory):
+    class Meta:
+        model = StageDeadlineExtension
+
+    stage = factory.SubFactory(StageFactory)
+    previous_ends_at = factory.LazyAttribute(lambda o: o.stage.ends_at)
+    ends_at = factory.LazyAttribute(lambda o: o.previous_ends_at + timedelta(days=1))
+    reason = "Calendário"
+    granted_by = factory.SubFactory(UserFactory, role=UserRole.ADMIN)
