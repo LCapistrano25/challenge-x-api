@@ -523,6 +523,19 @@ Resposta ao pedido sobre campos que o contrato não tinha. Nada foi removido.
 
 ---
 
+## 15. Pendências do frontend de 30/11 (#341)
+
+| Pedido | Resposta |
+|---|---|
+| ODS com `description: null` | Corrigido em `POST` e `PATCH`; `icon: null` também. A resposta traz texto vazio. |
+| Consultar o resultado | `GET /api/admin/editions/{edition_id}/results` (`EditionResults`), sem recalcular; vale depois de homologado. `excluded` continua só com ids e motivo. |
+| Avaliações para retificar | `GET /api/admin/projects/{project_id}/evaluations` (lista de `AdminEvaluation`, só finalizadas). A retificação está `confirmed` e pode ser usada. |
+| Histórico de ajustes | `GET /api/admin/stages/{stage_id}/deadline-extensions`, `GET /api/admin/teams/{team_id}/deadline-extensions` e `GET /api/admin/evaluations/{evaluation_id}/rectifications` (listas sem paginação). Não há auditoria geral: são essas as listagens. Em `Rectification`, `stage_score` é a nota atual. |
+| Quem desclassificou | `Team.disqualified_by_name`, preenchido só para o admin; nulo para aluno e professor. |
+| Motivo ao desativar curso | **Não entra**: tirar o motivo da tela. Desativar é reversível e não apaga nada. |
+| Situação da equipe no painel do professor | `TeacherProjectRow.team_status`; `pending_only=true` não lista equipe desclassificada nem desfeita. Dispensa a consulta por equipe. |
+| Busca de equipes pelo código | Já funciona: `GET /api/teams?search=` procura nome e código. Equipe sem vaga não aparece; o convite dela fica sem cursos e vagas. |
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -544,4 +557,4 @@ Resposta ao pedido sobre campos que o contrato não tinha. Nada foi removido.
 
 ## Pontos em aberto (confirmar com o backend)
 
-- Restam 4 operações marcadas `x-status: proposed`, que ainda podem mudar: `editionsCreateStage`, `editionsUpdateStage`, `evaluationsSaveMyEvaluation` e `evaluationsCreateRectification`.
+- Nenhuma operação está marcada como `x-status: proposed`.

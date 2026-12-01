@@ -4,6 +4,11 @@ from apps.results import views
 
 urlpatterns = [
     path(
+        "<int:edition_id>/results",
+        views.ResultsView.as_view(),
+        name="results",
+    ),
+    path(
         "<int:edition_id>/results/calculate",
         views.ResultsCalculateView.as_view(),
         name="results-calculate",

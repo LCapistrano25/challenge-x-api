@@ -2067,6 +2067,71 @@ paths:
                   code: storage_unavailable
                   message: Armazenamento indisponível.
                   details: null
+  /api/admin/editions/{edition_id}/results:
+    get:
+      tags:
+      - results
+      operationId: resultsRetrieve
+      summary: Consultar o resultado da edição
+      description: |-
+        Retorna o ranking gravado, os finalistas, o pódio e a homologação, sem recalcular.
+
+        **Requisitos:** RF15
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Somente leitura; vale em qualquer situação da edição, inclusive homologada e encerrada.
+        - Antes do primeiro cálculo, results vem vazio e approved_at nulo.
+        - excluded reflete quem está fora do ranking no momento da consulta.
+      x-status: confirmed
+      x-requirements:
+      - RF15
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/EditionId'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EditionResults'
+              example:
+                edition_id: 3
+                approved_at: null
+                results:
+                - project:
+                    id: 40
+                    title: Monitoramento inteligente do consumo de água
+                  team:
+                    id: 12
+                    name: Equipe Aurora
+                    code: DXA7K2
+                  course:
+                    id: 1
+                    name: Engenharia de Software
+                  category:
+                    id: 2
+                    name: Protótipos e Artefatos
+                  final_score: '7.50'
+                  course_rank: 1
+                  finalist: true
+                  category_rank: 1
+                  award: 1
+                excluded:
+                - project_id: 40
+                  team_id: 12
+                  reason: DISQUALIFIED
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/admin/editions/{edition_id}/results/calculate:
     post:
       tags:
@@ -2480,8 +2545,6 @@ paths:
       operationId: editionsCreateStage
       summary: Cadastrar etapa
       description: |-
-        **Status: PROPOSTO** — o contrato depende da decisão de P-19 e pode mudar.
-
         Cadastra etapa e seus campos de entrega.
 
         **Requisitos:** RF07
@@ -2499,7 +2562,7 @@ paths:
         - Etapa FINAL não compõe a nota acadêmica (P-20).
 
         **Pendências relacionadas (api-pendencias.md):** P-19, P-20, P-47
-      x-status: proposed
+      x-status: confirmed
       x-requirements:
       - RF07
       x-roles:
@@ -2773,14 +2836,64 @@ paths:
                       message: Já existe um domínio de e-mail cadastrado com este nome.
                       details: null
   /api/admin/evaluations/{evaluation_id}/rectifications:
+    get:
+      tags:
+      - evaluations
+      operationId: evaluationsListRectifications
+      summary: Histórico de retificações da avaliação
+      description: |-
+        Lista as retificações gravadas na avaliação, da mais antiga para a mais nova.
+
+        **Requisitos:** RF14, RF16
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - stage_score é a nota atual da etapa, igual em todos os itens; não é a nota da época do ajuste.
+        - Avaliação sem retificação devolve lista vazia.
+      x-status: confirmed
+      x-requirements:
+      - RF14
+      - RF16
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/EvaluationId'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Rectification'
+              example:
+              - id: 9
+                evaluation_id: 201
+                stage_criterion_id: 51
+                previous_points: '1.00'
+                new_points: '1.50'
+                reason: Erro de digitação do professor.
+                rectified_by: 1
+                rectified_at: '2026-11-18T21:30:00Z'
+                stage_score:
+                  value: '2.40'
+                  evaluation_count: 2
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
     post:
       tags:
       - evaluations
       operationId: evaluationsCreateRectification
       summary: Retificar a nota de um critério
       description: |-
-        **Status: PROPOSTO** — o contrato depende da decisão de P-21 e pode mudar.
-
         Altera os pontos de um critério de uma avaliação finalizada e grava o ajuste no histórico, que não pode ser alterado nem excluído.
 
         **Requisitos:** RF14
@@ -2798,7 +2911,7 @@ paths:
         - Recalcula a nota da etapa; a resposta traz o valor novo em stage_score.
 
         **Pendências relacionadas (api-pendencias.md):** P-21
-      x-status: proposed
+      x-status: confirmed
       x-requirements:
       - RF14
       x-roles:
@@ -3069,6 +3182,59 @@ paths:
                 active: false
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/admin/projects/{project_id}/evaluations:
+    get:
+      tags:
+      - evaluations
+      operationId: evaluationsListProjectEvaluations
+      summary: Avaliações finalizadas do projeto
+      description: |-
+        Lista as avaliações finalizadas do projeto, com os pontos atuais de cada critério, para o admin retificar a nota.
+
+        **Requisitos:** RF14
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Somente avaliações finalizadas, na ordem das etapas; rascunho continua só do professor.
+      x-status: confirmed
+      x-requirements:
+      - RF14
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminEvaluation'
+              example:
+              - id: 201
+                stage:
+                  id: 7
+                  name: Entrega Preliminar
+                teacher:
+                  user_id: 42
+                  name: Maria Souza
+                finalized_at: '2026-04-25T18:00:00Z'
+                items:
+                - stage_criterion_id: 51
+                  criterion_name: Inovação
+                  points: '8.00'
+                  max_score: '10.00'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3353,8 +3519,6 @@ paths:
       operationId: editionsUpdateStage
       summary: Atualizar etapa
       description: |-
-        **Status: PROPOSTO** — o contrato depende da decisão de P-21 e pode mudar.
-
         Atualiza a etapa e, opcionalmente, substitui seus campos de entrega.
 
         **Requisitos:** RF07
@@ -3368,7 +3532,7 @@ paths:
         - Congelada após a publicação; o prazo é adiado por POST /api/admin/stages/{stage_id}/deadline-extensions e a prorrogação individual é escopo do RF14 (P-21).
 
         **Pendências relacionadas (api-pendencias.md):** P-21
-      x-status: proposed
+      x-status: confirmed
       x-requirements:
       - RF07
       x-roles:
@@ -3587,6 +3751,55 @@ paths:
                       message: A edição está encerrada e não pode ser alterada.
                       details: null
   /api/admin/stages/{stage_id}/deadline-extensions:
+    get:
+      tags:
+      - editions
+      operationId: editionsListStageDeadlineExtensions
+      summary: Histórico de adiamentos da etapa
+      description: |-
+        Lista os adiamentos de prazo da etapa, do mais antigo para o mais novo.
+
+        **Requisitos:** RF14, RF16
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Etapa sem adiamento devolve lista vazia.
+      x-status: confirmed
+      x-requirements:
+      - RF14
+      - RF16
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/StageId'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StageDeadlineExtension'
+              example:
+              - id: 2
+                stage_id: 7
+                previous_ends_at: '2026-04-22T23:59:00Z'
+                ends_at: '2026-04-27T23:59:00Z'
+                previous_evaluation_ends_at: '2026-04-29T23:59:00Z'
+                evaluation_ends_at: '2026-05-04T23:59:00Z'
+                reason: Mudança no calendário acadêmico.
+                granted_by: 1
+                granted_at: '2026-04-10T14:30:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
     post:
       tags:
       - editions
@@ -4349,6 +4562,9 @@ paths:
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - search procura parte do nome ou do código da equipe, ou do título do projeto, sem diferenciar maiúsculas.
       x-status: confirmed
       x-requirements:
       - RF13
@@ -4391,6 +4607,54 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
   /api/admin/teams/{team_id}/deadline-extensions:
+    get:
+      tags:
+      - projects
+      operationId: projectsListDeadlineExtensions
+      summary: Histórico de prorrogações da equipe
+      description: |-
+        Lista as prorrogações de prazo da equipe, da mais antiga para a mais nova.
+
+        **Requisitos:** RF14, RF16
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Equipe sem prorrogação, ou sem projeto, devolve lista vazia.
+      x-status: confirmed
+      x-requirements:
+      - RF14
+      - RF16
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/TeamId'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeadlineExtension'
+              example:
+              - id: 3
+                team_id: 15
+                project_id: 9
+                stage_id: 12
+                ends_at: '2026-11-25T23:59:00Z'
+                reason: Atestado médico do líder.
+                granted_by: 1
+                granted_at: '2026-11-20T14:30:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
     post:
       tags:
       - projects
@@ -4532,6 +4796,7 @@ paths:
                 disqualification_reason: null
                 disqualified_at: null
                 disqualified_by: null
+                disqualified_by_name: null
                 formation_extended_until: null
                 members:
                 - id: 101
@@ -5829,6 +6094,7 @@ paths:
                   disqualification_reason: null
                   disqualified_at: null
                   disqualified_by: null
+                  disqualified_by_name: null
                   formation_extended_until: null
                   members:
                   - id: 101
@@ -6363,8 +6629,6 @@ paths:
       operationId: evaluationsSaveMyEvaluation
       summary: Salvar avaliação da entrega
       description: |-
-        **Status: PROPOSTO** — o contrato depende da decisão de P-19, P-21 e pode mudar.
-
         Cria ou atualiza a avaliação do professor autenticado (uma por professor, projeto e etapa).
 
         **Requisitos:** RF38
@@ -6388,7 +6652,7 @@ paths:
         - Violações de regra (avaliação finalizada, prazo, entrega inválida, equipe não ativa, critério repetido) voltam como 400 validation_error; professor sem vínculo com o curso volta 403 teacher_not_in_course.
 
         **Pendências relacionadas (api-pendencias.md):** P-19, P-21, P-33
-      x-status: proposed
+      x-status: confirmed
       x-requirements:
       - RF38
       x-roles:
@@ -7253,7 +7517,8 @@ paths:
         **Regras de negócio:**
         - Uma linha por projeto e etapa pontuada de entrega, só de edição publicada.
         - deliverable_status é derivado (P-27): versão no prazo da equipe = SUBMITTED; sem versão e prazo aberto = NOT_SUBMITTED; sem versão e prazo encerrado = NOT_DELIVERED.
-        - pending_only devolve só entregas SUBMITTED que o professor autenticado ainda não finalizou.
+        - pending_only devolve só entregas SUBMITTED, de equipe ativa, que o professor autenticado ainda não finalizou.
+        - team_status informa a situação da equipe; desclassificada ou desfeita continua na lista completa, mas não pode ser avaliada.
 
         **Pendências relacionadas (api-pendencias.md):** P-27
       x-status: confirmed
@@ -7288,6 +7553,7 @@ paths:
                     id: 12
                     name: Equipe Aurora
                     code: DXA7K2
+                  team_status: ACTIVE
                   challenge_course:
                     id: 1
                     name: Engenharia de Software
@@ -7365,6 +7631,7 @@ paths:
                 disqualification_reason: null
                 disqualified_at: null
                 disqualified_by: null
+                disqualified_by_name: null
                 formation_extended_until: null
                 members:
                 - id: 101
@@ -7435,6 +7702,8 @@ paths:
 
         **Regras de negócio:**
         - A edição vigente é a edição com status PUBLISHED (P-41).
+        - search procura parte do nome ou do código da equipe, sem diferenciar maiúsculas.
+        - Equipe sem vaga não aparece, nem na busca pelo código.
       x-status: confirmed
       x-requirements:
       - RF24
@@ -7520,6 +7789,7 @@ paths:
                 disqualification_reason: null
                 disqualified_at: null
                 disqualified_by: null
+                disqualified_by_name: null
                 formation_extended_until: null
                 members:
                 - id: 101
@@ -7591,6 +7861,7 @@ paths:
                 disqualification_reason: null
                 disqualified_at: null
                 disqualified_by: null
+                disqualified_by_name: null
                 formation_extended_until: null
                 members:
                 - id: 101
@@ -8230,6 +8501,7 @@ paths:
                 disqualification_reason: null
                 disqualified_at: null
                 disqualified_by: null
+                disqualified_by_name: null
                 formation_extended_until: null
                 members:
                 - id: 101
@@ -11804,6 +12076,13 @@ components:
           minimum: 1
           examples:
           - null
+        disqualified_by_name:
+          type:
+          - string
+          - 'null'
+          description: Nome do responsável pela desclassificação; preenchido só para ADMIN.
+          examples:
+          - null
         formation_extended_until:
           type:
           - string
@@ -11836,6 +12115,7 @@ components:
       - disqualification_reason
       - disqualified_at
       - disqualified_by
+      - disqualified_by_name
       - formation_extended_until
       - members
       - created_at
@@ -13050,6 +13330,8 @@ components:
           $ref: '#/components/schemas/ProjectRef'
         team:
           $ref: '#/components/schemas/TeamRef'
+        team_status:
+          $ref: '#/components/schemas/TeamStatus'
         challenge_course:
           $ref: '#/components/schemas/CourseSummary'
         stage:
@@ -13070,12 +13352,79 @@ components:
       required:
       - project
       - team
+      - team_status
       - challenge_course
       - stage
       - deliverable_status
       - evaluation_count
       - min_evaluations
       - my_evaluation_status
+    AdminEvaluation:
+      type: object
+      description: Avaliação finalizada, para o admin retificar a nota.
+      properties:
+        id:
+          type: integer
+          examples:
+          - 201
+        stage:
+          type: object
+          properties:
+            id:
+              type: integer
+              examples:
+              - 7
+            name:
+              type: string
+              examples:
+              - Entrega Preliminar
+          required:
+          - id
+          - name
+        teacher:
+          $ref: '#/components/schemas/UserSummary'
+        finalized_at:
+          type: string
+          format: date-time
+          examples:
+          - '2026-04-25T18:00:00Z'
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              stage_criterion_id:
+                type: integer
+                examples:
+                - 51
+              criterion_name:
+                type: string
+                examples:
+                - Inovação
+              points:
+                type: string
+                description: Pontos atuais, já com as retificações.
+                format: decimal
+                pattern: ^\d{1,3}(\.\d{1,2})?$
+                examples:
+                - '8.00'
+              max_score:
+                type: string
+                format: decimal
+                pattern: ^\d{1,3}(\.\d{1,2})?$
+                examples:
+                - '10.00'
+            required:
+            - stage_criterion_id
+            - criterion_name
+            - points
+            - max_score
+      required:
+      - id
+      - stage
+      - teacher
+      - finalized_at
+      - items
     EvaluationItem:
       type: object
       properties:

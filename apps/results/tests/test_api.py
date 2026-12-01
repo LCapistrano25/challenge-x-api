@@ -221,3 +221,37 @@ def test_finalistas_sem_lista_escolhem_os_3_primeiros_do_curso(
         row["project"]["id"] for row in response.json()["results"] if row["finalist"]
     }
     assert chosen == {p.pk for p in projects[:3]}
+
+
+def test_consulta_nao_grava_e_vale_depois_da_homologacao(admin, edition, make_project):
+    project = make_project("2.50", "3.00")
+    client = client_for(admin)
+
+    before = client.get(url(edition, "results"))
+
+    assert before.status_code == 200
+    assert before.json()["results"] == []
+    assert before.json()["approved_at"] is None
+    assert not ProjectResult.objects.exists()
+
+    post(client, edition, "results/calculate")
+    post(client, edition, "finalists", [project.pk])
+    evaluate_final(project)
+    post(client, edition, "awards/calculate")
+    approved = post(client, edition, "results/homologate")
+    edition.status = EditionStatus.CLOSED
+    edition.save(update_fields=["status"])
+
+    after = client.get(url(edition, "results"))
+
+    assert after.status_code == 200
+    assert after.json() == approved.json()
+
+
+def test_consulta_so_para_admin_e_edicao_existente(admin, edition):
+    student = UserFactory(role=UserRole.STUDENT)
+
+    assert APIClient().get(url(edition, "results")).status_code == 401
+    assert client_for(student).get(url(edition, "results")).status_code == 403
+    missing = client_for(admin).get("/api/admin/editions/999999/results")
+    assert missing.status_code == 404

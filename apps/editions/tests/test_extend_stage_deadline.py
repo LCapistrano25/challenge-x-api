@@ -231,3 +231,33 @@ def test_etapa_inexistente(client):
 def test_constraints_do_historico(kwargs, constraint):
     with pytest.raises(IntegrityError, match=constraint), transaction.atomic():
         StageDeadlineExtensionFactory(**kwargs)
+
+
+def test_historico_lista_os_adiamentos_da_etapa_em_ordem():
+    segundo = StageDeadlineExtensionFactory(granted_at=timezone.now())
+    primeiro = StageDeadlineExtensionFactory(
+        stage=segundo.stage, granted_at=timezone.now() - timedelta(days=1)
+    )
+    StageDeadlineExtensionFactory()  # de outra etapa
+    client = APIClient()
+    client.force_login(UserFactory(role=UserRole.ADMIN))
+    rota = f"/api/admin/stages/{segundo.stage_id}/deadline-extensions"
+
+    response = client.get(rota)
+
+    assert response.status_code == 200
+    assert [linha["id"] for linha in response.json()] == [primeiro.pk, segundo.pk]
+    for linha in response.json():
+        assert mismatches(linha, schema("StageDeadlineExtension")) == []
+
+
+def test_historico_da_etapa_e_so_do_admin():
+    extension = StageDeadlineExtensionFactory()
+    rota = f"/api/admin/stages/{extension.stage_id}/deadline-extensions"
+    client = APIClient()
+    assert client.get(rota).status_code == 401
+    client.force_login(UserFactory(role=UserRole.STUDENT))
+    assert client.get(rota).status_code == 403
+    client.force_login(UserFactory(role=UserRole.ADMIN))
+    ausente = "/api/admin/stages/999999/deadline-extensions"
+    assert client.get(ausente).status_code == 404

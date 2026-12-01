@@ -424,7 +424,7 @@ Dois desvios do contrato de auth, ambos pela regra "DBML como referência":
 | RF11 | Coberto | `POST /api/auth/external-evaluators` + `/api/admin/editions/{id}/evaluators` |
 | RF12 | Coberto | `/api/admin/editions/{id}/final-form` |
 | RF13 | Coberto (data e responsável não persistidos, P-22) | `POST /api/admin/teams/{id}/disqualify` |
-| **RF14** | **Parcial** | Histórico por tipo de ajuste (`retificacao_nota`, `prorrogacao_prazo`, P-21); `POST /api/admin/teams/{team_id}/deadline-extensions` cobre a prorrogação (#109); falta a consulta do histórico (RF16) |
+| **RF14** | Coberto | Prorrogação por equipe (#109), adiamento de etapa (#333) e retificação de nota, com a consulta do histórico de cada ajuste (#341) |
 | **RF17** | **Parcial** | Modelos e consulta dos próprios certificados; a emissão depende de P-29, P-30, P-34 e P-46 |
 | RF18, RF36 | Coberto | `POST /api/auth/sessions/microsoft` |
 | RF19 | Coberto | `POST /api/auth/students` |
@@ -505,3 +505,4 @@ O validador oficial (`openapi-spec-validator`) **não pôde ser instalado**, por
 | 21/11/2026 | Autenticação por sessão: o esquema `bearerAuth` (JWT) vira `sessionAuth` (cookie `sessionid`) e `csrfToken` (cabeçalho `X-CSRFToken`); a descrição de cada operação deixa de citar Bearer JWT; entra `GET /api/auth/csrf` (schema `CsrfToken`). | Decisão da #70 (sessão + CSRF), já implementada desde a #91; o contrato ainda descrevia JWT (I-08, I-10, I-36). |
 | 23/11/2026 | Entra `POST /api/admin/teams/{team_id}/deadline-extensions` (`projectsCreateDeadlineExtension`), com os schemas `DeadlineExtensionWrite` e `DeadlineExtension`. | Prorrogação de prazo por equipe (RF14), decidida na P-21 e entregue na #109. |
 | 24/11/2026 | Entram `POST /api/admin/editions/{edition_id}/results/calculate` (`resultsCalculate`), `.../finalists` (`resultsSelectFinalists`) e `.../results/homologate` (`resultsApprove`), com os schemas `EditionResults`, `ResultRow`, `ResultExcluded`, `FinalistsSelect` e o enum `ResultExclusionReason`. Sem `project_ids`, os finalistas são os 3 primeiros de cada curso. | Rotas entregues na #220 (#110) e alinhadas às decisões de 24/11 (#217): sem pontos do aluno (D-04), desempate normalizado por etapa. |
+| 30/11/2026 | Pedido do frontend (#341): entram `GET .../editions/{id}/results`, as listagens de avaliações, retificações e prorrogações, `Team.disqualified_by_name` e `TeacherProjectRow.team_status`; as operações marcadas só por P-19 e P-21 passam a `confirmed`; motivo ao desativar curso não entra. | Decisão de 30/11/2026. |

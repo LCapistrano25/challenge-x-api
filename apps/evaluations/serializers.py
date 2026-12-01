@@ -85,6 +85,7 @@ class TeacherProjectQuerySerializer(serializers.Serializer):
 class TeacherProjectRowSerializer(serializers.Serializer):
     project = serializers.SerializerMethodField()
     team = serializers.SerializerMethodField()
+    team_status = serializers.CharField(source="team.status")
     challenge_course = serializers.SerializerMethodField()
     stage = serializers.SerializerMethodField()
     deliverable_status = serializers.CharField()
@@ -195,6 +196,30 @@ class RectificationSerializer(serializers.Serializer):
             "value": None if score.value is None else str(score.value),
             "evaluation_count": score.evaluation_count,
         }
+
+
+class AdminEvaluationItemSerializer(serializers.Serializer):
+    stage_criterion_id = serializers.IntegerField()
+    criterion_name = serializers.CharField(source="stage_criterion.criterion.name")
+    points = serializers.DecimalField(max_digits=5, decimal_places=2)
+    max_score = serializers.DecimalField(
+        source="stage_criterion.max_score", max_digits=5, decimal_places=2
+    )
+
+
+class AdminEvaluationSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    stage = serializers.SerializerMethodField()
+    teacher = serializers.SerializerMethodField()
+    finalized_at = serializers.DateTimeField()
+    items = AdminEvaluationItemSerializer(many=True)
+
+    def get_stage(self, evaluation):
+        return {"id": evaluation.stage_id, "name": evaluation.stage.name}
+
+    def get_teacher(self, evaluation):
+        user = evaluation.teacher.user
+        return {"user_id": user.pk, "name": user.name}
 
 
 class FinalQuestionWriteSerializer(serializers.Serializer):
