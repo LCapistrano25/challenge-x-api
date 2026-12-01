@@ -110,6 +110,7 @@ def test_admin_desclassifica_equipe_com_justificativa(admin):
     assert response.data["disqualification_reason"] == "Descumprimento do edital."
     assert response.data["disqualified_at"] is not None
     assert response.data["disqualified_by"] == admin.id
+    assert response.data["disqualified_by_name"] == admin.name
 
     team.refresh_from_db()
 
@@ -279,3 +280,18 @@ def test_desclassificacao_de_equipe_com_edicao_encerrada_retorna_409(admin):
 
     team.refresh_from_db()
     assert team.status == TeamStatus.ACTIVE
+
+
+@pytest.mark.parametrize("role", ["ADMIN", "STUDENT"])
+def test_nome_de_quem_desclassificou_so_aparece_para_o_admin(admin, role):
+    team = TeamFactory(
+        edition=EditionFactory(status=EditionStatus.PUBLISHED), disqualified=True
+    )
+    user = admin if role == "ADMIN" else TeamMemberFactory(team=team).student.user
+
+    response = authenticated_client(user).get(f"/api/teams/{team.pk}")
+
+    assert response.status_code == 200
+    assert response.data["disqualified_by"] == team.disqualified_by_id
+    esperado = team.disqualified_by.name if role == "ADMIN" else None
+    assert response.data["disqualified_by_name"] == esperado

@@ -452,10 +452,11 @@ SC["Team"] = obj({
     "disqualification_reason": nul(TXT(ex=None)),
     "disqualified_at": nul(DT(ex=None)),
     "disqualified_by": nul(USER_ID("Administrador responsável pela desclassificação (P-22).", None)),
+    "disqualified_by_name": nul(STR("Nome do responsável pela desclassificação; preenchido só para ADMIN.", None)),
     "formation_extended_until": nul(DT(ex=None)),
     "members": arr(ref("TeamMember"), description="Somente vínculos ativos."),
     "created_at": DT(), "updated_at": DT(),
-}, ["id", "edition_id", "name", "code", "status", "situation", "disqualification_reason", "disqualified_at", "disqualified_by", "formation_extended_until", "members", "created_at", "updated_at"],
+}, ["id", "edition_id", "name", "code", "status", "situation", "disqualification_reason", "disqualified_at", "disqualified_by", "disqualified_by_name", "formation_extended_until", "members", "created_at", "updated_at"],
     desc="formation_extended_until: fim da janela extra para repor a vaga, concedida uma vez quando uma saída nas últimas 24 horas do prazo deixa a equipe abaixo do mínimo; nulo se não houve.")
 SC["TeamLeave"] = obj({"confirm": BOOL("Confirma a saída que deixa a equipe abaixo do mínimo de integrantes. Corpo opcional; sem ele, confirm é false.", False)},
                       description="Corpo opcional.", strict=True)
@@ -1138,7 +1139,9 @@ op("post", "/api/teams", "teamsCreate", "teams", "Criar equipe", ["RF21"], ["STU
    conflicts=[FORM_CLOSED, IN_TEAM, ("team_name_taken", "Já existe equipe com este nome na edição."), ("no_current_edition", "Não há edição vigente.")],
    pend=["P-41"])
 op("get", "/api/teams", "teamsListAvailable", "teams", "Consultar equipes com vagas", ["RF24"], ["STUDENT"],
-   "Lista equipes ativas da edição vigente com vagas disponíveis.", params=["Search"] + PAGE, ok=PTeamListing, rules=[EV])
+   "Lista equipes ativas da edição vigente com vagas disponíveis.", params=["Search"] + PAGE, ok=PTeamListing,
+   rules=[EV, "search procura parte do nome ou do código da equipe, sem diferenciar maiúsculas.",
+          "Equipe sem vaga não aparece, nem na busca pelo código."])
 op("get", "/api/teams/{team_id}", "teamsGet", "teams", "Consultar equipe", ["RF13", "RF20"], ["STUDENT", "TEACHER", "ADMIN"],
    "Retorna a equipe com integrantes ativos e situação.", params=["TeamId"], ok=ref("Team"), errs=["404"],
    authz="STUDENT: integrante ativo. TEACHER: vínculo ativo com o curso do desafio do projeto da equipe. ADMIN: qualquer equipe. Sem acesso retorna 404.")
@@ -1231,7 +1234,8 @@ op("get", "/api/teams/{team_id}/member-notes", "teamsListMemberNotes", "teams", 
    "Lista as observações confidenciais registradas pelos líderes da equipe.", params=["TeamId"], ok=arr(ref("MemberNote")), errs=["404"],
    authz="TEACHER com vínculo ativo no curso do desafio do projeto; ADMIN.")
 op("get", "/api/admin/teams", "teamsAdminList", "teams", "Listar equipes (administração)", ["RF13"], ["ADMIN"], "Lista equipes com situação.",
-   params=["EditionFilter", "TeamStatusFilter", "Search"] + PAGE, ok=PAdminTeam)
+   params=["EditionFilter", "TeamStatusFilter", "Search"] + PAGE, ok=PAdminTeam,
+   rules=["search procura parte do nome ou do código da equipe, ou do título do projeto, sem diferenciar maiúsculas."])
 op("post", "/api/admin/teams/{team_id}/disqualify", "teamsDisqualify", "teams", "Desclassificar equipe", ["RF13"], ["ADMIN"],
    "Aplica a desclassificação formal com justificativa.", params=["TeamId"], body=ref("TeamDisqualify"), ok=ref("Team"), errs=["404"],
    rules=["A equipe deixa de enviar entregas, fica fora de finalistas, ranking e certificados e some da vitrine pública.",
