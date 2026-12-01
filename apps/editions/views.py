@@ -125,10 +125,15 @@ class StageDetailView(APIView):
 
 
 class StageDeadlineExtensionView(APIView):
-    """Adia o prazo de uma etapa publicada (RF07, #333)."""
+    """Adia o prazo de uma etapa publicada e lista os adiamentos (RF07, RF16)."""
 
     permission_classes = [IsAdmin]
     parser_classes = [JSONParser]
+
+    def get(self, request, stage_id):
+        stage = get_object_or_404(Stage, pk=stage_id)
+        extensions = stage.stage_extensions.order_by("granted_at", "pk")
+        return Response(StageDeadlineExtensionSerializer(extensions, many=True).data)
 
     def post(self, request, stage_id):
         stage = get_object_or_404(Stage, pk=stage_id)
