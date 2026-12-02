@@ -9,8 +9,9 @@
 		file_server
 	}
 
-	# Todas as rotas do Django (config/urls.py) começam com /api ou /admin.
-	@django path /api /api/* /admin /admin/*
+	# Todas as rotas do Django (config/urls.py) começam com /api ou /django-admin;
+	# /admin/... é do front.
+	@django path /api /api/* /django-admin /django-admin/*
 	handle @django {
 		reverse_proxy api:8000
 	}

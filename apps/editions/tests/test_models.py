@@ -282,7 +282,9 @@ def test_admin_mostra_erro_ao_tirar_ods_usada(edition, client):
     }
 
     response = client.post(
-        f"/admin/editions/edition/{edition.pk}/change/", data, HTTP_HOST="localhost"
+        f"/django-admin/editions/edition/{edition.pk}/change/",
+        data,
+        HTTP_HOST="localhost",
     )
 
     assert response.status_code == 200  # formulário volta com erro, sem salvar
