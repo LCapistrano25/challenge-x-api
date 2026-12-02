@@ -622,9 +622,10 @@ SC["DeliverableVersion"] = obj({"id": INT(ex=77), "number": INT(ex=2, minimum=1)
                                ["id", "number", "submitted_by", "submitted_at", "notes", "items", "receipt"])
 SC["StageDeliverable"] = obj({
     "stage": ref("StageSchedule"), "fields": arr(ref("DeliverableField")), "status": ref("DeliverableStatus"),
+    "team_ends_at": DT("Prazo de envio da equipe: o fim da etapa ou a prorrogação concedida à equipe, o que for maior (RF14, #368). Use este campo, e não stage.ends_at, para saber se o envio está aberto.", "2026-04-22T23:59:00Z"),
     "official_version_id": nul(INT("Versão vigente no encerramento do prazo (nula enquanto aberto ou sem envio).", None)),
     "versions": arr(ref("DeliverableVersion"), description="Histórico completo, da mais recente para a mais antiga."),
-}, ["stage", "fields", "status", "official_version_id", "versions"])
+}, ["stage", "fields", "status", "team_ends_at", "official_version_id", "versions"])
 _CANVAS_BLOCKS = ["customer_segments", "value_propositions", "channels", "customer_relationships", "revenue_streams",
                   "key_resources", "key_activities", "key_partnerships", "cost_structure"]
 SC["CanvasContent"] = obj({b: STR(ex="Texto do bloco.", minLength=1, maxLength=5000) for b in _CANVAS_BLOCKS}, _CANVAS_BLOCKS, strict=True,
@@ -668,8 +669,10 @@ SC["DeadlineExtension"] = obj({
 
 # ---------------------------------------------------------------- dashboard
 SC["ScoreSummary"] = obj({"status": ref("ScoreStatus"), "value": nul(DEC(ex="2.40"))}, ["status", "value"])
-SC["DashboardStage"] = obj({"stage": ref("StageSchedule"), "deliverable_status": nul(ref("DeliverableStatus")), "score": nul(ref("ScoreSummary"))},
-                           ["stage", "deliverable_status", "score"])
+SC["DashboardStage"] = obj({"stage": ref("StageSchedule"), "deliverable_status": nul(ref("DeliverableStatus")),
+                            "team_ends_at": nul(DT("Prazo de envio da equipe, com a prorrogação (RF14, #368). Nulo sem projeto ou em etapa que não é de entrega.", "2026-04-22T23:59:00Z")),
+                            "score": nul(ref("ScoreSummary"))},
+                           ["stage", "deliverable_status", "team_ends_at", "score"])
 SC["PendingAction"] = obj({"kind": ref("PendingActionKind"), "description": STR(ex="Você recebeu um convite da Equipe Aurora."),
                            "reference_id": nul(INT("Identificador do recurso relacionado (convite, solicitação, etapa).", 88))},
                           ["kind", "description", "reference_id"])
