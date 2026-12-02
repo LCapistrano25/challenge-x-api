@@ -100,10 +100,11 @@ def test_equipe_desclassificada_nao_edita(team):
     assert error_code(response) == "team_disqualified"
 
 
-def test_nome_de_outra_equipe_da_edicao_recebe_409(team):
+@pytest.mark.parametrize("name", ["Equipe Ocupada", "equipe ocupada"])
+def test_nome_de_outra_equipe_da_edicao_recebe_409(team, name):
     TeamFactory(edition=team.edition, name="Equipe Ocupada")
 
-    response = patch(leader_of(team), team, {"name": "Equipe Ocupada"})
+    response = patch(leader_of(team), team, {"name": name})
 
     assert response.status_code == 409
     assert error_code(response) == "team_name_taken"

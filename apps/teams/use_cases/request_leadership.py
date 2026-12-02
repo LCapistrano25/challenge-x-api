@@ -97,6 +97,7 @@ def request_leadership(
         team=team,
         role=MemberRole.LEADER,
         active=True,
+        student__user__is_active=True,
     ).exists()
 
     if has_active_leader:

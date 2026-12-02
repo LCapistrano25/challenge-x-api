@@ -33,7 +33,7 @@ def rename_team(*, actor: User, team_id: int, name: str) -> Team:
     if not name:
         raise ValidationError({"name": "O nome da equipe é obrigatório."})
     taken = (
-        Team.objects.filter(edition=team.edition, name=name)
+        Team.objects.filter(edition=team.edition, name__iexact=name)
         .exclude(pk=team.pk)
         .exclude(status=TeamStatus.DISBANDED)
         .exists()
