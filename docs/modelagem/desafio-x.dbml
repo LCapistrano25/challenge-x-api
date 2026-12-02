@@ -180,10 +180,6 @@ Table editions_category [headercolor: #8a5a00] {
 	description text [ not null ]
 	active boolean [ not null, default: true ]
 
-	indexes {
-		(edition_id, name) [ unique, name: 'unique_category_name_per_edition' ]
-	}
-
 	Note: 'categoria (editions.Category)'
 }
 

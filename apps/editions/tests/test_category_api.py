@@ -156,6 +156,22 @@ def test_patch_rejeita_payload_invalido(admin_client, payload):
     assert response.json()["error"]["code"] == "validation_error"
 
 
+def test_nome_com_outra_caixa_conflita(admin_client):
+    existing = CategoryFactory(name="Prototipos")
+    other = CategoryFactory(edition=existing.edition, name="Processos")
+
+    created = admin_client.post(
+        url(existing.edition_id), {"name": "PROTOTIPOS"}, format="json"
+    )
+    renamed = admin_client.patch(detail(other), {"name": "prototipos"}, format="json")
+
+    for response in (created, renamed):
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "category_name_taken"
+    other.refresh_from_db()
+    assert other.name == "Processos"
+
+
 def test_patch_com_nome_duplicado_nao_aplica_mudancas_parciais(admin_client):
     first = CategoryFactory()
     second = CategoryFactory(edition=first.edition, description="Original")
