@@ -5446,10 +5446,11 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/CourseSummary'
+                  $ref: '#/components/schemas/PublicCourse'
               example:
               - id: 1
                 name: Engenharia de Software
+                term_count: 8
   /api/deliverable-items/{item_id}/file:
     get:
       tags:
@@ -9853,6 +9854,29 @@ components:
       required:
       - id
       - name
+    PublicCourse:
+      type: object
+      properties:
+        id:
+          type: integer
+          examples:
+          - 1
+        name:
+          type: string
+          examples:
+          - Engenharia de Software
+        term_count:
+          type: integer
+          description: 'Quantidade de períodos do curso: o autocadastro oferece de 1 até este número (RN10, #368).'
+          enum:
+          - 8
+          - 10
+          examples:
+          - 8
+      required:
+      - id
+      - name
+      - term_count
     SdgSummary:
       type: object
       properties:

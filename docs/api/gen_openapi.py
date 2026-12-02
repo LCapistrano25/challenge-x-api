@@ -182,6 +182,9 @@ SC["Error"] = obj({
 
 # ---------------------------------------------------------------- refs compactas
 SC["CourseSummary"] = obj({"id": INT(ex=1), "name": STR(ex="Engenharia de Software")}, ["id", "name"])
+SC["PublicCourse"] = obj({"id": INT(ex=1), "name": STR(ex="Engenharia de Software"),
+                          "term_count": INT("Quantidade de períodos do curso: o autocadastro oferece de 1 até este número (RN10, #368).", 8, enum=[8, 10])},
+                         ["id", "name", "term_count"])
 SC["SdgSummary"] = obj({"id": INT(ex=9), "number": INT(ex=9, minimum=1, maximum=17), "title": STR(ex="Indústria, Inovação e Infraestrutura")}, ["id", "number", "title"])
 SC["EditionSummary"] = obj({"id": INT(ex=3), "year": INT(ex=2026), "semester": INT(ex=1, enum=[1, 2]),
                             "name": nul(STR(ex="Desafio X 2026/1")), "status": ref("EditionStatus")},
@@ -949,7 +952,7 @@ for kind, plural, sch, upd, ptype, rfname, extra_rules in [
 # ---------- core
 op("get", "/api/courses", "coreListCourses", "core", "Listar cursos ativos", ["RF03", "RF19", "RF36.1", "RF45"], [],
    "Lista os cursos ativos para seleção (autocadastro, configuração do professor e filtros públicos).", public=True,
-   ok=arr(ref("CourseSummary")))
+   ok=arr(ref("PublicCourse")))
 op("get", "/api/admin/courses", "coreAdminListCourses", "core", "Listar cursos (administração)", ["RF03"], ["ADMIN"],
    "Lista todos os cursos, inclusive inativos.", params=["Search", "ActiveFilter"], ok=arr(ref("Course")))
 op("post", "/api/admin/courses", "coreCreateCourse", "core", "Cadastrar curso", ["RF03"], ["ADMIN"], "Cadastra um curso de graduação.",
