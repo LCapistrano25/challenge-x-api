@@ -682,3 +682,15 @@ def test_prontidao_fora_de_configuracao_e_409(admin_client, edition, status):
 
 def test_prontidao_de_edicao_inexistente_e_404(admin_client):
     assert readiness(admin_client, 999999).status_code == 404
+
+
+def test_prontidao_aponta_curso_sem_professores_suficientes(admin_client, edition):
+    TeacherCourse = apps.get_model("accounts", "TeacherCourse")
+    TeacherCourse.objects.update(active=False)
+
+    response = readiness(admin_client, edition.pk)
+
+    body = response.json()
+    assert body["ready"] is False
+    assert set(body["pending"]) == {"teachers"}
+    assert body["pending"] == publication_pending(edition)
