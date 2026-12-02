@@ -85,7 +85,9 @@ def test_rotas_admin_com_papel_errado_retornam_403(role):
 
 def test_public_list_courses_segue_contrato():
     Course.objects.all().delete()
-    active_course = CourseFactory(name="Engenharia de Software", active=True)
+    active_course = CourseFactory(
+        name="Engenharia de Software", active=True, term_count=10
+    )
     CourseFactory(name="Curso Inativo", active=False)
 
     resp = auth_client().get("/api/courses")
@@ -94,7 +96,8 @@ def test_public_list_courses_segue_contrato():
     data = resp.json()
     assert len(data) == 1
     assert data[0]["id"] == active_course.id
-    assert mismatches(data[0], schema("CourseSummary")) == []
+    assert data[0]["term_count"] == 10
+    assert mismatches(data[0], schema("PublicCourse")) == []
 
 
 # GET /api/admin/courses (filtros + contrato)

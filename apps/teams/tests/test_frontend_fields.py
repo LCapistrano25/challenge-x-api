@@ -9,10 +9,11 @@ from rest_framework.test import APIClient
 
 from apps.accounts.factories import StudentFactory
 from apps.core.tests.contract import mismatches, schema
-from apps.editions.enums import EditionStatus
+from apps.editions.enums import EditionStatus, StageKind
 from apps.editions.factories import EditionFactory, StageFactory
+from apps.projects.factories import DeadlineExtensionFactory, ProjectFactory
 from apps.teams.enums import InvitationStatus, MemberRole
-from apps.teams.factories import InvitationFactory, TeamFactory
+from apps.teams.factories import InvitationFactory, TeamFactory, TeamMemberFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -54,6 +55,33 @@ def test_painel_informa_os_limites_de_integrantes_da_edicao():
     data = _get(StudentFactory(), "/api/me/dashboard")
 
     assert (data["min_members"], data["max_members"]) == (2, 6)
+    assert mismatches(data, schema("StudentDashboard")) == []
+
+
+def test_painel_informa_o_prazo_da_equipe_com_prorrogacao():
+    """team_ends_at no painel: prorrogação da equipe; nulo fora de entrega (#368)."""
+    edition = EditionFactory(status=EditionStatus.PUBLISHED)
+    now = timezone.now()
+    formation = StageFactory(edition=edition, order=1, kind=StageKind.FORMATION)
+    entrega = StageFactory(
+        edition=edition,
+        order=2,
+        starts_at=now - timedelta(days=5),
+        ends_at=now - timedelta(days=1),
+    )
+    student = StudentFactory()
+    team = TeamFactory(edition=edition)
+    TeamMemberFactory(team=team, student=student)
+    project = ProjectFactory(team=team)
+    extension = DeadlineExtensionFactory(
+        project=project, stage=entrega, ends_at=now + timedelta(days=2)
+    )
+
+    data = _get(student, "/api/me/dashboard")
+
+    by_stage = {item["stage"]["id"]: item for item in data["stages"]}
+    assert by_stage[entrega.pk]["team_ends_at"] == extension.ends_at
+    assert by_stage[formation.pk]["team_ends_at"] is None
     assert mismatches(data, schema("StudentDashboard")) == []
 
 

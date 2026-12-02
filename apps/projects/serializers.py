@@ -10,6 +10,7 @@ from apps.projects.selectors import (
     get_delivery_status,
     get_official_version,
     get_phase_status,
+    get_submission_deadline,
     get_team_courses,
 )
 
@@ -293,11 +294,16 @@ class StageDeliverableSerializer(serializers.Serializer):
     stage = StageScheduleSerializer(source="*")
     fields = DeliverableFieldSerializer(source="submission_fields", many=True)
     status = serializers.SerializerMethodField()
+    team_ends_at = serializers.SerializerMethodField()
     official_version_id = serializers.SerializerMethodField()
     versions = serializers.SerializerMethodField()
 
     def get_status(self, stage):
         return get_delivery_status(self.context["project"], stage)
+
+    def get_team_ends_at(self, stage):
+        deadline = get_submission_deadline(self.context["project"], stage)
+        return serializers.DateTimeField().to_representation(deadline)
 
     def get_official_version_id(self, stage):
         version = get_official_version(self.context["project"], stage)
