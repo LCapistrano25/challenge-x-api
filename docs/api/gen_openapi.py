@@ -989,6 +989,12 @@ op("patch", "/api/admin/editions/{edition_id}", "editionsUpdate", "editions", "A
    "Atualiza o nome e os limites mínimo e máximo de integrantes.", params=["EditionId"], body=ref("EditionUpdate"), ok=ref("Edition"), errs=["404"],
    rules=["min_members ≥ 1 e ≤ max_members.", "Limites não podem ser alterados após a publicação (RF48).", "Nenhum dado é alterável após o encerramento."],
    conflicts=[FROZEN, CLOSED])
+op("delete", "/api/admin/editions/{edition_id}", "editionsDelete", "editions", "Excluir edição em configuração", ["RF47"], ["ADMIN"],
+   "Exclui a edição e a configuração dela (ODS, categorias, critérios, desafios, etapas, formulário da final e avaliadores vinculados).",
+   params=["EditionId"], ok_code="204", ok_desc="Edição excluída.", errs=["404"],
+   rules=["Somente edições em configuração (SETUP).", "Edição com equipes, projetos ou resultados não é excluída."],
+   conflicts=[("edition_not_in_setup", "Somente edições em configuração podem ser excluídas."),
+              ("edition_in_use", "A edição tem equipes, projetos ou resultados e não pode ser excluída.")], pend=["P-16"])
 op("post", "/api/admin/editions/{edition_id}/publish", "editionsPublish", "editions", "Publicar edital da edição", ["RF09"], ["ADMIN"],
    "Valida as parametrizações obrigatórias, armazena o PDF do edital e muda o status para PUBLISHED.",
    params=["EditionId"], body=ref("EditionPublish"), ct="multipart/form-data", ok=ref("Edition"), errs=["404"],

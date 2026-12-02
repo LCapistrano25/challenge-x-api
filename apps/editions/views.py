@@ -69,6 +69,7 @@ from apps.editions.use_cases.create_edition import create_edition
 from apps.editions.use_cases.create_stage import create_stage
 from apps.editions.use_cases.delete_category import delete_category
 from apps.editions.use_cases.delete_criterion import delete_criterion
+from apps.editions.use_cases.delete_edition import delete_edition
 from apps.editions.use_cases.extend_stage_deadline import extend_stage_deadline
 from apps.editions.use_cases.link_reviewer_to_edition import link_reviewer_to_edition
 from apps.editions.use_cases.publish_regulation import publish_regulation
@@ -389,7 +390,7 @@ class EditionListView(generics.ListAPIView):
 
 
 class EditionDetailView(generics.RetrieveAPIView):
-    """GET consulta e PATCH atualiza nome e limites de uma edição (RF47, RF48)."""
+    """GET consulta, PATCH atualiza nome e limites e DELETE exclui edição em SETUP."""
 
     permission_classes = [IsAdmin]
     # O contrato só declara application/json nas entradas.
@@ -397,6 +398,10 @@ class EditionDetailView(generics.RetrieveAPIView):
     serializer_class = EditionSerializer
     queryset = Edition.objects.all()
     lookup_url_kwarg = "edition_id"
+
+    def delete(self, request, *args, **kwargs):
+        delete_edition(actor=request.user, edition=self.get_object())
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     def patch(self, request, *args, **kwargs):
         edition = self.get_object()
