@@ -73,13 +73,25 @@ class AtLeastOneFieldSerializer(serializers.Serializer):
         return attrs
 
 
+class StrictAtLeastOneFieldSerializer(AtLeastOneFieldSerializer):
+    """Corpo estrito do contrato: campo desconhecido dá 400, não é ignorado."""
+
+    def validate(self, attrs):
+        extra = set(self.initial_data) - set(self.fields)
+        if extra:
+            raise serializers.ValidationError(
+                {field: "Campo não permitido." for field in sorted(extra)}
+            )
+        return super().validate(attrs)
+
+
 class AdminUserFilterSerializer(serializers.Serializer):
     search = serializers.CharField(required=False, allow_blank=True)
     active = serializers.BooleanField(required=False, allow_null=True, default=None)
     course_id = serializers.IntegerField(required=False)
 
 
-class StudentAdminUpdateSerializer(AtLeastOneFieldSerializer):
+class StudentAdminUpdateSerializer(StrictAtLeastOneFieldSerializer):
     name = serializers.CharField(max_length=150, required=False)
     registration_number = serializers.CharField(max_length=30, required=False)
     course_id = serializers.IntegerField(required=False)
@@ -91,7 +103,7 @@ class TeacherCourseLinkWriteSerializer(serializers.Serializer):
     active = serializers.BooleanField()
 
 
-class TeacherAdminUpdateSerializer(AtLeastOneFieldSerializer):
+class TeacherAdminUpdateSerializer(StrictAtLeastOneFieldSerializer):
     name = serializers.CharField(max_length=150, required=False)
     courses = TeacherCourseLinkWriteSerializer(many=True, required=False)
 
@@ -102,7 +114,7 @@ class TeacherAdminUpdateSerializer(AtLeastOneFieldSerializer):
         return value
 
 
-class ExternalEvaluatorAdminUpdateSerializer(AtLeastOneFieldSerializer):
+class ExternalEvaluatorAdminUpdateSerializer(StrictAtLeastOneFieldSerializer):
     name = serializers.CharField(max_length=150, required=False)
     # Anulável no contrato; o model guarda vazio.
     institution = serializers.CharField(
