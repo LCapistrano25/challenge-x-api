@@ -186,6 +186,17 @@ def publication_pending(edition) -> dict[str, str]:
     Dicionário vazio = pronta. Não confere o status: quem chama decide (#352).
     """
     pending = {}
+    # Só uma edição publicada por vez; a anterior precisa estar encerrada (#354).
+    open_edition = (
+        type(edition)
+        .objects.filter(status=EditionStatus.PUBLISHED)
+        .exclude(pk=edition.pk)
+        .first()
+    )
+    if open_edition:
+        pending["published_edition"] = (
+            f"Encerre a edição publicada ({open_edition}) antes de publicar outra."
+        )
     if not apps.get_model("core", "Course").objects.filter(active=True).exists():
         pending["courses"] = "Cadastre pelo menos um curso ativo."
     enabled_sdgs = edition.sdg_links.filter(sdg__active=True).values("sdg_id")

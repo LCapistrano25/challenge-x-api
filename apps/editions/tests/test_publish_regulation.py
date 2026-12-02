@@ -694,3 +694,28 @@ def test_prontidao_aponta_curso_sem_professores_suficientes(admin_client, editio
     assert body["ready"] is False
     assert set(body["pending"]) == {"teachers"}
     assert body["pending"] == publication_pending(edition)
+
+
+def test_nao_publica_com_outra_edicao_publicada(
+    admin_client, edition, regulation_storage
+):
+    EditionFactory(status=EditionStatus.PUBLISHED, year=2020)
+
+    pronta = readiness(admin_client, edition.pk).json()
+    response = publish(admin_client, edition.pk)
+
+    assert pronta["ready"] is False
+    assert set(pronta["pending"]) == {"published_edition"}
+    assert response.status_code == 409
+    assert response.json()["error"]["details"] == pronta["pending"]
+    edition.refresh_from_db()
+    assert edition.status == EditionStatus.SETUP
+
+
+def test_publica_depois_de_encerrar_a_anterior(
+    admin_client, edition, regulation_storage
+):
+    EditionFactory(status=EditionStatus.CLOSED, year=2020)
+
+    assert readiness(admin_client, edition.pk).json() == {"ready": True, "pending": {}}
+    assert publish(admin_client, edition.pk).status_code == 200
