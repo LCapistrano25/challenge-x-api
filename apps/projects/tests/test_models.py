@@ -196,7 +196,7 @@ def test_item_recusa_tipo_diferente_do_campo():
 def test_admin_nao_altera_nem_apaga_versao_enviada(client):
     client.force_login(UserFactory(role=UserRole.ADMIN))
     versao = SubmissionVersionFactory()
-    url = f"/admin/projects/submissionversion/{versao.pk}/"
+    url = f"/django-admin/projects/submissionversion/{versao.pk}/"
 
     tela = client.get(url + "change/", HTTP_HOST="localhost")
     assert tela.status_code == 200

@@ -178,7 +178,7 @@ def test_admin_associa_erro_ao_campo_sdg(admin_client, challenge):
     number = 6 if challenge.sdg.number == 4 else 4
     unlinked = SdgFactory(number=number)
     response = admin_client.post(
-        f"/admin/editions/challenge/{challenge.pk}/change/",
+        f"/django-admin/editions/challenge/{challenge.pk}/change/",
         {
             "edition": challenge.edition_id,
             "course": challenge.course_id,

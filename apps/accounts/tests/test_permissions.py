@@ -97,7 +97,7 @@ def admin_client(client):
 
 def add_user(admin_client, email, role):
     return admin_client.post(
-        "/admin/accounts/user/add/",
+        "/django-admin/accounts/user/add/",
         {
             "email": email,
             "name": "Pessoa",
