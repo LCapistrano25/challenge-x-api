@@ -199,3 +199,31 @@ def test_api_create_e_update_sdg_aceitam_descricao_e_icone_nulos(
 
     assert limpa.status_code == status.HTTP_200_OK
     assert (limpa.data["description"], limpa.data["icon"]) == ("", "")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("method", "body", "extra"),
+    [
+        ("post", {"number": 4, "title": "Educação", "cor": "azul"}, "cor"),
+        ("post", {"number": 4, "title": "Educação", "id": 99}, "id"),
+        ("patch", {"title": "Novo", "cor": "azul"}, "cor"),
+        ("patch", {"title": "Novo", "number": 5}, "number"),
+    ],
+)
+def test_api_sdg_com_campo_desconhecido_retorna_400(
+    api_client, admin_user, method, body, extra
+):
+    """SdgCreate e SdgUpdate são estritos; no PATCH o número não é editável."""
+    Sdg.objects.all().delete()
+    sdg = Sdg.objects.create(number=9, title="Indústria")
+    api_client.force_authenticate(user=admin_user)
+    url = "/api/admin/sdgs" if method == "post" else f"/api/admin/sdgs/{sdg.pk}"
+
+    response = getattr(api_client, method)(url, body, format="json")
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    error = response.json()["error"]
+    assert error["code"] == "validation_error"
+    assert error["details"] == {extra: ["Campo não permitido."]}
+    assert Sdg.objects.count() == 1
