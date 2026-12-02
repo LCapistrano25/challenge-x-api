@@ -107,6 +107,7 @@ def review_leadership_request(
         team=team,
         role=MemberRole.LEADER,
         active=True,
+        student__user__is_active=True,
     ).exists():
         raise LeadershipRequestReviewRejected("A equipe já possui um líder ativo.")
 

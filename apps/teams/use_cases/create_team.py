@@ -90,7 +90,7 @@ def create_team(
         raise TeamCreationRejected("O nome da equipe é obrigatório.")
 
     if (
-        Team.objects.filter(edition=edition, name=name)
+        Team.objects.filter(edition=edition, name__iexact=name)
         .exclude(status=TeamStatus.DISBANDED)
         .exists()
     ):
