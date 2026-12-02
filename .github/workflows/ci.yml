@@ -49,6 +49,10 @@ jobs:
           uv run python docs/modelagem/gen_dbml.py
           git diff --exit-code -- docs/modelagem/desafio-x.dbml
 
+      - name: Caddyfile válido
+        # Um Caddyfile inválido derruba o site inteiro no deploy.
+        run: docker run --rm -e DOMAIN=example.com -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
       - name: Audit dependencies
         run: |
           uv export --frozen --format requirements-txt --no-emit-project -o requirements-audit.txt
