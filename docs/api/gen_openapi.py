@@ -137,8 +137,9 @@ def op(method, path, opid, tag, summary, rf, roles, desc, *, authz=None, rules=(
     for c in codes:
         if c in STD: resp[c] = {"$ref": "#/components/responses/" + STD[c]}
     if conflicts:
-        exs = {code: {"summary": msg, "value": {"error": {"code": code, "message": msg, "details": None}}}
-               for code, msg in conflicts}
+        # conflicts: (code, message) ou (code, message, details) quando o 409 traz detalhes.
+        exs = {code: {"summary": msg, "value": {"error": {"code": code, "message": msg, "details": (det[0] if det else None)}}}
+               for code, msg, *det in conflicts}
         resp["409"] = {"description": "Conflito com uma regra de negócio.",
                        "content": {"application/json": {"schema": ref("Error"), "examples": exs}}}
     o["responses"] = dict(sorted(resp.items()))
@@ -313,6 +314,17 @@ SC["EditionCreate"] = obj({"year": INT(ex=2026, minimum=2000, maximum=2100), "se
 SC["EditionUpdate"] = obj({"name": nul(STR(ex="Desafio X 2026/1", maxLength=100)), "min_members": INT(ex=3, minimum=1, maximum=20), "max_members": INT(ex=5, minimum=1, maximum=20)},
                           desc="Ao menos um campo deve ser informado.", strict=True, minProperties=1)
 SC["EditionPublish"] = obj({"notice_file": STR("PDF do edital oficial.", contentMediaType="application/pdf", format="binary")}, ["notice_file"])
+PUBLICATION_PENDING = {
+    "challenges": "Cadastre um desafio ativo para curso e ODS ativos.",
+    "stages": "As etapas pontuadas devem somar 10,00 pontos.",
+}
+SC["PublicationReadiness"] = obj({
+    "ready": BOOL("Verdadeiro quando não há pendência e o edital pode ser publicado.", False),
+    "pending": obj({key: STR(f"Mensagem da pendência {key}.", PUBLICATION_PENDING.get(key, "Texto da pendência."))
+                    for key in ["courses", "sdgs", "challenges", "categories", "criteria", "team_limits", "stages", "stage_criteria", "teachers"]},
+                   desc="Pendência -> mensagem; só as chaves com pendência aparecem. Vazio quando ready é verdadeiro.", strict=True,
+                   examples=[PUBLICATION_PENDING]),
+}, ["ready", "pending"], "Prontidão da edição para publicação: as mesmas pendências do 409 publication_requirements_not_met.")
 SC["EditionClose"] = obj({"confirm": {"type": "boolean", "const": True, "description": "Confirmação explícita do encerramento irreversível (P-45).", "examples": [True]}}, ["confirm"], strict=True)
 SC["EditionSdgsUpdate"] = obj({"sdg_ids": arr(INT(ex=9), uniqueItems=True, description="Conjunto completo de ODS habilitadas na edição.")}, ["sdg_ids"], strict=True)
 SC["Challenge"] = obj({
@@ -983,9 +995,14 @@ op("post", "/api/admin/editions/{edition_id}/publish", "editionsPublish", "editi
    rules=["Pré-condições: cursos ativos, ODS habilitadas, desafios, categorias, limites, critérios, etapas pontuadas somando 10,00, critérios vinculados às etapas pontuadas e, em cada curso com desafio, professores ativos suficientes para o min_evaluations das etapas (pendência teachers, #304).",
           "Após publicar, congela etapas, pontuação, critérios por etapa e limites de equipe."],
    conflicts=[("edition_not_in_setup", "Somente edições em configuração podem ser publicadas."),
-              ("publication_requirements_not_met", "Há parametrizações obrigatórias pendentes; ver details.")], pend=["P-16", "P-43"],
+              ("publication_requirements_not_met", "Há parametrizações obrigatórias pendentes; ver details.", PUBLICATION_PENDING)], pend=["P-16", "P-43"],
    more={"503": {"description": "Armazenamento de arquivos indisponível.", "content": {"application/json": {"schema": ref("Error"),
          "example": {"error": {"code": "storage_unavailable", "message": "Armazenamento indisponível.", "details": None}}}}}})
+op("get", "/api/admin/editions/{edition_id}/publication-readiness", "editionsPublicationReadiness", "editions", "Consultar prontidão para publicar", ["RF09"], ["ADMIN"],
+   "Devolve o que falta configurar antes de publicar o edital, sem publicar. Mesmas regras e mesmas chaves do details do 409 de POST .../publish.",
+   params=["EditionId"], ok=ref("PublicationReadiness"), errs=["404"],
+   rules=["Somente edições em configuração (SETUP)."],
+   conflicts=[("edition_not_in_setup", "Somente edições em configuração podem ser publicadas.")])
 op("post", "/api/admin/editions/{edition_id}/close", "editionsClose", "editions", "Encerrar edição", ["RF47"], ["ADMIN"],
    "Encerra a edição de forma irreversível.", params=["EditionId"], body=ref("EditionClose"), ok=ref("Edition"), errs=["404"],
    rules=["Bloqueia novas entregas, avaliações e alterações (inclusive do ADMIN), exceto emissão de certificados.", "O acesso dos avaliadores externos expira."],

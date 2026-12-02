@@ -37,6 +37,7 @@ from apps.editions.factories import (
 )
 from apps.editions.models import Edition
 from apps.editions.regulation_files import delete_regulation
+from apps.editions.rules import publication_pending
 from apps.editions.use_cases.publish_regulation import publish_regulation
 
 pytestmark = pytest.mark.django_db
@@ -616,3 +617,80 @@ def test_professores_suficientes_para_o_minimo_publicam(admin_client, edition):
     TeacherCourseFactory(course=edition.challenges.get().course)
 
     assert publish(admin_client, edition.pk).status_code == 200
+
+
+def readiness(client, edition_id):
+    return client.get(f"/api/admin/editions/{edition_id}/publication-readiness")
+
+
+def test_prontidao_de_edicao_completa(admin_client, edition):
+    response = readiness(admin_client, edition.pk)
+
+    assert response.status_code == 200
+    assert response.json() == {"ready": True, "pending": {}}
+    assert mismatches(response.json(), schema("PublicationReadiness")) == []
+
+
+def test_prontidao_de_edicao_vazia_lista_as_pendencias(admin_client):
+    Course.objects.update(active=False)
+    edition = EditionFactory()
+
+    response = readiness(admin_client, edition.pk)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ready"] is False
+    assert {"courses", "sdgs", "challenges", "categories", "criteria", "stages"} <= set(
+        body["pending"]
+    )
+    assert mismatches(body, schema("PublicationReadiness")) == []
+
+
+def test_prontidao_e_o_erro_da_publicacao_trazem_o_mesmo_dicionario(
+    admin_client, regulation_storage
+):
+    Course.objects.update(active=False)
+    edition = EditionFactory()
+
+    pending = publication_pending(edition)
+    assert readiness(admin_client, edition.pk).json()["pending"] == pending
+    assert publish(admin_client, edition.pk).json()["error"]["details"] == pending
+
+
+@pytest.mark.parametrize("role", [UserRole.STUDENT, UserRole.TEACHER])
+def test_prontidao_exige_admin(edition, role):
+    client = APIClient()
+    client.force_authenticate(UserFactory(role=role))
+
+    assert readiness(client, edition.pk).status_code == 403
+
+
+def test_prontidao_exige_login(edition):
+    assert readiness(APIClient(), edition.pk).status_code == 401
+
+
+@pytest.mark.parametrize("status", [EditionStatus.PUBLISHED, EditionStatus.CLOSED])
+def test_prontidao_fora_de_configuracao_e_409(admin_client, edition, status):
+    edition.status = status
+    edition.save(update_fields=["status"])
+
+    response = readiness(admin_client, edition.pk)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "edition_not_in_setup"
+
+
+def test_prontidao_de_edicao_inexistente_e_404(admin_client):
+    assert readiness(admin_client, 999999).status_code == 404
+
+
+def test_prontidao_aponta_curso_sem_professores_suficientes(admin_client, edition):
+    TeacherCourse = apps.get_model("accounts", "TeacherCourse")
+    TeacherCourse.objects.update(active=False)
+
+    response = readiness(admin_client, edition.pk)
+
+    body = response.json()
+    assert body["ready"] is False
+    assert set(body["pending"]) == {"teachers"}
+    assert body["pending"] == publication_pending(edition)
