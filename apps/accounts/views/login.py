@@ -38,6 +38,8 @@ def user_data(user):
         "name": user.name,
         "email": user.email,
         "role": user.role,
+        # profile_completed=false: o frontend leva ao autocadastro (RF19, RF36.1).
+        "profile_completed": has_role_profile(user),
     }
 
 
@@ -81,10 +83,7 @@ class MicrosoftLoginView(APIView):
         user = authenticate_microsoft_user(**identity)
         login(request, user)
 
-        # profile_completed=false: o frontend leva ao autocadastro (RF19, RF36.1).
-        return Response(
-            {**user_data(user), "profile_completed": has_role_profile(user)}
-        )
+        return Response(user_data(user))
 
 
 class LogoutView(APIView):

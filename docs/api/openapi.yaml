@@ -5129,6 +5129,7 @@ paths:
                 name: Ana Ribeiro
                 email: avaliador@instituicao.com
                 role: STUDENT
+                profile_completed: true
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/auth/sessions/microsoft:
@@ -5261,6 +5262,7 @@ paths:
                 name: Ana Ribeiro
                 email: avaliador@instituicao.com
                 role: STUDENT
+                profile_completed: true
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -10101,11 +10103,18 @@ components:
           - avaliador@instituicao.com
         role:
           $ref: '#/components/schemas/UserRole'
+        profile_completed:
+          type: boolean
+          description: Indica se o perfil acadêmico (student) ou docente (teacher) já foi configurado. Sempre true para administrador
+            (#368).
+          examples:
+          - true
       required:
       - user_id
       - name
       - email
       - role
+      - profile_completed
     StudentProfileCreate:
       type: object
       properties:
