@@ -46,6 +46,11 @@ urlpatterns = [
         name="edition-publish",
     ),
     path(
+        "editions/<int:edition_id>/publication-readiness",
+        views.EditionPublicationReadinessView.as_view(),
+        name="edition-publication-readiness",
+    ),
+    path(
         "editions/<int:edition_id>/close",
         views.EditionCloseView.as_view(),
         name="edition-close",

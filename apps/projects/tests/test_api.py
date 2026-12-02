@@ -489,6 +489,34 @@ def test_categoria_ausente_ou_nula_e_erro_de_validacao(team, leader, project, pa
     assert error_code(response) == "validation_error"
 
 
+@pytest.mark.parametrize("route", ["/challenge", "/details", "/category"])
+def test_corpo_com_campo_extra_e_recusado_sem_alterar_o_projeto(
+    team, leader, project, challenge, category, route
+):
+    # #349: campo desconhecido é 400 e a escrita não acontece.
+    bodies = {
+        "/challenge": {"challenge_id": challenge.pk},
+        "/details": {"title": "X", "summary": "Y"},
+        "/category": {"category_id": category.pk},
+    }
+    before = (project.title, project.summary, project.challenge_id, project.category_id)
+
+    response = client_for(leader).put(
+        url(team, route), {**bodies[route], "extra": 1}, format="json"
+    )
+
+    assert response.status_code == 400
+    assert error_code(response) == "validation_error"
+    assert "extra" in response.data["error"]["details"]
+    project.refresh_from_db()
+    assert (
+        project.title,
+        project.summary,
+        project.challenge_id,
+        project.category_id,
+    ) == before
+
+
 @pytest.mark.parametrize("kind", ["inativa", "outra_edicao"])
 def test_categoria_indisponivel(team, leader, project, kind):
     if kind == "inativa":

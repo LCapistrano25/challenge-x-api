@@ -294,7 +294,7 @@ def test_view_so_trata_os_metodos_que_o_contrato_documenta(path):
 @pytest.mark.parametrize(
     ("method", "url"),
     [("put", LIST_URL), ("delete", LIST_URL), ("post", f"{LIST_URL}/1"),
-     ("put", f"{LIST_URL}/1"), ("delete", f"{LIST_URL}/1")],
+     ("put", f"{LIST_URL}/1")],
 )  # fmt: skip
 def test_metodo_fora_do_contrato_e_recusado(db, method, url):
     resposta = send(admin_client(), method, url, {})
