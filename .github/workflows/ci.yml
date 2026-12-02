@@ -185,4 +185,5 @@ jobs:
             git fetch --quiet origin main
             git checkout --force -B main $GITHUB_SHA
             docker compose -f docker-compose.prod.yaml up -d --build --wait
+            docker compose -f docker-compose.prod.yaml exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
             docker image prune -f"

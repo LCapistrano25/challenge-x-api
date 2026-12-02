@@ -41,7 +41,9 @@ services:
     environment:
       DOMAIN: ${DOMAIN:?defina DOMAIN no .env}
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # A pasta, não o arquivo: o git troca o arquivo no deploy e um bind mount
+      # de arquivo continuaria vendo a versão antiga.
+      - ./deploy:/etc/caddy:ro
       - static:/srv/static:ro
       - caddy_data:/data
       - caddy_config:/config
