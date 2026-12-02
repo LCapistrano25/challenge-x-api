@@ -65,7 +65,7 @@ class User(AbstractUser):
     def save(self, *args, **kwargs):
         # O login compara o e-mail em minúsculas; o admin grava como foi digitado.
         self.email = self.email.lower()
-        # Uma fonte só: o papel ADMIN é o que dá acesso ao painel /admin.
+        # Uma fonte só: o papel ADMIN é o que dá acesso ao painel /django-admin.
         self.is_staff = self.is_superuser = self.role == UserRole.ADMIN
         if kwargs.get("update_fields") is not None:
             kwargs["update_fields"] = {

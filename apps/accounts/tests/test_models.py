@@ -146,7 +146,7 @@ class AdminListQueriesTests(TestCase):
         def list_queries():
             with CaptureQueriesContext(connection) as queries:
                 response = self.client.get(
-                    "/admin/accounts/student/", HTTP_HOST="localhost"
+                    "/django-admin/accounts/student/", HTTP_HOST="localhost"
                 )
             self.assertEqual(response.status_code, 200)
             return len(queries)
@@ -164,9 +164,9 @@ class UserAdminPagesTests(TestCase):
         self.client.force_login(admin)
 
         for url in (
-            "/admin/accounts/user/",
-            "/admin/accounts/user/add/",
-            f"/admin/accounts/user/{admin.pk}/change/",
+            "/django-admin/accounts/user/",
+            "/django-admin/accounts/user/add/",
+            f"/django-admin/accounts/user/{admin.pk}/change/",
         ):
             with self.subTest(url=url):
                 response = self.client.get(url, HTTP_HOST="localhost")
