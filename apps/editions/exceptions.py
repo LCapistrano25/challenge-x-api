@@ -142,6 +142,13 @@ class EditionNotInSetup(EditionError):
     default_message = "Somente edições em configuração podem ser publicadas."
 
 
+class EditionInUse(EditionError):
+    code = "edition_in_use"
+    default_message = (
+        "A edição tem equipes, projetos ou resultados e não pode ser excluída."
+    )
+
+
 class PublicationRequirementsNotMet(EditionError):
     code = "publication_requirements_not_met"
     default_message = "Há parametrizações obrigatórias pendentes."

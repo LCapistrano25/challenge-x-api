@@ -868,6 +868,64 @@ paths:
                       code: edition_closed
                       message: A edição está encerrada e não pode ser alterada.
                       details: null
+    delete:
+      tags:
+      - editions
+      operationId: editionsDelete
+      summary: Excluir edição em configuração
+      description: |-
+        Exclui a edição e a configuração dela (ODS, categorias, critérios, desafios, etapas, formulário da final e avaliadores vinculados).
+
+        **Requisitos:** RF47
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Somente edições em configuração (SETUP).
+        - Edição com equipes, projetos ou resultados não é excluída.
+
+        **Pendências relacionadas (api-pendencias.md):** P-16
+      x-status: confirmed
+      x-requirements:
+      - RF47
+      x-roles:
+      - ADMIN
+      x-pendencias:
+      - P-16
+      parameters:
+      - $ref: '#/components/parameters/EditionId'
+      responses:
+        '204':
+          description: Edição excluída.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito com uma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                edition_not_in_setup:
+                  summary: Somente edições em configuração podem ser excluídas.
+                  value:
+                    error:
+                      code: edition_not_in_setup
+                      message: Somente edições em configuração podem ser excluídas.
+                      details: null
+                edition_in_use:
+                  summary: A edição tem equipes, projetos ou resultados e não pode ser excluída.
+                  value:
+                    error:
+                      code: edition_in_use
+                      message: A edição tem equipes, projetos ou resultados e não pode ser excluída.
+                      details: null
   /api/admin/editions/{edition_id}/awards/calculate:
     post:
       tags:
