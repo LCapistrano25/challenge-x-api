@@ -173,11 +173,11 @@ def ensure_course_has_teachers(edition, course_id: int) -> None:
         )
 
 
-def ensure_edition_ready_for_publication(edition) -> None:
-    """Exige a configuração mínima da edição (RF09, INT-01, INT-02)."""
-    if edition.status != EditionStatus.SETUP:
-        raise EditionNotInSetup()
+def publication_pending(edition) -> dict[str, str]:
+    """Pendências de configuração que impedem a publicação (RF09, INT-01, INT-02).
 
+    Dicionário vazio = pronta. Não confere o status: quem chama decide (#352).
+    """
     pending = {}
     if not apps.get_model("core", "Course").objects.filter(active=True).exists():
         pending["courses"] = "Cadastre pelo menos um curso ativo."
@@ -211,7 +211,14 @@ def ensure_edition_ready_for_publication(edition) -> None:
             f"Vincule ao menos {teachers_needed(edition)} professor(es) ativo(s) a "
             f"cada curso com desafio: {', '.join(name for _, name in short)}."
         )
+    return pending
 
+
+def ensure_edition_ready_for_publication(edition) -> None:
+    """Exige a configuração mínima da edição (RF09, INT-01, INT-02)."""
+    if edition.status != EditionStatus.SETUP:
+        raise EditionNotInSetup()
+    pending = publication_pending(edition)
     if pending:
         raise PublicationRequirementsNotMet(pending)
 

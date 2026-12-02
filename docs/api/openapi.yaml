@@ -1971,6 +1971,62 @@ paths:
                       code: edition_closed
                       message: A edição está encerrada e não pode ser alterada.
                       details: null
+  /api/admin/editions/{edition_id}/publication-readiness:
+    get:
+      tags:
+      - editions
+      operationId: editionsPublicationReadiness
+      summary: Consultar prontidão para publicar
+      description: |-
+        Devolve o que falta configurar antes de publicar o edital, sem publicar. Mesmas regras e mesmas chaves do details do 409 de POST .../publish.
+
+        **Requisitos:** RF09
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Somente edições em configuração (SETUP).
+      x-status: confirmed
+      x-requirements:
+      - RF09
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/EditionId'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationReadiness'
+              example:
+                ready: false
+                pending:
+                  challenges: Cadastre um desafio ativo para curso e ODS ativos.
+                  stages: As etapas pontuadas devem somar 10,00 pontos.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito com uma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                edition_not_in_setup:
+                  summary: Somente edições em configuração podem ser publicadas.
+                  value:
+                    error:
+                      code: edition_not_in_setup
+                      message: Somente edições em configuração podem ser publicadas.
+                      details: null
   /api/admin/editions/{edition_id}/publish:
     post:
       tags:
@@ -2055,7 +2111,9 @@ paths:
                     error:
                       code: publication_requirements_not_met
                       message: Há parametrizações obrigatórias pendentes; ver details.
-                      details: null
+                      details:
+                        challenges: Cadastre um desafio ativo para curso e ODS ativos.
+                        stages: As etapas pontuadas devem somar 10,00 pontos.
         '503':
           description: Armazenamento de arquivos indisponível.
           content:
@@ -10848,6 +10906,71 @@ components:
           format: binary
       required:
       - notice_file
+    PublicationReadiness:
+      type: object
+      description: 'Prontidão da edição para publicação: as mesmas pendências do 409 publication_requirements_not_met.'
+      properties:
+        ready:
+          type: boolean
+          description: Verdadeiro quando não há pendência e o edital pode ser publicado.
+          examples:
+          - false
+        pending:
+          type: object
+          description: Pendência -> mensagem; só as chaves com pendência aparecem. Vazio quando ready é verdadeiro.
+          properties:
+            courses:
+              type: string
+              description: Mensagem da pendência courses.
+              examples:
+              - Texto da pendência.
+            sdgs:
+              type: string
+              description: Mensagem da pendência sdgs.
+              examples:
+              - Texto da pendência.
+            challenges:
+              type: string
+              description: Mensagem da pendência challenges.
+              examples:
+              - Cadastre um desafio ativo para curso e ODS ativos.
+            categories:
+              type: string
+              description: Mensagem da pendência categories.
+              examples:
+              - Texto da pendência.
+            criteria:
+              type: string
+              description: Mensagem da pendência criteria.
+              examples:
+              - Texto da pendência.
+            team_limits:
+              type: string
+              description: Mensagem da pendência team_limits.
+              examples:
+              - Texto da pendência.
+            stages:
+              type: string
+              description: Mensagem da pendência stages.
+              examples:
+              - As etapas pontuadas devem somar 10,00 pontos.
+            stage_criteria:
+              type: string
+              description: Mensagem da pendência stage_criteria.
+              examples:
+              - Texto da pendência.
+            teachers:
+              type: string
+              description: Mensagem da pendência teachers.
+              examples:
+              - Texto da pendência.
+          additionalProperties: false
+          examples:
+          - challenges: Cadastre um desafio ativo para curso e ODS ativos.
+            stages: As etapas pontuadas devem somar 10,00 pontos.
+      required:
+      - ready
+      - pending
     EditionClose:
       type: object
       properties:

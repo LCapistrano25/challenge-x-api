@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsAdmin
 from apps.editions.enums import EditionStatus
+from apps.editions.exceptions import EditionNotInSetup
 from apps.editions.models import (
     Category,
     Challenge,
@@ -20,6 +21,7 @@ from apps.editions.models import (
     Stage,
 )
 from apps.editions.regulation_files import open_regulation
+from apps.editions.rules import publication_pending
 from apps.editions.selectors import (
     list_edition_categories,
     list_edition_challenges,
@@ -421,6 +423,19 @@ class EditionPublishView(APIView):
             **serializer.validated_data,
         )
         return Response(EditionSerializer(edition).data)
+
+
+class EditionPublicationReadinessView(APIView):
+    """GET diz o que falta para publicar, sem tentar publicar (#352)."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request, edition_id):
+        edition = get_object_or_404(Edition, pk=edition_id)
+        if edition.status != EditionStatus.SETUP:
+            raise EditionNotInSetup()
+        pending = publication_pending(edition)
+        return Response({"ready": not pending, "pending": pending})
 
 
 class EditionCloseView(APIView):
