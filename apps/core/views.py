@@ -149,6 +149,18 @@ class SdgSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField(read_only=True)
     updated_at = serializers.DateTimeField(read_only=True)
 
+    def validate(self, attrs):
+        # SdgCreate e SdgUpdate são estritos: campo desconhecido ou de leitura dá 400.
+        writable = {name for name, field in self.fields.items() if not field.read_only}
+        if self.context.get("update"):
+            writable.discard("number")  # SdgUpdate: o número não é editável.
+        extra = set(self.initial_data) - writable
+        if extra:
+            raise serializers.ValidationError(
+                {field: "Campo não permitido." for field in sorted(extra)}
+            )
+        return attrs
+
     # O contrato aceita nulo; as colunas guardam texto vazio.
     def validate_description(self, value):
         return value or ""
@@ -202,7 +214,7 @@ class SdgAdminDetailView(APIView):
     permission_classes = [IsAdminUser]
 
     def patch(self, request, sdg_id):
-        serializer = SdgSerializer(data=request.data)
+        serializer = SdgSerializer(data=request.data, context={"update": True})
         serializer.is_valid(raise_exception=True)
         if not serializer.validated_data:
             raise DRFValidationError(

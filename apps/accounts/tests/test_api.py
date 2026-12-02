@@ -13,6 +13,7 @@ from apps.accounts.factories import (
 from apps.accounts.models import Student, User
 from apps.accounts.permissions import IsAdmin, IsStudent, IsTeacher
 from apps.core.models import Course
+from apps.core.tests.contract import mismatches, schema
 from apps.editions.enums import EditionStatus
 from apps.editions.factories import EditionFactory
 from apps.editions.models import EditionReviewer
@@ -51,6 +52,7 @@ def test_admin_entra_com_senha():
         "name": admin.name,
         "email": admin.email,
         "role": UserRole.ADMIN,
+        "profile_completed": True,
     }
     assert "_auth_user_id" in client.session
 
@@ -586,3 +588,25 @@ def test_email_acima_de_254_caracteres_retorna_400():
     assert resposta.status_code == 400
     assert resposta.data["error"]["code"] == "validation_error"
     assert not User.objects.filter(email=email).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("make_user", "expected"),
+    [
+        (lambda: UserFactory(role=UserRole.ADMIN), True),
+        (lambda: StudentFactory().user, True),
+        (lambda: UserFactory(role=UserRole.STUDENT), False),
+        (lambda: UserFactory(role=UserRole.TEACHER), False),
+    ],
+)
+def test_me_informa_se_o_perfil_esta_completo(make_user, expected):
+    """O /me segue o SessionResponse: quem recarrega antes do autocadastro (#368)."""
+    client = APIClient()
+    client.force_authenticate(user=make_user())
+
+    resposta = client.get("/api/auth/me")
+
+    assert resposta.status_code == 200
+    assert resposta.json()["profile_completed"] is expected
+    assert mismatches(resposta.json(), schema("SessionResponse")) == []

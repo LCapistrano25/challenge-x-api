@@ -4,6 +4,7 @@ from datetime import timedelta
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
+from rest_framework import serializers
 from rest_framework.test import APIClient
 
 from apps.accounts.enums import UserRole
@@ -791,6 +792,29 @@ def test_status_nao_entregue_depois_do_prazo(dproject, dleader):
     response = client_for(dleader).get(deliverables_url(dproject))
     assert response.data[0]["status"] == "NOT_DELIVERED"
     assert response.data[0]["official_version_id"] is None
+
+
+def test_prazo_da_equipe_considera_a_prorrogacao(dproject, dleader):
+    """team_ends_at: a prorrogação da equipe, ou o fim da etapa sem ela (#368)."""
+    prorrogada = make_stage(dproject, start=-5, end=-1, order=2)
+    normal = make_stage(dproject, start=-5, end=-1, order=3)
+    for stage in (prorrogada, normal):
+        StageSubmissionFieldFactory(stage=stage)
+    extension = DeadlineExtensionFactory(
+        project=dproject, stage=prorrogada, ends_at=timezone.now() + timedelta(days=2)
+    )
+
+    response = client_for(dleader).get(deliverables_url(dproject))
+
+    by_stage = {entry["stage"]["id"]: entry for entry in response.json()}
+    assert by_stage[prorrogada.pk][
+        "team_ends_at"
+    ] == serializers.DateTimeField().to_representation(extension.ends_at)
+    assert by_stage[normal.pk][
+        "team_ends_at"
+    ] == serializers.DateTimeField().to_representation(normal.ends_at)
+    for entry in response.json():
+        assert mismatches(entry, schema("StageDeliverable")) == []
 
 
 def test_professor_do_curso_e_admin_consultam_entregas(dproject, dstage, dfield):

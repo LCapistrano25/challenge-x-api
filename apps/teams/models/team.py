@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 from apps.accounts.enums import UserRole
@@ -41,9 +42,10 @@ class Team(TimeStampedModel):
         verbose_name = "equipe"
         verbose_name_plural = "equipes"
         constraints = [
-            # Equipe desfeita libera o nome para uma equipe nova.
+            # Equipe desfeita libera o nome; "Alfa" e "alfa" são o mesmo nome.
             models.UniqueConstraint(
-                fields=["edition", "name"],
+                Lower("name"),
+                "edition",
                 condition=~Q(status=TeamStatus.DISBANDED),
                 name="unique_team_name_per_edition",
             ),

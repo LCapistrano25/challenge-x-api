@@ -33,6 +33,12 @@ def test_dois_lideres_ativos_na_mesma_equipe_sao_recusados():
         TeamMemberFactory(team=equipe, role=MemberRole.LEADER)
 
 
+def test_nome_de_equipe_com_outra_caixa_na_mesma_edicao_e_recusado():
+    equipe = TeamFactory(name="Alfa")
+    with pytest.raises(IntegrityError):
+        TeamFactory(edition=equipe.edition, name="ALFA")
+
+
 def test_mesmo_aluno_em_duas_equipes_da_mesma_edicao_e_recusado():
     edicao, aluno = EditionFactory(), StudentFactory()
     TeamMemberFactory(team=TeamFactory(edition=edicao), student=aluno)

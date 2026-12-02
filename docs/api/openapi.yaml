@@ -5129,6 +5129,7 @@ paths:
                 name: Ana Ribeiro
                 email: avaliador@instituicao.com
                 role: STUDENT
+                profile_completed: true
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/auth/sessions/microsoft:
@@ -5261,6 +5262,7 @@ paths:
                 name: Ana Ribeiro
                 email: avaliador@instituicao.com
                 role: STUDENT
+                profile_completed: true
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -5444,10 +5446,11 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/CourseSummary'
+                  $ref: '#/components/schemas/PublicCourse'
               example:
               - id: 1
                 name: Engenharia de Software
+                term_count: 8
   /api/deliverable-items/{item_id}/file:
     get:
       tags:
@@ -6266,6 +6269,7 @@ paths:
                     max_score: '3.00'
                     phase_status: UPCOMING
                   deliverable_status: NOT_SUBMITTED
+                  team_ends_at: '2026-04-22T23:59:00Z'
                   score:
                     status: PENDING
                     value: '2.40'
@@ -6557,6 +6561,7 @@ paths:
                   formats: pdf
                   max_size_mb: 10
                 status: NOT_SUBMITTED
+                team_ends_at: '2026-04-22T23:59:00Z'
                 official_version_id: null
                 versions:
                 - id: 77
@@ -9851,6 +9856,29 @@ components:
       required:
       - id
       - name
+    PublicCourse:
+      type: object
+      properties:
+        id:
+          type: integer
+          examples:
+          - 1
+        name:
+          type: string
+          examples:
+          - Engenharia de Software
+        term_count:
+          type: integer
+          description: 'Quantidade de períodos do curso: o autocadastro oferece de 1 até este número (RN10, #368).'
+          enum:
+          - 8
+          - 10
+          examples:
+          - 8
+      required:
+      - id
+      - name
+      - term_count
     SdgSummary:
       type: object
       properties:
@@ -10101,11 +10129,18 @@ components:
           - avaliador@instituicao.com
         role:
           $ref: '#/components/schemas/UserRole'
+        profile_completed:
+          type: boolean
+          description: Indica se o perfil acadêmico (student) ou docente (teacher) já foi configurado. Sempre true para administrador
+            (#368).
+          examples:
+          - true
       required:
       - user_id
       - name
       - email
       - role
+      - profile_completed
     StudentProfileCreate:
       type: object
       properties:
@@ -13066,6 +13101,13 @@ components:
             $ref: '#/components/schemas/DeliverableField'
         status:
           $ref: '#/components/schemas/DeliverableStatus'
+        team_ends_at:
+          type: string
+          description: 'Prazo de envio da equipe: o fim da etapa ou a prorrogação concedida à equipe, o que for maior (RF14,
+            #368). Use este campo, e não stage.ends_at, para saber se o envio está aberto.'
+          format: date-time
+          examples:
+          - '2026-04-22T23:59:00Z'
         official_version_id:
           type:
           - integer
@@ -13082,6 +13124,7 @@ components:
       - stage
       - fields
       - status
+      - team_ends_at
       - official_version_id
       - versions
     CanvasContent:
@@ -13425,6 +13468,15 @@ components:
           oneOf:
           - $ref: '#/components/schemas/DeliverableStatus'
           - type: 'null'
+        team_ends_at:
+          type:
+          - string
+          - 'null'
+          description: 'Prazo de envio da equipe, com a prorrogação (RF14, #368). Nulo sem projeto ou em etapa que não é de
+            entrega.'
+          format: date-time
+          examples:
+          - '2026-04-22T23:59:00Z'
         score:
           oneOf:
           - $ref: '#/components/schemas/ScoreSummary'
@@ -13432,6 +13484,7 @@ components:
       required:
       - stage
       - deliverable_status
+      - team_ends_at
       - score
     PendingAction:
       type: object

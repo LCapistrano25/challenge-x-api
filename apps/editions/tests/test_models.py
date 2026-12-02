@@ -67,10 +67,11 @@ def test_criterio_unico_por_etapa(edition):
 # Unicidades do DBML
 
 
-def test_categoria_com_nome_unico_na_edicao(edition):
+@pytest.mark.parametrize("name", ["Protótipos e Artefatos", "PROTÓTIPOS E ARTEFATOS"])
+def test_categoria_com_nome_unico_na_edicao(edition, name):
     Category.objects.create(edition=edition, name="Protótipos e Artefatos")
     with pytest.raises(IntegrityError):
-        Category.objects.create(edition=edition, name="Protótipos e Artefatos")
+        Category.objects.create(edition=edition, name=name)
 
 
 def test_ordem_de_desempate_unica_na_edicao(edition):
