@@ -5,11 +5,13 @@ import pytest
 from django.core.management import call_command
 from django.utils import timezone
 
+from apps.accounts.factories import UserFactory
 from apps.editions.enums import EditionStatus
 from apps.editions.factories import StageFactory
 from apps.evaluations.enums import ScoreStatus
 from apps.evaluations.models import StageScore
 from apps.projects.factories import DeadlineExtensionFactory, ProjectFactory
+from apps.teams.enums import TeamStatus
 
 pytestmark = pytest.mark.django_db
 
@@ -73,3 +75,18 @@ def test_ignora_edicao_que_nao_esta_publicada():
     rodar()
 
     assert not StageScore.objects.exists()
+
+
+def test_ignora_equipe_desclassificada(project):
+    etapa_encerrada(project)
+    desclassificado = ProjectFactory(
+        team__edition=project.edition,
+        team__status=TeamStatus.DISQUALIFIED,
+        team__disqualification_reason="Motivo de teste",
+        team__disqualified_at=timezone.now(),
+        team__disqualified_by=UserFactory(),
+    )
+
+    assert "aplicadas: 1" in rodar()
+    assert StageScore.objects.filter(project=project).exists()
+    assert not StageScore.objects.filter(project=desclassificado).exists()
