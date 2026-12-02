@@ -919,11 +919,11 @@ op("post", "/api/auth/external-evaluators", "accountsCreateExternalEvaluator", "
    conflicts=[("email_taken", "E-mail já cadastrado.")], pend=["P-05"])
 
 for kind, plural, sch, upd, ptype, rfname, extra_rules in [
-    ("aluno", "students", "StudentAdmin", "StudentAdminUpdate", PStudent, "RFXX — Atualizar cadastro de aluno",
+    ("aluno", "students", "StudentAdmin", "StudentAdminUpdate", PStudent, "RF53 — Atualizar cadastro de aluno",
      ["registration_number continua única.", "term entre 1 e term_count do curso informado ou atual.", "Preserva vínculos com equipes, projetos, entregas e avaliações.", "Não troca o curso de aluno em equipe ativa de edição não encerrada (400 em details.course_id, #322); o Django admin continua permitindo, para corrigir cadastro errado."]),
-    ("professor", "teachers", "TeacherAdmin", "TeacherAdminUpdate", PTeacher, "RFXX — Atualizar cadastro de professor",
+    ("professor", "teachers", "TeacherAdmin", "TeacherAdminUpdate", PTeacher, "RF54 — Atualizar cadastro de professor",
      ["Cursos devem existir; o mesmo course_id repetido na lista responde 400 validation_error.", "Inativar um vínculo (active=false) remove o escopo de avaliação naquele curso, preservando o histórico."]),
-    ("avaliador externo", "external-evaluators", "ExternalEvaluatorAdmin", "ExternalEvaluatorAdminUpdate", PEval, "RFXX — Atualizar cadastro de avaliador externo",
+    ("avaliador externo", "external-evaluators", "ExternalEvaluatorAdmin", "ExternalEvaluatorAdminUpdate", PEval, "RF55 — Atualizar cadastro de avaliador externo",
      ["Preserva avaliações já realizadas.", "Não existe exclusão física de avaliador; usa-se a desativação."]),
 ]:
     cap = "".join(w.capitalize() for w in plural.split("-"))
@@ -935,11 +935,11 @@ for kind, plural, sch, upd, ptype, rfname, extra_rules in [
     op("get", f"/api/admin/{plural}/{{user_id}}", f"accountsGet{cap[:-1]}", "accounts", f"Consultar {kind}",
        [rfname.split(" —")[0]], ["ADMIN"], f"Retorna os dados de um {kind}.", params=["UserId"], ok=ref(sch), errs=["404"])
     op("patch", f"/api/admin/{plural}/{{user_id}}", f"accountsUpdate{cap[:-1]}", "accounts", f"Atualizar cadastro de {kind}",
-       ["RFXX"], ["ADMIN"], f"{rfname}. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.",
+       [rfname.split(" —")[0]], ["ADMIN"], f"{rfname}. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.",
        params=["UserId"], body=ref(upd), ok=ref(sch), errs=["404"], rules=extra_rules,
        conflicts=[("registration_number_taken", "Matrícula já cadastrada.")] if plural == "students" else ())
     op("patch", f"/api/admin/{plural}/{{user_id}}/status", f"accountsSet{cap[:-1]}Status", "accounts", f"Ativar ou desativar {kind}",
-       ["RFXX"], ["ADMIN"], "RFXX — Desativar usuário da plataforma. Recebe o status explícito.",
+       ["RF56"], ["ADMIN"], "RF56 — Desativar usuário da plataforma. Recebe o status explícito.",
        params=["UserId"], body=ref("UserStatusUpdate"), ok=ref("UserStatus"), errs=["404"],
        rules=["A desativação impede novas autenticações e invalida o acesso de sessões abertas (verificação de active a cada requisição).",
               "Nunca exclui o cadastro nem registros históricos.", "Contas ADMIN não são alteradas por esta rota."])
@@ -1112,7 +1112,7 @@ op("post", "/api/admin/editions/{edition_id}/evaluators", "evaluationsLinkEditio
    rules=["Uma única abrangência por avaliador em cada edição.", "A permissão expira com o encerramento da edição."],
    conflicts=[("evaluator_already_linked", "O avaliador já está vinculado a esta edição."), CLOSED], pend=["P-05"])
 op("patch", "/api/admin/editions/{edition_id}/evaluators/{evaluator_id}", "evaluationsUpdateEditionEvaluator", "evaluations",
-   "Alterar abrangência do avaliador na edição", ["RF11", "RFXX"], ["ADMIN"], "Altera a abrangência (curso) do avaliador na edição.",
+   "Alterar abrangência do avaliador na edição", ["RF11", "RF55"], ["ADMIN"], "Altera a abrangência (curso) do avaliador na edição.",
    params=["EditionId", "EvaluatorId"], body=ref("EditionEvaluatorUpdate"), ok=ref("EditionEvaluator"), errs=["404"], conflicts=[CLOSED])
 
 # ---------- public
@@ -1343,7 +1343,7 @@ op("post", "/api/admin/teams/{team_id}/deadline-extensions", "projectsCreateDead
           "O novo prazo precisa ser depois do fim da etapa e a etapa, da edição do projeto (400 validation_error).",
           "Justificativa obrigatória.",
           "Vale só para esta equipe; vale o maior entre o prazo da etapa e a prorrogação, para os envios, a avaliação e a nota zero.",
-          "Equipe sem projeto, equipe ou etapa inexistente: 404. Edição encerrada não aceita (RN33).",
+          "Equipe sem projeto, equipe ou etapa inexistente: 404. Edição encerrada não aceita (RN-ADM-33).",
           "O administrador (granted_by) e a data (granted_at) vêm da sessão e do servidor, nunca do corpo."],
    conflicts=[("deadline_extension_already_granted", "A equipe já tem prorrogação de prazo nesta etapa."), CLOSED], pend=["P-46"])
 
@@ -1391,7 +1391,7 @@ op("post", "/api/admin/evaluations/{evaluation_id}/rectifications", "evaluations
           "Vale mesmo com o prazo de avaliação encerrado.",
           "Justificativa obrigatória; new_points entre 0 e o máximo do critério e diferente do valor atual.",
           "O critério precisa ter sido pontuado na avaliação (400 validation_error).",
-          "Edição encerrada não aceita ajuste, nem do administrador (RN33).",
+          "Edição encerrada não aceita ajuste, nem do administrador (RN-ADM-33).",
           "Recalcula a nota da etapa; a resposta traz o valor novo em stage_score."],
    pend=["P-21"])
 op("get", "/api/projects/{project_id}/scores", "evaluationsGetProjectScores", "evaluations", "Notas e feedbacks das etapas", ["RF32"],
@@ -1399,7 +1399,7 @@ op("get", "/api/projects/{project_id}/scores", "evaluationsGetProjectScores", "e
    params=["ProjectId"], ok=ref("ProjectScores"), errs=["404"],
    authz="STUDENT: integrante ativo da equipe. TEACHER: vínculo ativo com o curso do desafio. ADMIN: qualquer.",
    rules=["Nota = média aritmética das avaliações finalizadas.", "Abaixo de min_evaluations, status PENDING; valor, média por critério e feedbacks ficam ocultos.",
-          "Sem entrega no prazo da equipe (com a prorrogação), nota zero: status ZERO_NO_SUBMISSION, value 0.00 e deliverable_status NOT_DELIVERED. Um job (apply_zero_scores) grava o zero (RN24, P-27).", "Avaliações finais de avaliadores externos não aparecem."],
+          "Sem entrega no prazo da equipe (com a prorrogação), nota zero: status ZERO_NO_SUBMISSION, value 0.00 e deliverable_status NOT_DELIVERED. Um job (apply_zero_scores) grava o zero (RN-ADM-24, P-27).", "Avaliações finais de avaliadores externos não aparecem."],
    pend=["P-27", "P-33", "P-44"])
 op("get", "/api/evaluator/finalists", "evaluationsListFinalists", "evaluations", "Painel de projetos finalistas", ["RF42"], ["EXTERNAL_REVIEWER"],
    "Lista os projetos finalistas dentro da abrangência do avaliador, com sua situação de avaliação.",
@@ -1465,20 +1465,20 @@ op("post", "/api/admin/editions/{edition_id}/results/homologate", "resultsApprov
    pend=["P-46"])
 
 # ---------- support
-op("post", "/api/support/tickets", "supportCreateTicket", "support", "Abrir chamado de correção cadastral", ["RFXX"], ["STUDENT", "TEACHER"],
+op("post", "/api/support/tickets", "supportCreateTicket", "support", "Abrir chamado de correção cadastral", ["RF57"], ["STUDENT", "TEACHER"],
    "Abre chamado vinculado ao usuário autenticado; não altera o cadastro.", body=ref("SupportTicketCreate"), ok=ref("SupportTicket"),
    ok_code="201", ok_desc="Chamado aberto.", rules=["Status inicial OPEN; prioridade inicial MEDIUM.", "O solicitante sempre é o usuário do token."],
    pend=["P-06", "P-09", "P-10", "P-11"])
-op("get", "/api/support/tickets", "supportListMyTickets", "support", "Listar meus chamados", ["RFXX"], ["STUDENT", "TEACHER"],
+op("get", "/api/support/tickets", "supportListMyTickets", "support", "Listar meus chamados", ["RF57"], ["STUDENT", "TEACHER"],
    "Lista os chamados do usuário autenticado.", params=["TicketStatusFilter"] + PAGE, ok=PTicket, authz="Somente os próprios chamados.")
-op("get", "/api/support/tickets/{ticket_id}", "supportGetMyTicket", "support", "Consultar meu chamado", ["RFXX"], ["STUDENT", "TEACHER"],
+op("get", "/api/support/tickets/{ticket_id}", "supportGetMyTicket", "support", "Consultar meu chamado", ["RF57"], ["STUDENT", "TEACHER"],
    "Retorna um chamado do usuário autenticado, incluindo a resposta do administrador.", params=["TicketId"], ok=ref("SupportTicket"), errs=["404"],
    authz="Somente o solicitante; chamado de outro usuário retorna 404.")
-op("get", "/api/admin/support/tickets", "supportAdminListTickets", "support", "Listar chamados (administração)", ["RFXX"], ["ADMIN"],
+op("get", "/api/admin/support/tickets", "supportAdminListTickets", "support", "Listar chamados (administração)", ["RF52"], ["ADMIN"],
    "Lista chamados de todos os usuários.", params=["TicketStatusFilter", "TicketPriorityFilter", "AssignedToFilter", "Search"] + PAGE, ok=PTicketAdmin)
-op("get", "/api/admin/support/tickets/{ticket_id}", "supportAdminGetTicket", "support", "Consultar chamado (administração)", ["RFXX"], ["ADMIN"],
+op("get", "/api/admin/support/tickets/{ticket_id}", "supportAdminGetTicket", "support", "Consultar chamado (administração)", ["RF52"], ["ADMIN"],
    "Retorna um chamado para análise.", params=["TicketId"], ok=ref("SupportTicketAdmin"), errs=["404"])
-op("patch", "/api/admin/support/tickets/{ticket_id}", "supportAdminUpdateTicket", "support", "Atender chamado", ["RFXX"], ["ADMIN"],
+op("patch", "/api/admin/support/tickets/{ticket_id}", "supportAdminUpdateTicket", "support", "Atender chamado", ["RF52"], ["ADMIN"],
    "Atualiza status, prioridade, responsável e resposta do chamado.", params=["TicketId"], body=ref("SupportTicketAdminUpdate"),
    ok=ref("SupportTicketAdmin"), errs=["404"],
    rules=["Transições de status pendentes (P-06).", "Encerramento equivalente a recusa exige support_response (P-06/P-07).",
