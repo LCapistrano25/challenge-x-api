@@ -150,6 +150,87 @@ CRITERIA = (
     ("Impacto", None, "0–3 baixo alcance; 4–7 regional; 8–10 transformador."),
     ("Apresentação", None, "Clareza, organização e domínio do tema."),
 )
+# Textos do Canvas e da SWOT, sorteados por entrega. {p} é o título do projeto.
+CANVAS_TEXTS = {
+    "customer_segments": (
+        "Moradores atendidos pelo projeto {p} que têm pouco acesso a serviços.",
+        "Pequenos produtores e cooperativas da região que hoje não usam tecnologia.",
+        "Escolas públicas e famílias de baixa renda do município.",
+        "Gestores públicos que precisam de dados para decidir onde investir.",
+        "Idosos e cuidadores que dependem de atendimento contínuo.",
+    ),
+    "value_propositions": (
+        "{p} reduz o tempo de resposta a problemas que hoje levam semanas.",
+        "Informação confiável e gratuita, na linguagem de quem usa.",
+        "Menos custo e menos deslocamento para resolver o mesmo problema.",
+        "Acompanhamento em tempo real com alertas pelo celular.",
+        "Une quem oferece e quem precisa do serviço num só lugar.",
+    ),
+    "channels": (
+        "Aplicativo para celular e grupos de mensagem das comunidades.",
+        "Parceria com as unidades de saúde e as secretarias municipais.",
+        "Oficinas presenciais nas escolas e associações de bairro.",
+        "Site responsivo e divulgação nas rádios locais.",
+    ),
+    "customer_relationships": (
+        "Suporte por mensagem e um agente local em cada comunidade.",
+        "Comunidade de usuários que compartilha dicas e resultados.",
+        "Atendimento automatizado com encaminhamento para uma pessoa quando preciso.",
+        "Visitas periódicas da equipe para ouvir sugestões.",
+    ),
+    "revenue_streams": (
+        "Convênio com a prefeitura e editais de inovação.",
+        "Plano gratuito para pessoas físicas e assinatura para instituições.",
+        "Patrocínio de empresas locais com contrapartida de marca.",
+        "Venda de relatórios agregados e anônimos para órgãos públicos.",
+    ),
+    "key_resources": (
+        "Equipe multidisciplinar dos cursos envolvidos e mentoria dos professores.",
+        "Base de dados pública do município e sensores de baixo custo.",
+        "Servidor em nuvem e o aplicativo desenvolvido pela equipe.",
+        "Rede de voluntários e parceiros nas comunidades.",
+    ),
+    "key_activities": (
+        "Desenvolvimento e manutenção da plataforma.",
+        "Coleta e validação dos dados em campo.",
+        "Capacitação dos usuários e dos agentes locais.",
+        "Avaliação do impacto a cada semestre.",
+    ),
+    "key_partnerships": (
+        "Prefeitura de Palmas, Sebrae Tocantins e a universidade.",
+        "Associações de moradores e cooperativas da região.",
+        "Unidades básicas de saúde e escolas estaduais.",
+        "Empresas de tecnologia do polo local.",
+    ),
+    "cost_structure": (
+        "Hospedagem, manutenção do sistema e deslocamento da equipe.",
+        "Bolsas para os alunos e material das oficinas.",
+        "Sensores, conectividade e suporte técnico.",
+        "Divulgação e produção de conteúdo.",
+    ),
+}  # fmt: skip
+SWOT_TEXTS = {
+    "strengths": (
+        "Equipe com cursos complementares", "Baixo custo de implantação",
+        "Apoio dos professores orientadores", "Protótipo já testado com usuários",
+        "Conhecimento da realidade local", "Solução simples de usar",
+    ),
+    "weaknesses": (
+        "Pouca experiência em gestão", "Depende de internet nas comunidades",
+        "Equipe pequena para a manutenção", "Ainda sem fonte de receita fixa",
+        "Dados iniciais incompletos", "Prazo curto para validar com usuários",
+    ),
+    "opportunities": (
+        "Editais de inovação abertos", "Interesse da prefeitura no tema",
+        "Crescimento do uso de celular no interior", "Parcerias com empresas locais",
+        "Políticas públicas alinhadas às ODS", "Pouca concorrência na região",
+    ),
+    "threats": (
+        "Mudança de gestão municipal", "Concorrentes com mais recursos",
+        "Resistência dos usuários à tecnologia", "Corte de verbas públicas",
+        "Instabilidade da conexão em áreas rurais", "Exigências da LGPD",
+    ),
+}  # fmt: skip
 TICKET_SUBJECTS = (
     "Não consigo enviar a entrega",
     "Convite da equipe não aparece",
@@ -627,15 +708,17 @@ class Seeder:
                 kind=FieldKind.LINK,
                 link=f"https://desafiox.local/demo/{code}/{field_.stage_id}/v{number}",
             )
+        # Gerador próprio por item: sortear no self.rng mudaria o resto da carga
+        # (equipes e contas do documento de testes).
+        rng = random.Random(f"{entry.project.pk}-{field_.pk}-{number}")
         if field_.kind == FieldKind.CANVAS:
             content = {
-                block: f"{block.replace('_', ' ').capitalize()} do projeto "
-                f"{entry.project.title}."
+                block: rng.choice(CANVAS_TEXTS[block]).format(p=entry.project.title)
                 for block in CANVAS_BLOCKS
             }
         else:
             content = {
-                quadrant: [f"Ponto {n} de {quadrant}" for n in range(1, 4)]
+                quadrant: rng.sample(SWOT_TEXTS[quadrant], rng.randint(2, 4))
                 for quadrant in SWOT_QUADRANTS
             }
         return SubmissionItem(
