@@ -374,6 +374,7 @@ paths:
 
         **Regras de negócio:**
         - term_count ∈ {8, 10}. Reduzir term_count abaixo do período de alunos vinculados é recusado (400).
+        - Curso com desafio em edição encerrada não muda de nome (409 course_in_use); active e term_count seguem editáveis. Reenviar o mesmo nome não é alteração (#384).
       x-status: confirmed
       x-requirements:
       - RF03
@@ -426,6 +427,13 @@ paths:
                     error:
                       code: course_name_taken
                       message: Já existe curso com este nome.
+                      details: null
+                course_in_use:
+                  summary: O curso possui vínculos e só pode ser inativado.
+                  value:
+                    error:
+                      code: course_in_use
+                      message: O curso possui vínculos e só pode ser inativado.
                       details: null
     delete:
       tags:
@@ -3488,6 +3496,9 @@ paths:
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - ODS habilitada em edição encerrada ou vinculada a desafio de edição encerrada não muda título, descrição nem ícone (409 sdg_in_use); active segue editável. Reenviar o mesmo valor não é alteração (#384).
       x-status: confirmed
       x-requirements:
       - RF04
@@ -3531,6 +3542,20 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito com uma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                sdg_in_use:
+                  summary: A ODS está em uso e só pode ser inativada.
+                  value:
+                    error:
+                      code: sdg_in_use
+                      message: A ODS está em uso e só pode ser inativada.
+                      details: null
     delete:
       tags:
       - core

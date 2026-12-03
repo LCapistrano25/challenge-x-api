@@ -964,8 +964,10 @@ op("post", "/api/admin/courses", "coreCreateCourse", "core", "Cadastrar curso", 
    conflicts=[("course_name_taken", "Já existe curso com este nome.")])
 op("patch", "/api/admin/courses/{course_id}", "coreUpdateCourse", "core", "Atualizar curso", ["RF03"], ["ADMIN"],
    "Edita dados e status de ativação do curso.", params=["CourseId"], body=ref("CourseUpdate"), ok=ref("Course"), errs=["404"],
-   rules=["term_count ∈ {8, 10}. Reduzir term_count abaixo do período de alunos vinculados é recusado (400)."],
-   conflicts=[("course_name_taken", "Já existe curso com este nome.")])
+   rules=["term_count ∈ {8, 10}. Reduzir term_count abaixo do período de alunos vinculados é recusado (400).",
+          "Curso com desafio em edição encerrada não muda de nome (409 course_in_use); active e term_count seguem editáveis. Reenviar o mesmo nome não é alteração (#384)."],
+   conflicts=[("course_name_taken", "Já existe curso com este nome."),
+              ("course_in_use", "O curso possui vínculos e só pode ser inativado.")])
 op("delete", "/api/admin/courses/{course_id}", "coreDeleteCourse", "core", "Excluir curso sem vínculos", ["RF03"], ["ADMIN"],
    "Exclui fisicamente um curso apenas quando não há alunos, professores, desafios ou projetos vinculados em nenhuma edição.",
    params=["CourseId"], ok_code="204", ok_desc="Curso excluído.", errs=["404"],
@@ -978,7 +980,9 @@ op("post", "/api/admin/sdgs", "coreCreateSdg", "core", "Cadastrar ODS", ["RF04"]
    body=ref("SdgCreate"), ok=ref("Sdg"), ok_code="201", ok_desc="ODS criada.", rules=["number entre 1 e 17 e único."],
    conflicts=[("sdg_number_taken", "Já existe ODS com este número.")])
 op("patch", "/api/admin/sdgs/{sdg_id}", "coreUpdateSdg", "core", "Atualizar ODS", ["RF04"], ["ADMIN"],
-   "Edita título, descrição, ícone e status da ODS.", params=["SdgId"], body=ref("SdgUpdate"), ok=ref("Sdg"), errs=["404"])
+   "Edita título, descrição, ícone e status da ODS.", params=["SdgId"], body=ref("SdgUpdate"), ok=ref("Sdg"), errs=["404"],
+   rules=["ODS habilitada em edição encerrada ou vinculada a desafio de edição encerrada não muda título, descrição nem ícone (409 sdg_in_use); active segue editável. Reenviar o mesmo valor não é alteração (#384)."],
+   conflicts=[("sdg_in_use", "A ODS está em uso e só pode ser inativada.")])
 op("delete", "/api/admin/sdgs/{sdg_id}", "coreDeleteSdg", "core", "Excluir ODS sem uso", ["RF04"], ["ADMIN"],
    "Exclui a ODS somente se não estiver habilitada em edição nem vinculada a desafio.", params=["SdgId"], ok_code="204", ok_desc="ODS excluída.",
    errs=["404"], conflicts=[("sdg_in_use", "A ODS está em uso e só pode ser inativada.")])
