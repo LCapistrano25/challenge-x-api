@@ -933,9 +933,17 @@ class Seeder:
             self.accounts["Aluno sem equipe e sem pendências"] = free[-1].user.email
 
         # Pedidos de liderança: três pendentes e dois recusados pelo professor.
+        # Pedido pendente só existe em equipe sem líder ativo (RF28): o líder
+        # abandonou e o admin desativou a conta, como request_leadership exige.
         for n, entry in enumerate(regular[10:15]):
             pending = n < 3
             requester = entry.members[-1]
+            if pending:
+                User.objects.filter(
+                    student__memberships__team=entry.team,
+                    student__memberships__role=MemberRole.LEADER,
+                    student__memberships__active=True,
+                ).update(is_active=False)
             LeadershipRequest.objects.create(
                 team=entry.team,
                 requester=requester,
