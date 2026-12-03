@@ -75,8 +75,8 @@ Antes, ache o id do "Desafio de outro curso": `api admin.jar GET /api/admin/edit
 | 6 | aluno | passo 3 com `files[]=@grande.pdf;type=application/pdf` | — | **400** `file_too_large` | |
 | 7 | aluno | passo 3 com `"file_index":5` | — | **400** `validation_error` (índice inexistente) | |
 | 8 | aluno | `POST .../stages/{STAGE_ABERTA}/versions` | `{"items":[]}` | **400** `validation_error` (campo obrigatório sem resposta) | |
-| 9 | aluno | `POST .../stages/{STAGE_ABERTA}/versions` | `{"items":[{"field_id":{FIELD_LINK_ENCERRADA},"link":"https://x.y"}]}` | **400** (campo de outra etapa) | |
-| 10 | aluno | `POST .../stages/{STAGE_ENCERRADA}/versions` | `{"items":[{"field_id":{FIELD_LINK_ENCERRADA},"link":"https://x.y"}]}` | **409** `stage_deadline_closed` | |
+| 9 | aluno | `POST .../stages/{STAGE_ABERTA}/versions` | `{"items":[{"field_id":{FIELD_LINK_ENCERRADA},"link":"https://exemplo.com/x"}]}` | **400** (campo de outra etapa) | |
+| 10 | aluno | `POST .../stages/{STAGE_ENCERRADA}/versions` | `{"items":[{"field_id":{FIELD_LINK_ENCERRADA},"link":"https://exemplo.com/x"}]}` | **409** `stage_deadline_closed` | |
 | 11 | membro1 | o corpo do passo 1 | — | **403** (só o líder envia) | |
 | 12 | aluno | `POST /api/projects/{PROJECT_B}/stages/{STAGE_ABERTA}/versions` | o do passo 1 | **403** | |
 | 13 | aluno | `GET /api/notifications?unread=true` | — | **200**, notificação `DELIVERABLE` de entrega registrada | |
@@ -92,7 +92,7 @@ uv run python manage.py shell -c "from apps.projects.models import Project; Proj
 | # | Perfil | Chamada | Corpo | Esperado | Resultado |
 |---|---|---|---|---|---|
 | 14 | aluno | o corpo do passo 1 | — | **400** `validation_error` com `details.category` | |
-| 15 | aluno | `GET /api/me/dashboard` | — | **200**; `incomplete_requirements` inclui `PROJECT_DATA_MISSING` | |
+| 15 | aluno | `GET /api/me/dashboard` | — | **200**; `pending_actions` inclui `PROJECT_DATA_PENDING` (`incomplete_requirements` só é preenchido em equipe marcada como incompleta) | |
 | 16 | aluno | `PUT /api/teams/{TEAM_A}/project/category` | `{"category_id":{CATEGORY}}` | **200**; repita o passo 1 → **201** | |
 
 ## 3.4 Consultar entregas, arquivo, comprovante e notas
@@ -123,7 +123,7 @@ uv run python manage.py shell -c "from apps.projects.models import Project; Proj
 | 5 | admin | `POST /api/admin/teams/{TEAM_N}/deadline-extensions` | o do passo 1 | **404** (equipe sem projeto) | |
 | 6 | admin | `POST /api/admin/teams/{TEAM_A}/deadline-extensions` | o do passo 1 | **201**, `granted_by` = id do admin, `granted_at` do servidor | |
 | 7 | admin | repetir o passo 6 | — | **409** `deadline_extension_already_granted` | |
-| 8 | aluno | `POST .../stages/{STAGE_ENCERRADA}/versions` | `{"items":[{"field_id":{FIELD_LINK_ENCERRADA},"link":"https://x.y"}]}` | **201** (vale o novo prazo da equipe) | |
+| 8 | aluno | `POST .../stages/{STAGE_ENCERRADA}/versions` | `{"items":[{"field_id":{FIELD_LINK_ENCERRADA},"link":"https://exemplo.com/x"}]}` | **201** (vale o novo prazo da equipe) | |
 
 ## 3.6 Vitrine pública e desclassificação
 
