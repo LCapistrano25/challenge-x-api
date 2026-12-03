@@ -169,6 +169,16 @@ class SdgSerializer(serializers.Serializer):
         return value or ""
 
 
+class PublicSdgSerializer(serializers.Serializer):
+    """Saída pública da ODS: só os campos do schema PublicSdg."""
+
+    id = serializers.IntegerField()
+    number = serializers.IntegerField()
+    title = serializers.CharField()
+    description = serializers.CharField()
+    icon = serializers.CharField()
+
+
 class SdgPublicListView(APIView):
     """GET /api/sdgs : Listar ODS ativas (público)"""
 
@@ -176,7 +186,7 @@ class SdgPublicListView(APIView):
 
     def get(self, request):
         sdgs = list_public_sdgs()
-        serializer = SdgSerializer(sdgs, many=True)
+        serializer = PublicSdgSerializer(sdgs, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 

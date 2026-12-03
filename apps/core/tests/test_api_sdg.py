@@ -3,6 +3,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.core.models import Sdg
+from apps.core.tests.contract import mismatches, schema
 from apps.editions.enums import EditionStatus
 from apps.editions.factories import ChallengeFactory, EditionFactory, EditionSdgFactory
 
@@ -19,6 +20,18 @@ def test_api_list_public_sdgs(api_client):
     response = api_client.get("/api/sdgs")
     assert response.status_code == status.HTTP_200_OK
     assert isinstance(response.data, list)
+
+
+@pytest.mark.django_db
+def test_api_list_public_sdgs_segue_o_schema_public_sdg(api_client):
+    """A rota pública não expõe os campos de administração (#358)."""
+    response = api_client.get("/api/sdgs")
+
+    items = response.json()
+    assert items
+    for item in items:
+        assert set(item) == {"id", "number", "title", "description", "icon"}
+        assert mismatches(item, schema("PublicSdg")) == []
 
 
 @pytest.mark.django_db
