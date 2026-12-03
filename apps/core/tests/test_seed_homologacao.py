@@ -10,8 +10,8 @@ from apps.editions.models import Edition
 from apps.evaluations.enums import ScoreStatus
 from apps.evaluations.models import StageScore
 from apps.results.models import ProjectResult
-from apps.teams.enums import TeamSituation, TeamStatus
-from apps.teams.models import Team
+from apps.teams.enums import MemberRole, RequestStatus, TeamSituation, TeamStatus
+from apps.teams.models import LeadershipRequest, Team, TeamMember
 
 pytestmark = pytest.mark.django_db
 
@@ -61,6 +61,20 @@ def test_monta_o_banco_de_homologacao(settings):
         ScoreStatus.DEFINITIVE,
         ScoreStatus.ZERO_NO_SUBMISSION,
     }
+
+    # RF28: pedido pendente só em equipe sem líder ativo, a mesma conferência
+    # de request_leadership.
+    pendentes = LeadershipRequest.objects.filter(
+        team__edition=edition, status=RequestStatus.PENDING
+    )
+    assert pendentes.exists()
+    for pedido in pendentes:
+        assert not TeamMember.objects.filter(
+            team=pedido.team,
+            role=MemberRole.LEADER,
+            active=True,
+            student__user__is_active=True,
+        ).exists()
 
     assert "admin@desafiox.local" in saida
     assert "Aluno sem equipe com convite pendente" in saida
