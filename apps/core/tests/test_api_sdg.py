@@ -3,7 +3,8 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.core.models import Sdg
-from apps.editions.factories import ChallengeFactory
+from apps.editions.enums import EditionStatus
+from apps.editions.factories import ChallengeFactory, EditionFactory, EditionSdgFactory
 
 
 @pytest.fixture
@@ -227,3 +228,67 @@ def test_api_sdg_com_campo_desconhecido_retorna_400(
     assert error["code"] == "validation_error"
     assert error["details"] == {extra: ["Campo não permitido."]}
     assert Sdg.objects.count() == 1
+
+
+# #384: ODS usada em edição encerrada não muda de conteúdo.
+
+
+def _sdg_closed(via):
+    sdg = Sdg.objects.first()
+    edition = EditionFactory(status=EditionStatus.CLOSED)
+    if via == "edition":
+        EditionSdgFactory(edition=edition, sdg=sdg)
+    else:
+        ChallengeFactory(edition=edition, sdg=sdg)
+    return sdg
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("via", ["edition", "challenge"])
+@pytest.mark.parametrize(
+    "body", [{"title": "Outro"}, {"description": "Outra"}, {"icon": "outro.svg"}]
+)
+def test_api_update_sdg_de_edicao_encerrada_retorna_409(
+    api_client, admin_user, via, body
+):
+    sdg = _sdg_closed(via)
+    api_client.force_authenticate(user=admin_user)
+
+    response = api_client.patch(f"/api/admin/sdgs/{sdg.pk}", body, format="json")
+
+    assert response.status_code == status.HTTP_409_CONFLICT
+    assert response.json()["error"]["code"] == "sdg_in_use"
+    sdg.refresh_from_db()
+    assert sdg.title != "Outro" and sdg.icon != "outro.svg"
+
+
+@pytest.mark.django_db
+def test_api_update_sdg_de_edicao_encerrada_aceita_active_e_mesmo_valor(
+    api_client, admin_user
+):
+    sdg = _sdg_closed("edition")
+    api_client.force_authenticate(user=admin_user)
+
+    response = api_client.patch(
+        f"/api/admin/sdgs/{sdg.pk}",
+        {"title": sdg.title, "active": False},
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    sdg.refresh_from_db()
+    assert sdg.active is False
+
+
+@pytest.mark.django_db
+def test_api_update_sdg_de_edicao_publicada_continua_editavel(api_client, admin_user):
+    sdg = Sdg.objects.first()
+    EditionSdgFactory(edition=EditionFactory(status=EditionStatus.PUBLISHED), sdg=sdg)
+    api_client.force_authenticate(user=admin_user)
+
+    response = api_client.patch(
+        f"/api/admin/sdgs/{sdg.pk}", {"title": "Corrigido"}, format="json"
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.data["title"] == "Corrigido"

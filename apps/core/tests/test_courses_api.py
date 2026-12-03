@@ -8,7 +8,8 @@ from apps.accounts.factories import StudentFactory, TeacherFactory, UserFactory
 from apps.core.factories import CourseFactory
 from apps.core.models import Course
 from apps.core.tests.contract import mismatches, schema
-from apps.editions.factories import ChallengeFactory
+from apps.editions.enums import EditionStatus
+from apps.editions.factories import ChallengeFactory, EditionFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -257,3 +258,50 @@ def test_admin_delete_course_com_vinculo_retorna_409_course_in_use(admin, link_t
     assert resp.json()["error"]["code"] == "course_in_use"
     assert mismatches(resp.json(), schema("Error")) == []
     assert Course.objects.filter(pk=course.pk).exists()
+
+
+# #384: curso com desafio em edição encerrada não muda de nome.
+
+
+def test_admin_update_course_de_edicao_encerrada_recusa_nome_com_409(admin):
+    course = CourseFactory(name="Curso Antigo")
+    ChallengeFactory(course=course, edition=EditionFactory(status=EditionStatus.CLOSED))
+
+    resp = auth_client(admin).patch(
+        f"/api/admin/courses/{course.id}", {"name": "Curso Novo"}, format="json"
+    )
+
+    assert resp.status_code == 409
+    assert resp.json()["error"]["code"] == "course_in_use"
+    assert mismatches(resp.json(), schema("Error")) == []
+    course.refresh_from_db()
+    assert course.name == "Curso Antigo"
+
+
+def test_admin_update_course_de_edicao_encerrada_aceita_active_e_mesmo_nome(admin):
+    course = CourseFactory(name="Curso Antigo")
+    ChallengeFactory(course=course, edition=EditionFactory(status=EditionStatus.CLOSED))
+
+    resp = auth_client(admin).patch(
+        f"/api/admin/courses/{course.id}",
+        {"name": "Curso Antigo", "active": False},
+        format="json",
+    )
+
+    assert resp.status_code == 200
+    course.refresh_from_db()
+    assert course.active is False
+
+
+def test_admin_update_course_de_edicao_publicada_aceita_nome(admin):
+    course = CourseFactory(name="Curso Antigo")
+    ChallengeFactory(
+        course=course, edition=EditionFactory(status=EditionStatus.PUBLISHED)
+    )
+
+    resp = auth_client(admin).patch(
+        f"/api/admin/courses/{course.id}", {"name": "Curso Novo"}, format="json"
+    )
+
+    assert resp.status_code == 200
+    assert resp.json()["name"] == "Curso Novo"

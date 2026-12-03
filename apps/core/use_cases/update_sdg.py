@@ -2,6 +2,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.core.models import Sdg
+from apps.core.rules import ensure_sdg_content_editable
 
 
 @transaction.atomic
@@ -25,6 +26,10 @@ def update_sdg(
         sdg = Sdg.objects.get(id=sdg_id)
     except Sdg.DoesNotExist as e:
         raise ValidationError("ODS não encontrada.") from e
+
+    changes = {"title": title, "description": description, "icon": icon}
+    if any(v is not None and v != getattr(sdg, k) for k, v in changes.items()):
+        ensure_sdg_content_editable(sdg)
 
     if title is not None:
         sdg.title = title
