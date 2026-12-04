@@ -14,8 +14,37 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
-| API | `5f52175` | 03/12/2026 | [2026-12-03](#2026-12-03--api--catálogo-travado-no-django-admin) |
+| API | `1cab80a` | 04/12/2026 | [2026-12-04](#2026-12-04--api--rodada-de-sugestões-da-homologação-399) |
 | Front | `4232733` | 03/12/2026 | anterior a este registro |
+
+---
+
+## 2026-12-04 — API — Rodada de sugestões da homologação (#399)
+
+- **Repositório:** API
+- **Tipo:** feat
+- **Issue:** #399 (decisão, itens 1 a 4)
+- **PRs:** #400, #401, #402, #403 (branches → `developer`), #404 (`developer` → `main`)
+- **Commit na `main`:** `1cab80a`
+- **O que mudou:**
+  - etapa com descrição para o aluno;
+  - chamado com a data da resposta;
+  - recado opcional no convite e no pedido de entrada;
+  - qualquer integrante ativo registra observação sobre os colegas, e não só o líder.
+- **Também foi junto na #404:** correções de ODS (#389, #390), `details` em lista (#393 a #396), `apply_zero_scores` (#330), ZAP no CI (#315) e documentação (#370, #377, #388, #398).
+- **Contrato:** mudou, conforme a decisão #399. O que o front precisa ajustar está em `docs/api/mudancas-frontend.md`.
+- **Migração:** sim. `editions/0007_stage_description`, `support/0002_ticket_responded_at` e `teams/0006_request_message`: só campos novos com valor padrão, todas reversíveis.
+- **Deploy na homologação:** automático (job `deploy`), 04/12/2026
+- **Verificação:**
+  - CI verde na `developer` e na `main`;
+  - suíte local na `developer`: 2680 passed;
+  - árvore da `main` idêntica à da `developer`;
+  - contrato regenerado idêntico e validado.
+- **Como desfazer:** PR de reversão da #404; as migrações voltam com `migrate editions 0006`, `migrate support 0001` e `migrate teams 0005`.
+- **Pendências:**
+  - telas do front para os itens 1 a 4;
+  - recarga do banco da homologação;
+  - Refs #399 (itens 5 a 7).
 
 ---
 
