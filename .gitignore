@@ -447,3 +447,6 @@ private_media/
 
 # Arquivos de outras ferramentas de IA
 .agents/
+
+# Relatórios do ZAP (.zap/run.sh)
+.zap/out/

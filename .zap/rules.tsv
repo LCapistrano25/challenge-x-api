@@ -1,0 +1,10 @@
+# Regras do ZAP (zap-api-scan -c). Formato: id<TAB>IGNORE|WARN|FAIL<TAB>nome (motivo).
+# Sem linha, a regra vale WARN: aparece no relatório sem derrubar o job.
+# Triagem do primeiro scan: #313.
+100000	IGNORE	Server Error (503 em /api/auth/sessions/microsoft é o contrato: Microsoft não configurado no scan)
+100001	IGNORE	Unexpected Content-Type (404/301 HTML do Django fora de /api, sem dado)
+6	FAIL	Path Traversal
+40012	FAIL	Cross Site Scripting (Reflected)
+40014	FAIL	Cross Site Scripting (Persistent)
+40018	FAIL	SQL Injection
+90020	FAIL	Remote OS Command Injection
