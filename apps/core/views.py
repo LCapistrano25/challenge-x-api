@@ -18,6 +18,7 @@ from apps.core.use_cases.list_public_sdgs import list_public_sdgs
 from apps.core.use_cases.list_sdgs import list_sdgs
 from apps.core.use_cases.update_course import update_course
 from apps.core.use_cases.update_sdg import update_sdg
+from apps.public.serializers import PublicSdgSerializer
 
 
 class CourseSerializer(serializers.ModelSerializer):
@@ -167,16 +168,6 @@ class SdgSerializer(serializers.Serializer):
 
     def validate_icon(self, value):
         return value or ""
-
-
-class PublicSdgSerializer(serializers.Serializer):
-    """Saída pública da ODS: só os campos do schema PublicSdg."""
-
-    id = serializers.IntegerField()
-    number = serializers.IntegerField()
-    title = serializers.CharField()
-    description = serializers.CharField()
-    icon = serializers.CharField()
 
 
 class SdgPublicListView(APIView):
