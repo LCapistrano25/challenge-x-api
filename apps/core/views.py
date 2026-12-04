@@ -34,7 +34,7 @@ def _active_filter(request) -> bool | None:
         return None
     lowered = raw.lower()
     if lowered not in ("true", "false"):
-        raise DRFValidationError({"active": "Use true ou false."})
+        raise DRFValidationError({"active": ["Use true ou false."]})
     return lowered == "true"
 
 
