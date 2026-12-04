@@ -37,6 +37,7 @@ Regras da avaliação: só finaliza depois do prazo de entrega da equipe (com a 
 | P9 | Professor avalia projeto de equipe desclassificada | `evaluate_submission` não confere o status da equipe; a nota é gravada, mas o projeto já está fora dos finalistas e do ranking | Ninguém precisa agir | **Corrigido (#304):** avaliação de equipe desclassificada ou desfeita é recusada (400 `validation_error`, `details.team`) |
 | P10 | Projeto com desafio invalidado (curso sem representante) | Sem desafio, nenhum professor tem vínculo; sem entrega válida, a etapa vira zero (`apply_zero_scores`) | Sistema | Nenhuma: comportamento coerente |
 | P11 | Equipe enviou nova versão depois de o professor começar o rascunho | O rascunho continua; a finalização só abre depois do prazo da equipe, então ele avalia a versão válida | Sistema | Nenhuma |
+| P12 | Etapa encerra sem entrega de equipe desclassificada ou desfeita | `apply_zero_scores` gravava zero para ela, como para qualquer equipe | Sistema | **Corrigido (#294):** o comando só aplica zero a equipe ativa, como a avaliação em P9 (#304) |
 
 ### Passo a passo: estender o prazo de avaliação (P1 e P2)
 

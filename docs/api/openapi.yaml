@@ -1650,7 +1650,7 @@ paths:
       description: |-
         Altera a abrangência (curso) do avaliador na edição.
 
-        **Requisitos:** RF11, RFXX
+        **Requisitos:** RF11, RF55
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -1658,7 +1658,7 @@ paths:
       x-status: confirmed
       x-requirements:
       - RF11
-      - RFXX
+      - RF55
       x-roles:
       - ADMIN
       parameters:
@@ -2641,6 +2641,7 @@ paths:
                 edition_id: 3
                 order: 3
                 name: Entrega Preliminar
+                description: Vídeo de 2 a 5 minutos mostrando o protótipo.
                 kind: FORMATION
                 starts_at: '2026-04-01T00:00:00Z'
                 ends_at: '2026-04-20T23:59:00Z'
@@ -2706,6 +2707,7 @@ paths:
             example:
               order: 3
               name: Entrega Preliminar
+              description: Vídeo de 2 a 5 minutos mostrando o protótipo.
               kind: FORMATION
               starts_at: '2026-04-01T00:00:00Z'
               ends_at: '2026-04-20T23:59:00Z'
@@ -2732,6 +2734,7 @@ paths:
                 edition_id: 3
                 order: 3
                 name: Entrega Preliminar
+                description: Vídeo de 2 a 5 minutos mostrando o protótipo.
                 kind: FORMATION
                 starts_at: '2026-04-01T00:00:00Z'
                 ends_at: '2026-04-20T23:59:00Z'
@@ -3031,7 +3034,7 @@ paths:
         - Vale mesmo com o prazo de avaliação encerrado.
         - Justificativa obrigatória; new_points entre 0 e o máximo do critério e diferente do valor atual.
         - O critério precisa ter sido pontuado na avaliação (400 validation_error).
-        - Edição encerrada não aceita ajuste, nem do administrador (RN33).
+        - Edição encerrada não aceita ajuste, nem do administrador (RN-ADM-33).
         - Recalcula a nota da etapa; a resposta traz o valor novo em stage_score.
 
         **Pendências relacionadas (api-pendencias.md):** P-21
@@ -3090,14 +3093,14 @@ paths:
       description: |-
         Lista paginada de avaliadores externos com filtros. search busca por nome, e-mail.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF55
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF55
       x-roles:
       - ADMIN
       parameters:
@@ -3151,14 +3154,14 @@ paths:
       description: |-
         Retorna os dados de um avaliador externo.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF55
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF55
       x-roles:
       - ADMIN
       parameters:
@@ -3200,9 +3203,9 @@ paths:
       operationId: accountsUpdateExternalEvaluator
       summary: Atualizar cadastro de avaliador externo
       description: |-
-        RFXX — Atualizar cadastro de avaliador externo. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.
+        RF55 — Atualizar cadastro de avaliador externo. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF55
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -3213,7 +3216,7 @@ paths:
         - Não existe exclusão física de avaliador; usa-se a desativação.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF55
       x-roles:
       - ADMIN
       parameters:
@@ -3267,9 +3270,9 @@ paths:
       operationId: accountsSetExternalEvaluatorStatus
       summary: Ativar ou desativar avaliador externo
       description: |-
-        RFXX — Desativar usuário da plataforma. Recebe o status explícito.
+        RF56 — Desativar usuário da plataforma. Recebe o status explícito.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF56
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -3281,7 +3284,7 @@ paths:
         - Contas ADMIN não são alteradas por esta rota.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF56
       x-roles:
       - ADMIN
       parameters:
@@ -3632,6 +3635,7 @@ paths:
                 edition_id: 3
                 order: 3
                 name: Entrega Preliminar
+                description: Vídeo de 2 a 5 minutos mostrando o protótipo.
                 kind: FORMATION
                 starts_at: '2026-04-01T00:00:00Z'
                 ends_at: '2026-04-20T23:59:00Z'
@@ -3691,6 +3695,7 @@ paths:
             example:
               order: 3
               name: Entrega Preliminar
+              description: Vídeo de 2 a 5 minutos mostrando o protótipo.
               kind: FORMATION
               starts_at: '2026-04-01T00:00:00Z'
               ends_at: '2026-04-22T23:59:00Z'
@@ -3717,6 +3722,7 @@ paths:
                 edition_id: 3
                 order: 3
                 name: Entrega Preliminar
+                description: Vídeo de 2 a 5 minutos mostrando o protótipo.
                 kind: FORMATION
                 starts_at: '2026-04-01T00:00:00Z'
                 ends_at: '2026-04-20T23:59:00Z'
@@ -4043,14 +4049,14 @@ paths:
       description: |-
         Lista paginada de alunos com filtros. search busca por nome, e-mail ou matrícula.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF53
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF53
       x-roles:
       - ADMIN
       parameters:
@@ -4099,14 +4105,14 @@ paths:
       description: |-
         Retorna os dados de um aluno.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF53
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF53
       x-roles:
       - ADMIN
       parameters:
@@ -4142,9 +4148,9 @@ paths:
       operationId: accountsUpdateStudent
       summary: Atualizar cadastro de aluno
       description: |-
-        RFXX — Atualizar cadastro de aluno. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.
+        RF53 — Atualizar cadastro de aluno. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF53
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -4157,7 +4163,7 @@ paths:
         - Não troca o curso de aluno em equipe ativa de edição não encerrada (400 em details.course_id, #322); o Django admin continua permitindo, para corrigir cadastro errado.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF53
       x-roles:
       - ADMIN
       parameters:
@@ -4221,9 +4227,9 @@ paths:
       operationId: accountsSetStudentStatus
       summary: Ativar ou desativar aluno
       description: |-
-        RFXX — Desativar usuário da plataforma. Recebe o status explícito.
+        RF56 — Desativar usuário da plataforma. Recebe o status explícito.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF56
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -4235,7 +4241,7 @@ paths:
         - Contas ADMIN não são alteradas por esta rota.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF56
       x-roles:
       - ADMIN
       parameters:
@@ -4275,14 +4281,14 @@ paths:
       description: |-
         Lista chamados de todos os usuários.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF52
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF52
       x-roles:
       - ADMIN
       parameters:
@@ -4310,6 +4316,7 @@ paths:
                   status: OPEN
                   priority: LOW
                   support_response: null
+                  responded_at: null
                   created_at: '2026-10-22T16:00:00Z'
                   updated_at: '2026-10-22T16:00:00Z'
                   resolved_at: null
@@ -4338,14 +4345,14 @@ paths:
       description: |-
         Retorna um chamado para análise.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF52
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF52
       x-roles:
       - ADMIN
       parameters:
@@ -4364,6 +4371,7 @@ paths:
                 status: OPEN
                 priority: LOW
                 support_response: null
+                responded_at: null
                 created_at: '2026-10-22T16:00:00Z'
                 updated_at: '2026-10-22T16:00:00Z'
                 resolved_at: null
@@ -4389,7 +4397,7 @@ paths:
       description: |-
         Atualiza status, prioridade, responsável e resposta do chamado.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF52
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -4400,11 +4408,12 @@ paths:
         - Encerramento equivalente a recusa exige support_response (P-06/P-07).
         - A correção cadastral é feita pelas rotas administrativas de usuários.
         - Notifica o solicitante (SYSTEM).
+        - responded_at recebe o momento do envio quando support_response muda para outro texto não vazio; volta a nulo quando a resposta é apagada; reenviar a mesma resposta não muda a data (#399).
 
         **Pendências relacionadas (api-pendencias.md):** P-06, P-07, P-08, P-10, P-12
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF52
       x-roles:
       - ADMIN
       x-pendencias:
@@ -4440,6 +4449,7 @@ paths:
                 status: OPEN
                 priority: LOW
                 support_response: null
+                responded_at: null
                 created_at: '2026-10-22T16:00:00Z'
                 updated_at: '2026-10-22T16:00:00Z'
                 resolved_at: null
@@ -4482,14 +4492,14 @@ paths:
       description: |-
         Lista paginada de professores com filtros. search busca por nome, e-mail.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF54
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF54
       x-roles:
       - ADMIN
       parameters:
@@ -4538,14 +4548,14 @@ paths:
       description: |-
         Retorna os dados de um professor.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF54
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF54
       x-roles:
       - ADMIN
       parameters:
@@ -4581,9 +4591,9 @@ paths:
       operationId: accountsUpdateTeacher
       summary: Atualizar cadastro de professor
       description: |-
-        RFXX — Atualizar cadastro de professor. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.
+        RF54 — Atualizar cadastro de professor. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF54
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -4594,7 +4604,7 @@ paths:
         - Inativar um vínculo (active=false) remove o escopo de avaliação naquele curso, preservando o histórico.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF54
       x-roles:
       - ADMIN
       parameters:
@@ -4644,9 +4654,9 @@ paths:
       operationId: accountsSetTeacherStatus
       summary: Ativar ou desativar professor
       description: |-
-        RFXX — Desativar usuário da plataforma. Recebe o status explícito.
+        RF56 — Desativar usuário da plataforma. Recebe o status explícito.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF56
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -4658,7 +4668,7 @@ paths:
         - Contas ADMIN não são alteradas por esta rota.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF56
       x-roles:
       - ADMIN
       parameters:
@@ -4815,7 +4825,7 @@ paths:
         - O novo prazo precisa ser depois do fim da etapa e a etapa, da edição do projeto (400 validation_error).
         - Justificativa obrigatória.
         - Vale só para esta equipe; vale o maior entre o prazo da etapa e a prorrogação, para os envios, a avaliação e a nota zero.
-        - Equipe sem projeto, equipe ou etapa inexistente: 404. Edição encerrada não aceita (RN33).
+        - Equipe sem projeto, equipe ou etapa inexistente: 404. Edição encerrada não aceita (RN-ADM-33).
         - O administrador (granted_by) e a data (granted_at) vêm da sessão e do servidor, nunca do corpo.
 
         **Pendências relacionadas (api-pendencias.md):** P-46
@@ -5932,6 +5942,7 @@ paths:
                   user_id: 42
                   name: João Lima
                 status: PENDING
+                message: Vem para a equipe!
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
                 leader:
@@ -6039,6 +6050,7 @@ paths:
                     id: 1
                     name: Engenharia de Software
                 status: PENDING
+                message: Sou de Direito e quero ajudar.
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
         '400':
@@ -6286,6 +6298,7 @@ paths:
                     id: 7
                     order: 3
                     name: Entrega Preliminar
+                    description: Vídeo de 2 a 5 minutos mostrando o protótipo.
                     kind: FORMATION
                     starts_at: '2026-04-01T00:00:00Z'
                     ends_at: '2026-04-20T23:59:00Z'
@@ -6348,6 +6361,7 @@ paths:
                   user_id: 42
                   name: João Lima
                 status: PENDING
+                message: Vem para a equipe!
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
                 leader:
@@ -6407,6 +6421,7 @@ paths:
                     id: 1
                     name: Engenharia de Software
                 status: PENDING
+                message: Sou de Direito e quero ajudar.
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
         '400':
@@ -6571,6 +6586,7 @@ paths:
                   id: 7
                   order: 3
                   name: Entrega Preliminar
+                  description: Vídeo de 2 a 5 minutos mostrando o protótipo.
                   kind: FORMATION
                   starts_at: '2026-04-01T00:00:00Z'
                   ends_at: '2026-04-20T23:59:00Z'
@@ -6644,7 +6660,7 @@ paths:
         **Regras de negócio:**
         - Nota = média aritmética das avaliações finalizadas.
         - Abaixo de min_evaluations, status PENDING; valor, média por critério e feedbacks ficam ocultos.
-        - Sem entrega no prazo da equipe (com a prorrogação), nota zero: status ZERO_NO_SUBMISSION, value 0.00 e deliverable_status NOT_DELIVERED. Um job (apply_zero_scores) grava o zero (RN24, P-27).
+        - Sem entrega no prazo da equipe (com a prorrogação), nota zero: status ZERO_NO_SUBMISSION, value 0.00 e deliverable_status NOT_DELIVERED. Um job (apply_zero_scores) grava o zero (RN-ADM-24, P-27).
         - Avaliações finais de avaliadores externos não aparecem.
 
         **Pendências relacionadas (api-pendencias.md):** P-27, P-33, P-44
@@ -7103,6 +7119,7 @@ paths:
                 - id: 7
                   order: 3
                   name: Entrega Preliminar
+                  description: Vídeo de 2 a 5 minutos mostrando o protótipo.
                   kind: FORMATION
                   starts_at: '2026-04-01T00:00:00Z'
                   ends_at: '2026-04-20T23:59:00Z'
@@ -7427,7 +7444,7 @@ paths:
       description: |-
         Abre chamado vinculado ao usuário autenticado; não altera o cadastro.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF57
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -7440,7 +7457,7 @@ paths:
         **Pendências relacionadas (api-pendencias.md):** P-06, P-09, P-10, P-11
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF57
       x-roles:
       - STUDENT
       - TEACHER
@@ -7472,6 +7489,7 @@ paths:
                 status: OPEN
                 priority: LOW
                 support_response: null
+                responded_at: null
                 created_at: '2026-10-22T16:00:00Z'
                 updated_at: '2026-10-22T16:00:00Z'
                 resolved_at: null
@@ -7489,7 +7507,7 @@ paths:
       description: |-
         Lista os chamados do usuário autenticado.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF57
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -7498,7 +7516,7 @@ paths:
         **Autorização adicional:** Somente os próprios chamados.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF57
       x-roles:
       - STUDENT
       - TEACHER
@@ -7524,6 +7542,7 @@ paths:
                   status: OPEN
                   priority: LOW
                   support_response: null
+                  responded_at: null
                   created_at: '2026-10-22T16:00:00Z'
                   updated_at: '2026-10-22T16:00:00Z'
                   resolved_at: null
@@ -7544,7 +7563,7 @@ paths:
       description: |-
         Retorna um chamado do usuário autenticado, incluindo a resposta do administrador.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF57
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -7553,7 +7572,7 @@ paths:
         **Autorização adicional:** Somente o solicitante; chamado de outro usuário retorna 404.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF57
       x-roles:
       - STUDENT
       - TEACHER
@@ -7573,6 +7592,7 @@ paths:
                 status: OPEN
                 priority: LOW
                 support_response: null
+                responded_at: null
                 created_at: '2026-10-22T16:00:00Z'
                 updated_at: '2026-10-22T16:00:00Z'
                 resolved_at: null
@@ -7760,6 +7780,7 @@ paths:
               name: Equipe Aurora
               invitations:
               - student_id: 42
+                message: Vem para a equipe!
       responses:
         '201':
           description: Equipe criada.
@@ -8177,6 +8198,7 @@ paths:
                   user_id: 42
                   name: João Lima
                 status: PENDING
+                message: Vem para a equipe!
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
                 leader:
@@ -8270,6 +8292,7 @@ paths:
                   user_id: 42
                   name: João Lima
                 status: PENDING
+                message: Vem para a equipe!
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
                 leader:
@@ -8315,6 +8338,14 @@ paths:
       - STUDENT
       parameters:
       - $ref: '#/components/parameters/TeamId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinRequestCreate'
+            example:
+              message: Sou de Direito e quero ajudar.
       responses:
         '201':
           description: Solicitação registrada.
@@ -8335,8 +8366,11 @@ paths:
                     id: 1
                     name: Engenharia de Software
                 status: PENDING
+                message: Sou de Direito e quero ajudar.
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -8423,6 +8457,7 @@ paths:
                     id: 1
                     name: Engenharia de Software
                 status: PENDING
+                message: Sou de Direito e quero ajudar.
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
         '400':
@@ -8786,11 +8821,12 @@ paths:
 
         **Perfis permitidos:** STUDENT
 
-        **Autorização adicional:** O usuário deve ser o LEADER ativo da equipe. Erro 403: not_team_leader.
+        **Autorização adicional:** Integrante ativo da equipe, líder ou não (#399). Erro 403: permission_denied.
 
         **Regras de negócio:**
-        - O integrante deve pertencer à equipe.
-        - O conteúdo não é retornado nem consultável pelo líder ou pelos alunos.
+        - O integrante observado deve ser ativo na mesma equipe.
+        - Ninguém registra observação sobre si mesmo (400 validation_error).
+        - O conteúdo não é retornado nem consultável pelos alunos: só professor e admin leem, com o autor (anônimo entre os alunos).
       x-status: confirmed
       x-requirements:
       - RF33
@@ -8831,7 +8867,7 @@ paths:
       operationId: teamsListMemberNotes
       summary: Consultar observações sobre integrantes
       description: |-
-        Lista as observações confidenciais registradas pelos líderes da equipe.
+        Lista as observações confidenciais registradas pelos integrantes da equipe.
 
         **Requisitos:** RF39
 
@@ -11491,6 +11527,11 @@ components:
           type: string
           examples:
           - Entrega Preliminar
+        description:
+          type: string
+          description: O que a etapa pede na entrega, para o aluno (#399).
+          examples:
+          - Vídeo de 2 a 5 minutos mostrando o protótipo.
         kind:
           $ref: '#/components/schemas/StageType'
         starts_at:
@@ -11547,6 +11588,7 @@ components:
       - edition_id
       - order
       - name
+      - description
       - kind
       - starts_at
       - ends_at
@@ -11570,6 +11612,12 @@ components:
           maxLength: 100
           examples:
           - Entrega Preliminar
+        description:
+          type: string
+          description: Opcional; vazio por padrão. Espaços nas pontas são removidos.
+          maxLength: 2000
+          examples:
+          - Vídeo de 2 a 5 minutos mostrando o protótipo.
         kind:
           $ref: '#/components/schemas/StageType'
         starts_at:
@@ -11634,6 +11682,12 @@ components:
           maxLength: 100
           examples:
           - Entrega Preliminar
+        description:
+          type: string
+          description: Opcional; vazio por padrão. Espaços nas pontas são removidos.
+          maxLength: 2000
+          examples:
+          - Vídeo de 2 a 5 minutos mostrando o protótipo.
         kind:
           $ref: '#/components/schemas/StageType'
         starts_at:
@@ -12057,6 +12111,11 @@ components:
           type: string
           examples:
           - Entrega Preliminar
+        description:
+          type: string
+          description: O que a etapa pede na entrega, para o aluno (#399).
+          examples:
+          - Vídeo de 2 a 5 minutos mostrando o protótipo.
         kind:
           $ref: '#/components/schemas/StageType'
         starts_at:
@@ -12094,6 +12153,7 @@ components:
       - id
       - order
       - name
+      - description
       - kind
       - starts_at
       - ends_at
@@ -12544,6 +12604,12 @@ components:
             minimum: 1
             examples:
             - 42
+          message:
+            type: string
+            description: Recado opcional (#399). Espaços nas pontas são removidos.
+            maxLength: 300
+            examples:
+            - Vem para a equipe!
         required:
         - student_id
         additionalProperties: false
@@ -12556,6 +12622,12 @@ components:
             maxLength: 254
             examples:
             - maria.souza@a.catolica-to.edu.br
+          message:
+            type: string
+            description: Recado opcional (#399). Espaços nas pontas são removidos.
+            maxLength: 300
+            examples:
+            - Vem para a equipe!
         required:
         - email
         additionalProperties: false
@@ -12586,6 +12658,11 @@ components:
           - name
         status:
           $ref: '#/components/schemas/InvitationStatus'
+        message:
+          type: string
+          description: Recado de quem enviou (#399); vazio quando não há.
+          examples:
+          - Vem para a equipe!
         created_at:
           type: string
           format: date-time
@@ -12616,6 +12693,7 @@ components:
       - team
       - student
       - status
+      - message
       - created_at
       - responded_at
       - leader
@@ -12662,6 +12740,11 @@ components:
           - course
         status:
           $ref: '#/components/schemas/RequestStatus'
+        message:
+          type: string
+          description: Recado de quem enviou (#399); vazio quando não há.
+          examples:
+          - Sou de Direito e quero ajudar.
         created_at:
           type: string
           format: date-time
@@ -12679,8 +12762,20 @@ components:
       - team
       - student
       - status
+      - message
       - created_at
       - responded_at
+    JoinRequestCreate:
+      type: object
+      description: 'Corpo opcional: sem corpo, o pedido vai sem recado.'
+      properties:
+        message:
+          type: string
+          description: Recado opcional (#399). Espaços nas pontas são removidos.
+          maxLength: 300
+          examples:
+          - Sou de Direito e quero ajudar.
+      additionalProperties: false
     JoinRequestDecision:
       type: object
       properties:
@@ -14424,6 +14519,14 @@ components:
           - 'null'
           examples:
           - null
+        responded_at:
+          type:
+          - string
+          - 'null'
+          description: Quando a resposta atual foi dada (#399); nulo sem resposta. Só leitura.
+          format: date-time
+          examples:
+          - null
         created_at:
           type: string
           format: date-time
@@ -14448,6 +14551,7 @@ components:
       - status
       - priority
       - support_response
+      - responded_at
       - created_at
       - updated_at
       - resolved_at

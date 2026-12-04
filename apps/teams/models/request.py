@@ -14,6 +14,8 @@ class Invitation(TimeStampedModel):
     student = models.ForeignKey(
         "accounts.Student", on_delete=models.PROTECT, related_name="invitations"
     )
+    # Recado opcional do líder para o convidado (#399).
+    message = models.TextField(blank=True)
     status = models.CharField(
         max_length=20, choices=InvitationStatus, default=InvitationStatus.PENDING
     )
@@ -44,6 +46,8 @@ class JoinRequest(TimeStampedModel):
     student = models.ForeignKey(
         "accounts.Student", on_delete=models.PROTECT, related_name="join_requests"
     )
+    # Recado opcional do aluno para o líder (#399).
+    message = models.TextField(blank=True)
     status = models.CharField(
         max_length=20, choices=RequestStatus, default=RequestStatus.PENDING
     )

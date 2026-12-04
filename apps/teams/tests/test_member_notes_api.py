@@ -93,20 +93,45 @@ def test_professor_nao_registra_observacao():
     assert response.status_code == 403
 
 
-def test_aluno_que_nao_e_lider_nao_registra_observacao():
+def test_integrante_comum_registra_observacao_sobre_o_lider():
     team, project, leader, target = create_team_with_project()
     client = authenticated_client(target.student.user)
 
     response = client.post(
         f"/api/teams/{team.pk}/member-notes",
-        {
-            "member_id": target.pk,
-            "text": "Observação.",
-        },
+        {"member_id": leader.pk, "text": "Não responde o grupo."},
+        format="json",
+    )
+
+    assert response.status_code == 201, response.data
+    assert mismatches(response.json(), schema("MemberNoteCreated")) == []
+
+
+def test_aluno_de_fora_da_equipe_recebe_permission_denied():
+    team, project, leader, target = create_team_with_project()
+    client = authenticated_client(TeamMemberFactory().student.user)
+
+    response = client.post(
+        f"/api/teams/{team.pk}/member-notes",
+        {"member_id": target.pk, "text": "Observação."},
         format="json",
     )
 
     assert response.status_code == 403
+    assert response.json()["error"]["code"] == "permission_denied"
+
+
+def test_integrante_nao_registra_observacao_sobre_si_mesmo():
+    team, project, leader, target = create_team_with_project()
+    client = authenticated_client(target.student.user)
+
+    response = client.post(
+        f"/api/teams/{team.pk}/member-notes",
+        {"member_id": target.pk, "text": "Observação."},
+        format="json",
+    )
+
+    assert response.status_code == 400
 
 
 def test_professor_com_vinculo_ativo_consulta_observacoes():

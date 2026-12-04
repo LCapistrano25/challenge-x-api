@@ -56,6 +56,7 @@ def request_to_join(
     *,
     actor: User,
     team_id: int,
+    message: str = "",
 ) -> JoinRequest:
     """Registra uma solicitação de entrada do aluno em uma equipe."""
     if actor.role != UserRole.STUDENT:
@@ -135,6 +136,7 @@ def request_to_join(
             join_request = JoinRequest.objects.create(
                 team=team,
                 student=student,
+                message=message.strip(),
             )
     except IntegrityError as error:
         raise RequestAlreadyPending(

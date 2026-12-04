@@ -128,9 +128,22 @@ class TeamSerializer(serializers.ModelSerializer):
         return TeamMemberSerializer(members, many=True).data
 
 
+class MessageField(serializers.CharField):
+    """Recado opcional de até 300 caracteres; recusa número e booleano (#399)."""
+
+    def __init__(self, **kwargs):
+        super().__init__(required=False, allow_blank=True, max_length=300, **kwargs)
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
 class InvitationCreateSerializer(serializers.Serializer):
     student_id = serializers.IntegerField(min_value=1, required=False)
     email = serializers.EmailField(required=False)
+    message = MessageField()
 
     def to_internal_value(self, data):
         if isinstance(data, dict):
@@ -183,6 +196,7 @@ class InvitationSerializer(serializers.ModelSerializer):
             "team",
             "student",
             "status",
+            "message",
             "created_at",
             "responded_at",
             "leader",
@@ -241,6 +255,7 @@ class JoinRequestSerializer(serializers.ModelSerializer):
             "team",
             "student",
             "status",
+            "message",
             "created_at",
             "responded_at",
         ]
@@ -268,6 +283,19 @@ class JoinRequestStatusFilterSerializer(serializers.Serializer):
         choices=RequestStatus.choices,
         required=False,
     )
+
+
+class JoinRequestCreateSerializer(serializers.Serializer):
+    message = MessageField()
+
+    def to_internal_value(self, data):
+        if isinstance(data, dict):
+            unknown_fields = set(data) - set(self.fields)
+            if unknown_fields:
+                raise serializers.ValidationError(
+                    {field: "Campo não permitido." for field in unknown_fields}
+                )
+        return super().to_internal_value(data)
 
 
 class JoinRequestResponseSerializer(serializers.Serializer):

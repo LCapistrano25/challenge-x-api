@@ -16,4 +16,4 @@ class SupportTicketAdmin(admin.ModelAdmin):
     )
     list_filter = ("status", "priority")
     search_fields = ("title", "description", "requester__name", "requester__email")
-    readonly_fields = ("id", "created_at", "updated_at")
+    readonly_fields = ("id", "created_at", "updated_at", "responded_at")

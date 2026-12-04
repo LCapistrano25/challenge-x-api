@@ -3,6 +3,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.core.models import Sdg
+from apps.core.tests.contract import mismatches, schema
 from apps.editions.enums import EditionStatus
 from apps.editions.factories import ChallengeFactory, EditionFactory, EditionSdgFactory
 
@@ -19,6 +20,18 @@ def test_api_list_public_sdgs(api_client):
     response = api_client.get("/api/sdgs")
     assert response.status_code == status.HTTP_200_OK
     assert isinstance(response.data, list)
+
+
+@pytest.mark.django_db
+def test_api_list_public_sdgs_segue_o_schema_public_sdg(api_client):
+    """A rota pública não expõe os campos de administração (#358)."""
+    response = api_client.get("/api/sdgs")
+
+    items = response.json()
+    assert items
+    for item in items:
+        assert set(item) == {"id", "number", "title", "description", "icon"}
+        assert mismatches(item, schema("PublicSdg")) == []
 
 
 @pytest.mark.django_db
@@ -166,6 +179,27 @@ def test_api_create_sdg_without_number_and_title_returns_400(api_client, admin_u
 
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert {"number", "title"} <= response.data["error"]["details"].keys()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("number", [0, 18])
+def test_api_create_sdg_numero_fora_da_faixa_aponta_o_campo(
+    api_client, admin_user, number
+):
+    """Número fora de 1 a 17 volta 400 em details.number, como no contrato (#360)."""
+    api_client.force_authenticate(user=admin_user)
+
+    response = api_client.post(
+        "/api/admin/sdgs",
+        {"number": number, "title": "Fora da faixa"},
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    error = response.json()["error"]
+    assert error["code"] == "validation_error"
+    assert list(error["details"]) == ["number"]
+    assert not Sdg.objects.filter(number=number).exists()
 
 
 @pytest.mark.django_db

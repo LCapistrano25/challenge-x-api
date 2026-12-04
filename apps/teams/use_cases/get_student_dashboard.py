@@ -75,6 +75,7 @@ def _get_dashboard_stages(edition, project=None):
                     "id": stage.pk,
                     "order": stage.order,
                     "name": stage.name,
+                    "description": stage.description,
                     "kind": stage.kind,
                     "starts_at": stage.starts_at,
                     "ends_at": stage.ends_at,

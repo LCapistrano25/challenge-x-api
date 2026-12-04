@@ -89,7 +89,7 @@
 
 ### P-04 — Professor define o próprio escopo de avaliação · Alta
 - O RF36.1 deixa o professor selecionar os próprios cursos no primeiro acesso, e `teacher_course.active` tem default `true`.
-- Pelo RFXX ("Atualizar cadastro de professor"), o vínculo com cursos define quais projetos ele avalia, e somente o Administrador altera esse vínculo.
+- Pelo RF54 ("Atualizar cadastro de professor"), o vínculo com cursos define quais projetos ele avalia, e somente o Administrador altera esse vínculo.
 - **Impacto:** do jeito atual, o professor ganha permissão de avaliação sem validação administrativa. O próprio contrato de auth já sinaliza esse risco.
 - **Decidir:** se o vínculo criado no RF36.1 nasce ativo ou pendente de aprovação do Admin (por exemplo, gravado com `active = false`, sem mudar o schema).
 - **Resolvida (16/11/2026, #68):** o vínculo nasce ativo. A escolha é única, no primeiro acesso: uma nova tentativa recebe 409 `teacher_profile_exists`. Depois disso, só o Admin altera os cursos. O frontend confirma a escolha antes de salvar.
@@ -108,7 +108,7 @@
 ### P-06 — Status divergentes · Alta
 | Fonte | Status |
 |---|---|
-| RFXX (Admin) | em análise, atendido, recusado |
+| RF52 (Admin) | em análise, atendido, recusado |
 | Contrato da API | `PENDENTE`, `EM_ANALISE`, `ATENDIDO`, `RECUSADO` |
 | DBML | `OPEN`, `IN_PROGRESS`, `WAITING_USER`, `RESOLVED`, `CLOSED` |
 
@@ -129,7 +129,7 @@
 - **Resolvida (24/11/2026, #217):** `WAITING_USER` continua no contrato, mas a orientação aos admins é não usar, porque o usuário não tem como responder. A API não bloqueia o status.
 
 ### P-09 — Tipo de solicitação e prioridade · Baixa
-- O RFXX (Aluno/Professor) recebe um "tipo de solicitação", mas não existe campo para isso no DBML.
+- O RF57 (Aluno/Professor) recebe um "tipo de solicitação", mas não existe campo para isso no DBML.
 - `priority` existe no DBML, mas nenhum requisito diz quem define (usuário ou Admin) nem se pode ser alterada.
 - **Resolvida (26/11/2026, #73):** sem tipo de solicitação. O chamado abre com `priority = MEDIUM`, e só o admin altera a prioridade ao atender (`answer_ticket`).
 
@@ -306,7 +306,7 @@
 - O RF42 cita o **RF15**, que foi removido (ver P-29).
 - Os critérios de aceitação do RF19 são cópia dos do RF18.
 - O texto do RF50 está duplicado e truncado.
-- Há requisitos com código **RFXX** sem numeração, e o requisito de chamado aparece duplicado em Acadêmico e Professor.
+- Há requisitos com código **RFXX** sem numeração, e o requisito de chamado aparece duplicado em Acadêmico e Professor. (A revisão 09 do documento, de 02/12, numerou esses requisitos como RF52 a RF57.)
 - O RF30 diz que o projeto é cadastrado "com base nas ODS previamente selecionadas" (plural), mas o projeto tem um único desafio e, portanto, uma única ODS.
 
 ---
@@ -443,8 +443,8 @@ Dois desvios do contrato de auth, ambos pela regra "DBML como referência":
 | RF44 | Parcial | `GET /api/public/editions/current`; notícias e canal de dúvidas sem modelo (P-35) |
 | RF47, RF48 | Coberto | `/api/admin/editions`, `/close` |
 | RF51 | Parcial | Reflexo no painel e bloqueio de entregas; a verificação é um processo agendado, sem endpoint (P-23) |
-| RFXX (atualizar aluno, professor e avaliador; desativar usuário) | Coberto | `/api/admin/students`, `/teachers`, `/external-evaluators` e `/status` |
-| RFXX (chamados) | Coberto (proposto) | `/api/support/tickets`, `/api/admin/support/tickets` |
+| RF53 a RF56 (atualizar aluno, professor e avaliador; desativar usuário) | Coberto | `/api/admin/students`, `/teachers`, `/external-evaluators` e `/status` |
+| RF52 e RF57 (chamados) | Coberto (proposto) | `/api/support/tickets`, `/api/admin/support/tickets` |
 | Notificações (RF22–RF28) | Coberto | `GET /api/notifications`, `POST /api/notifications/{id}/read` |
 
 O processamento agendado (cancelar convites ao fim da formação, aplicar RF51 e gravar nota zero) não aparece como endpoint, porque não é uma operação HTTP.

@@ -125,6 +125,12 @@ Ordem do fluxo: **calcular → finalistas → avaliação externa → pódio →
 - Só edição em `SETUP` aceita o PUT: publicada dá `409 edition_published`, encerrada dá `409 edition_closed`.
 - Os critérios não precisam somar o valor da etapa (D-02).
 
+### Observações sobre integrantes por qualquer integrante (#399, item 4, 04/12)
+
+| O quê | Chamada | Para o front |
+|---|---|---|
+| **Quem registra** | `POST /api/teams/{team_id}/member-notes` | Agora **qualquer integrante ativo**, não só o líder. Libere `/academico/avaliacao-membro` para todos os integrantes; a lista de quem pode ser observado são os outros integrantes ativos, inclusive o líder. Erros: 403 **`permission_denied`** para quem não é integrante ativo (antes `not_team_leader`); 400 ao observar a si mesmo. O texto continua invisível para os alunos (anônimo entre eles); professor e admin veem o autor no `GET`. |
+
 ### Encerrar a edição (#130)
 
 `POST /api/admin/editions/{edition_id}/close` com o corpo **exato** `{"confirm": true}`.
@@ -170,6 +176,13 @@ Os schemas `Certificate`, `CertificateTemplate`, `CertificateTemplateWrite` e o 
 | **ODS: POST e PATCH incompletos** (#290) | `POST/PATCH /api/admin/sdgs` | POST sem `number` ou `title` e PATCH sem nenhum campo respondem 400 `validation_error` (antes 500 e 200). |
 | **Mais limites no contrato** (#290) | formulário final, cadastro do aluno, prorrogação, retificação, observações | `order` da pergunta vai até 32767; `registration_number`, `reason` da prorrogação e da retificação com `minLength: 1`; `member_id` com `minimum: 1`. |
 
+### Mensagem no convite e no pedido de entrada (#399, item 3, 04/12)
+
+| O quê | Chamada | Para o front |
+|---|---|---|
+| **Recado no convite** | `POST /api/teams/{team_id}/invitations` e itens de `invitations` no `POST /api/teams` | Campo opcional **`message`** (até 300 caracteres) junto de `student_id` ou `email`. Volta em `Invitation.message` (`""` quando não há); mostre ao convidado em `/api/me/invitations`. |
+| **Recado no pedido de entrada** | `POST /api/teams/{team_id}/join-requests` | Corpo agora opcional **`{"message"}`** (até 300 caracteres); sem corpo continua valendo. Volta em `JoinRequest.message`; mostre ao líder na lista de pedidos. Campo desconhecido: 400. |
+
 ### Casos atípicos do professor (#304, 28/11)
 
 | O quê | Onde | Para o front |
@@ -183,6 +196,12 @@ Os schemas `Certificate`, `CertificateTemplate`, `CertificateTemplateWrite` e o 
 | **Curso de aluno em equipe** (S8, #322) | `PATCH /api/admin/students/{user_id}` | Trocar o curso de aluno que está em equipe ativa de edição não encerrada dá **400 `validation_error`** em `details.course_id`. Mostre a mensagem junto do campo de curso. |
 | **Pendentes cancelados no fim da formação** (S9, #324) | `GET /api/me/invitations`, `GET /api/me/join-requests` e listas da equipe | Quando a formação da equipe acaba, convites e pedidos de entrada pendentes viram `CANCELLED`. Trate como encerrados (sem botão de responder). |
 
+### Chamado: data da resposta (#399, item 2, 04/12)
+
+| O quê | Chamada | Para o front |
+|---|---|---|
+| **Data da resposta** | `GET /api/support/tickets/{ticket_id}`, listas e `PATCH /api/admin/support/tickets/{ticket_id}` | Campo novo **`responded_at`** (date-time ou `null`, só leitura) em `SupportTicket` e `SupportTicketAdmin`. Mostre "Respondido em DD/MM/AAAA HH:MM" junto da resposta. É nulo enquanto não há resposta; muda quando o admin troca o texto da resposta. |
+
 ### Preparar e excluir edição (admin, #352, #354 e #355, 01/12)
 
 | O quê | Chamada | Para o front |
@@ -190,6 +209,12 @@ Os schemas `Certificate`, `CertificateTemplate`, `CertificateTemplateWrite` e o 
 | **Prontidão para publicar** (#352) | `GET /api/admin/editions/{edition_id}/publication-readiness` | Devolve `{ready, pending}`, com as mesmas pendências do 409 `publication_requirements_not_met` do publicar. Monte a página "Preparar edição" só com `pending`, sem repetir regra. Edição fora de `SETUP`: 409 `edition_not_in_setup`. |
 | **Uma edição publicada por vez** (#354) | `pending` da rota acima e `details` do 409 de `POST .../publish` | Chave nova **`published_edition`**: já existe edição publicada; a mensagem traz o nome dela. Mostre a mensagem como vem e mantenha "Publicar" desabilitado enquanto `ready` for `false`. A pendência some quando a anterior é encerrada. Criar edição em `SETUP` continua livre. |
 | **Excluir edição em configuração** (#355) | `DELETE /api/admin/editions/{edition_id}` | Só ADMIN e só para `status = SETUP` (esconda o botão nas demais). 204 sem corpo. Peça confirmação: apaga desafios, categorias, critérios, etapas, ODS habilitadas, avaliadores vinculados e o formulário da final; cursos e ODS do catálogo ficam. Erros pelo `error.code`: 409 `edition_not_in_setup` (a edição já foi publicada; recarregue) e 409 `edition_in_use` (há equipe, projeto ou resultado; nada é apagado). Depois do 204, invalide a lista de edições. |
+
+### Rodada de sugestões da homologação (#399, 04/12)
+
+| O quê | Chamada | Para o front |
+|---|---|---|
+| **Descrição da etapa** (item 1) | `POST /api/admin/editions/{edition_id}/stages`, `PATCH /api/admin/stages/{stage_id}`; leitura em `Stage` e `StageSchedule` | Campo **`description`** (texto, até 2.000 caracteres, opcional, `""` por padrão). No admin, um campo de texto no formulário da etapa, editável enquanto a edição está em configuração, como os demais. Para o aluno, mostre o texto onde a etapa aparece: entrega (`StageDeliverable.stage`), painel (`DashboardStage.stage`) e cronograma público. Texto vazio: não mostre nada. |
 
 ---
 

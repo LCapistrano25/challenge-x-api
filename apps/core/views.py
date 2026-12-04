@@ -18,6 +18,7 @@ from apps.core.use_cases.list_public_sdgs import list_public_sdgs
 from apps.core.use_cases.list_sdgs import list_sdgs
 from apps.core.use_cases.update_course import update_course
 from apps.core.use_cases.update_sdg import update_sdg
+from apps.public.serializers import PublicSdgSerializer
 
 
 class CourseSerializer(serializers.ModelSerializer):
@@ -34,7 +35,7 @@ def _active_filter(request) -> bool | None:
         return None
     lowered = raw.lower()
     if lowered not in ("true", "false"):
-        raise DRFValidationError({"active": "Use true ou false."})
+        raise DRFValidationError({"active": ["Use true ou false."]})
     return lowered == "true"
 
 
@@ -137,7 +138,7 @@ class SdgSerializer(serializers.Serializer):
     """Serializer para validar entrada e saída de ODS."""
 
     id = serializers.IntegerField(read_only=True)
-    number = serializers.IntegerField(required=False)
+    number = serializers.IntegerField(min_value=1, max_value=17, required=False)
     title = serializers.CharField(max_length=200, required=False)
     description = serializers.CharField(
         allow_blank=True, allow_null=True, required=False
@@ -176,7 +177,7 @@ class SdgPublicListView(APIView):
 
     def get(self, request):
         sdgs = list_public_sdgs()
-        serializer = SdgSerializer(sdgs, many=True)
+        serializer = PublicSdgSerializer(sdgs, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 

@@ -340,6 +340,7 @@ class StageSerializer(serializers.ModelSerializer):
             "edition_id",
             "order",
             "name",
+            "description",
             "kind",
             "starts_at",
             "ends_at",
@@ -432,6 +433,7 @@ class StageSubmissionFieldWriteSerializer(
 class StageWriteSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
     order = StrictIntegerField(min_value=1, max_value=32767)
     name = StrictCharField(max_length=100)
+    description = StrictCharField(required=False, allow_blank=True, max_length=2000)
     kind = serializers.ChoiceField(choices=StageKind.values)
     starts_at = StageDateTimeField()
     ends_at = StageDateTimeField()

@@ -91,7 +91,7 @@ ALL = ["STUDENT", "TEACHER", "EXTERNAL_REVIEWER", "ADMIN"]
 def op(method, path, opid, tag, summary, rf, roles, desc, *, authz=None, rules=(), params=(),
        body=None, ct="application/json", req_ex=None, ok=None, ok_code="200",
        ok_desc="Operação concluída.", errs=(), conflicts=(), pend=(), public=False, more=None,
-       body_alt=None):
+       body_alt=None, body_required=True):
     assert opid not in OPIDS, opid
     OPIDS.add(opid)
     lines = [desc, "", "**Requisitos:** " + ", ".join(rf), ""]
@@ -118,7 +118,7 @@ def op(method, path, opid, tag, summary, rf, roles, desc, *, authz=None, rules=(
         # body_alt: outros content-types da mesma operação ({content-type: schema}).
         for alt_ct, alt_schema in (body_alt or {}).items():
             content[alt_ct] = {"schema": alt_schema}
-        o["requestBody"] = {"required": True, "content": content}
+        o["requestBody"] = {"required": body_required, "content": content}
     resp = {}
     if ok is None:
         resp[ok_code] = {"description": ok_desc}
@@ -374,15 +374,15 @@ SC["DeliverableFieldWrite"] = obj({
     "formats": nul(STR(ex="pdf", maxLength=200)), "max_size_mb": nul(INT(ex=10, minimum=1)),
 }, ["kind"], strict=True)
 SC["Stage"] = obj({
-    "id": INT(ex=7), "edition_id": INT(ex=3), "order": INT(ex=3), "name": STR(ex="Entrega Preliminar"), "kind": ref("StageType"),
+    "id": INT(ex=7), "edition_id": INT(ex=3), "order": INT(ex=3), "name": STR(ex="Entrega Preliminar"), "description": TXT("O que a etapa pede na entrega, para o aluno (#399).", "Vídeo de 2 a 5 minutos mostrando o protótipo."), "kind": ref("StageType"),
     "starts_at": DT(ex="2026-04-01T00:00:00Z"), "ends_at": DT(ex="2026-04-20T23:59:00Z"),
     "evaluation_ends_at": nul(DT("Prazo limite para avaliação dos professores; obrigatório em etapa pontuada (P-19).", "2026-04-27T23:59:00Z")),
     "scored": BOOL(ex=True),
     "max_score": nul(DEC(ex="3.00")), "min_evaluations": INT(ex=2, minimum=1),
     "submission_fields": arr(ref("DeliverableField")), "created_at": DT(), "updated_at": DT(),
-}, ["id", "edition_id", "order", "name", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "min_evaluations", "submission_fields", "created_at", "updated_at"])
+}, ["id", "edition_id", "order", "name", "description", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "min_evaluations", "submission_fields", "created_at", "updated_at"])
 SC["StageCreate"] = obj({
-    "order": INT(ex=3, minimum=1), "name": STR(ex="Entrega Preliminar", maxLength=100), "kind": ref("StageType"),
+    "order": INT(ex=3, minimum=1), "name": STR(ex="Entrega Preliminar", maxLength=100), "description": TXT("Opcional; vazio por padrão. Espaços nas pontas são removidos.", "Vídeo de 2 a 5 minutos mostrando o protótipo.", maxLength=2000), "kind": ref("StageType"),
     "starts_at": DT(ex="2026-04-01T00:00:00Z"), "ends_at": DT(ex="2026-04-20T23:59:00Z"),
     "evaluation_ends_at": nul(DT("Prazo limite para avaliação dos professores; obrigatório e posterior a ends_at quando scored=true.", "2026-04-27T23:59:00Z")),
     "scored": BOOL(ex=True, default=True),
@@ -390,7 +390,7 @@ SC["StageCreate"] = obj({
     "submission_fields": arr(ref("DeliverableFieldWrite")),
 }, ["order", "name", "kind", "starts_at", "ends_at"], strict=True)
 SC["StageUpdate"] = obj({
-    "order": INT(ex=3, minimum=1), "name": STR(ex="Entrega Preliminar", maxLength=100), "kind": ref("StageType"),
+    "order": INT(ex=3, minimum=1), "name": STR(ex="Entrega Preliminar", maxLength=100), "description": TXT("Opcional; vazio por padrão. Espaços nas pontas são removidos.", "Vídeo de 2 a 5 minutos mostrando o protótipo.", maxLength=2000), "kind": ref("StageType"),
     "starts_at": DT(ex="2026-04-01T00:00:00Z"), "ends_at": DT(ex="2026-04-22T23:59:00Z"),
     "evaluation_ends_at": nul(DT(ex="2026-04-29T23:59:00Z")),
     "scored": BOOL(ex=True),
@@ -436,11 +436,11 @@ SC["EditionEvaluatorUpdate"] = obj({"course_id": nul(INT("Nulo = todos os cursos
 
 # ---------------------------------------------------------------- public
 SC["StageSchedule"] = obj({
-    "id": INT(ex=7), "order": INT(ex=3), "name": STR(ex="Entrega Preliminar"), "kind": ref("StageType"),
+    "id": INT(ex=7), "order": INT(ex=3), "name": STR(ex="Entrega Preliminar"), "description": TXT("O que a etapa pede na entrega, para o aluno (#399).", "Vídeo de 2 a 5 minutos mostrando o protótipo."), "kind": ref("StageType"),
     "starts_at": DT(ex="2026-04-01T00:00:00Z"), "ends_at": DT(ex="2026-04-20T23:59:00Z"),
     "evaluation_ends_at": nul(DT(ex="2026-04-27T23:59:00Z")),
     "scored": BOOL(ex=True), "max_score": nul(DEC(ex="3.00")), "phase_status": ref("PhaseStatus"),
-}, ["id", "order", "name", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "phase_status"])
+}, ["id", "order", "name", "description", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "phase_status"])
 SC["PublicChallenge"] = obj({"id": INT(ex=15),
                              "description": TXT(ex="Propor uma solução para reduzir o desperdício de água nas instalações da universidade."),
                              "course": ref("CourseSummary"), "sdg": ref("SdgSummary")}, ["id", "description", "course", "sdg"])
@@ -506,7 +506,7 @@ SC["InvitableStudent"] = obj(
 SC["InvitationCreate"] = {
     "oneOf": [
         obj(
-            {"student_id": USER_ID("Aluno cadastrado a ser convidado.")},
+            {"student_id": USER_ID("Aluno cadastrado a ser convidado."), "message": TXT("Recado opcional (#399). Espaços nas pontas são removidos.", "Vem para a equipe!", maxLength=300)},
             ["student_id"],
             strict=True,
         ),
@@ -514,7 +514,8 @@ SC["InvitationCreate"] = {
             {
                 "email": EMAIL(
                     "E-mail de aluno cadastrado, ativo e com e-mail confirmado."
-                )
+                ),
+                "message": TXT("Recado opcional (#399). Espaços nas pontas são removidos.", "Vem para a equipe!", maxLength=300),
             },
             ["email"],
             strict=True,
@@ -537,6 +538,7 @@ SC["Invitation"] = obj(
             ["user_id", "name"],
         ),
         "status": ref("InvitationStatus"),
+        "message": TXT("Recado de quem enviou (#399); vazio quando não há.", "Vem para a equipe!"),
         "created_at": DT(),
         "responded_at": nul(DT(ex=None)),
         "leader": nul(ref("TeamLeader")),
@@ -553,6 +555,7 @@ SC["Invitation"] = obj(
         "team",
         "student",
         "status",
+        "message",
         "created_at",
         "responded_at",
         "leader",
@@ -562,8 +565,10 @@ SC["Invitation"] = obj(
 SC["InvitationResponse"] = obj({"status": STR(ex="ACCEPTED", enum=["ACCEPTED", "DECLINED"])}, ["status"], strict=True)
 SC["JoinRequest"] = obj({"id": INT(ex=45), "team": ref("TeamRef"),
                          "student": obj({"user_id": USER_ID(), "name": STR(ex="Pedro Alves"), "course": ref("CourseSummary")}, ["user_id", "name", "course"]),
-                         "status": ref("RequestStatus"), "created_at": DT(), "responded_at": nul(DT(ex=None))},
-                        ["id", "team", "student", "status", "created_at", "responded_at"])
+                         "status": ref("RequestStatus"), "message": TXT("Recado de quem enviou (#399); vazio quando não há.", "Sou de Direito e quero ajudar."), "created_at": DT(), "responded_at": nul(DT(ex=None))},
+                        ["id", "team", "student", "status", "message", "created_at", "responded_at"])
+SC["JoinRequestCreate"] = obj({"message": TXT("Recado opcional (#399). Espaços nas pontas são removidos.", "Sou de Direito e quero ajudar.", maxLength=300)}, strict=True,
+                              desc="Corpo opcional: sem corpo, o pedido vai sem recado.")
 SC["JoinRequestDecision"] = obj({"status": STR(ex="APPROVED", enum=["APPROVED", "REJECTED"])}, ["status"], strict=True)
 SC["LeadershipTransfer"] = obj({"member_id": INT("Vínculo (team_member) ativo que receberá a liderança.", 102, minimum=1)}, ["member_id"], strict=True)
 SC["LeadershipRequestCreate"] = obj({"justification": TXT(ex="O líder anterior deixou a instituição sem transferir a liderança.", minLength=1)}, ["justification"], strict=True)
@@ -777,8 +782,9 @@ SC["SupportTicketCreate"] = obj({"title": STR(ex="Correção de matrícula", max
 SC["SupportTicket"] = obj({"id": UUID(ex="b7e1c2d4-5f6a-4b8c-9d0e-1f2a3b4c5d6e"), "title": STR(ex="Correção de matrícula"),
                            "description": TXT(ex="Minha matrícula foi cadastrada incorretamente."), "status": ref("SupportTicketStatus"),
                            "priority": ref("SupportTicketPriority"), "support_response": nul(TXT(ex=None)),
+                           "responded_at": nul(DT("Quando a resposta atual foi dada (#399); nulo sem resposta. Só leitura.", None)),
                            "created_at": DT(), "updated_at": DT(), "resolved_at": nul(DT(ex=None))},
-                          ["id", "title", "description", "status", "priority", "support_response", "created_at", "updated_at", "resolved_at"])
+                          ["id", "title", "description", "status", "priority", "support_response", "responded_at", "created_at", "updated_at", "resolved_at"])
 SC["SupportTicketAdmin"] = {"allOf": [ref("SupportTicket"), obj({
     "requester": obj({"user_id": USER_ID(), "name": STR(ex="Maria Souza"), "email": EMAIL(), "role": ref("UserRole")}, ["user_id", "name", "email", "role"]),
     "assigned_to": nul(ref("UserSummary")),
@@ -927,11 +933,11 @@ op("post", "/api/auth/external-evaluators", "accountsCreateExternalEvaluator", "
    conflicts=[("email_taken", "E-mail já cadastrado.")], pend=["P-05"])
 
 for kind, plural, sch, upd, ptype, rfname, extra_rules in [
-    ("aluno", "students", "StudentAdmin", "StudentAdminUpdate", PStudent, "RFXX — Atualizar cadastro de aluno",
+    ("aluno", "students", "StudentAdmin", "StudentAdminUpdate", PStudent, "RF53 — Atualizar cadastro de aluno",
      ["registration_number continua única.", "term entre 1 e term_count do curso informado ou atual.", "Preserva vínculos com equipes, projetos, entregas e avaliações.", "Não troca o curso de aluno em equipe ativa de edição não encerrada (400 em details.course_id, #322); o Django admin continua permitindo, para corrigir cadastro errado."]),
-    ("professor", "teachers", "TeacherAdmin", "TeacherAdminUpdate", PTeacher, "RFXX — Atualizar cadastro de professor",
+    ("professor", "teachers", "TeacherAdmin", "TeacherAdminUpdate", PTeacher, "RF54 — Atualizar cadastro de professor",
      ["Cursos devem existir; o mesmo course_id repetido na lista responde 400 validation_error.", "Inativar um vínculo (active=false) remove o escopo de avaliação naquele curso, preservando o histórico."]),
-    ("avaliador externo", "external-evaluators", "ExternalEvaluatorAdmin", "ExternalEvaluatorAdminUpdate", PEval, "RFXX — Atualizar cadastro de avaliador externo",
+    ("avaliador externo", "external-evaluators", "ExternalEvaluatorAdmin", "ExternalEvaluatorAdminUpdate", PEval, "RF55 — Atualizar cadastro de avaliador externo",
      ["Preserva avaliações já realizadas.", "Não existe exclusão física de avaliador; usa-se a desativação."]),
 ]:
     cap = "".join(w.capitalize() for w in plural.split("-"))
@@ -943,11 +949,11 @@ for kind, plural, sch, upd, ptype, rfname, extra_rules in [
     op("get", f"/api/admin/{plural}/{{user_id}}", f"accountsGet{cap[:-1]}", "accounts", f"Consultar {kind}",
        [rfname.split(" —")[0]], ["ADMIN"], f"Retorna os dados de um {kind}.", params=["UserId"], ok=ref(sch), errs=["404"])
     op("patch", f"/api/admin/{plural}/{{user_id}}", f"accountsUpdate{cap[:-1]}", "accounts", f"Atualizar cadastro de {kind}",
-       ["RFXX"], ["ADMIN"], f"{rfname}. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.",
+       [rfname.split(" —")[0]], ["ADMIN"], f"{rfname}. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.",
        params=["UserId"], body=ref(upd), ok=ref(sch), errs=["404"], rules=extra_rules,
        conflicts=[("registration_number_taken", "Matrícula já cadastrada.")] if plural == "students" else ())
     op("patch", f"/api/admin/{plural}/{{user_id}}/status", f"accountsSet{cap[:-1]}Status", "accounts", f"Ativar ou desativar {kind}",
-       ["RFXX"], ["ADMIN"], "RFXX — Desativar usuário da plataforma. Recebe o status explícito.",
+       ["RF56"], ["ADMIN"], "RF56 — Desativar usuário da plataforma. Recebe o status explícito.",
        params=["UserId"], body=ref("UserStatusUpdate"), ok=ref("UserStatus"), errs=["404"],
        rules=["A desativação impede novas autenticações e invalida o acesso de sessões abertas (verificação de active a cada requisição).",
               "Nunca exclui o cadastro nem registros históricos.", "Contas ADMIN não são alteradas por esta rota."])
@@ -1124,7 +1130,7 @@ op("post", "/api/admin/editions/{edition_id}/evaluators", "evaluationsLinkEditio
    rules=["Uma única abrangência por avaliador em cada edição.", "A permissão expira com o encerramento da edição."],
    conflicts=[("evaluator_already_linked", "O avaliador já está vinculado a esta edição."), CLOSED], pend=["P-05"])
 op("patch", "/api/admin/editions/{edition_id}/evaluators/{evaluator_id}", "evaluationsUpdateEditionEvaluator", "evaluations",
-   "Alterar abrangência do avaliador na edição", ["RF11", "RFXX"], ["ADMIN"], "Altera a abrangência (curso) do avaliador na edição.",
+   "Alterar abrangência do avaliador na edição", ["RF11", "RF55"], ["ADMIN"], "Altera a abrangência (curso) do avaliador na edição.",
    params=["EditionId", "EvaluatorId"], body=ref("EditionEvaluatorUpdate"), ok=ref("EditionEvaluator"), errs=["404"], conflicts=[CLOSED])
 
 # ---------- public
@@ -1212,7 +1218,7 @@ op("post", "/api/invitations/{invitation_id}/respond", "teamsRespondInvitation",
           "Notifica o LEADER (TEAM).", "Convites pendentes são cancelados automaticamente ao fim da formação."],
    conflicts=[FORM_CLOSED, TEAM_FULL, IN_TEAM, ("invitation_not_pending", "O convite não está pendente.")])
 op("post", "/api/teams/{team_id}/join-requests", "teamsCreateJoinRequest", "teams", "Solicitar entrada em equipe", ["RF24"], ["STUDENT"],
-   "Registra solicitação de entrada.", params=["TeamId"], ok=ref("JoinRequest"), ok_code="201", ok_desc="Solicitação registrada.", errs=["404"],
+   "Registra solicitação de entrada.", params=["TeamId"], body=ref("JoinRequestCreate"), body_required=False, ok=ref("JoinRequest"), ok_code="201", ok_desc="Solicitação registrada.", errs=["404"],
    authz="Aluno sem equipe ativa na edição.",
    rules=["Somente durante a formação.", "A equipe deve ter vaga.", "Uma solicitação PENDING por aluno e equipe.", "Notifica o LEADER (TEAM)."],
    conflicts=[FORM_CLOSED, TEAM_FULL, IN_TEAM, ("join_request_pending_exists", "Já existe solicitação pendente para esta equipe.")])
@@ -1263,10 +1269,11 @@ op("post", "/api/leadership-requests/{leadership_request_id}/decide", "teamsDeci
 op("post", "/api/teams/{team_id}/member-notes", "teamsCreateMemberNote", "teams", "Registrar observação sobre integrante", ["RF33"], ["STUDENT"],
    "Registra observação confidencial sobre um integrante.", params=["TeamId"], body=ref("MemberNoteCreate"), ok=ref("MemberNoteCreated"),
    ok_code="201", ok_desc="Observação registrada.", errs=["400", "403", "404"],
-   authz=LEADER + " Erro 403: not_team_leader.",
-   rules=["O integrante deve pertencer à equipe.", "O conteúdo não é retornado nem consultável pelo líder ou pelos alunos."])
+   authz="Integrante ativo da equipe, líder ou não (#399). Erro 403: permission_denied.",
+   rules=["O integrante observado deve ser ativo na mesma equipe.", "Ninguém registra observação sobre si mesmo (400 validation_error).",
+          "O conteúdo não é retornado nem consultável pelos alunos: só professor e admin leem, com o autor (anônimo entre os alunos)."])
 op("get", "/api/teams/{team_id}/member-notes", "teamsListMemberNotes", "teams", "Consultar observações sobre integrantes", ["RF39"], ["TEACHER", "ADMIN"],
-   "Lista as observações confidenciais registradas pelos líderes da equipe.", params=["TeamId"], ok=arr(ref("MemberNote")), errs=["404"],
+   "Lista as observações confidenciais registradas pelos integrantes da equipe.", params=["TeamId"], ok=arr(ref("MemberNote")), errs=["404"],
    authz="TEACHER com vínculo ativo no curso do desafio do projeto; ADMIN.")
 op("get", "/api/admin/teams", "teamsAdminList", "teams", "Listar equipes (administração)", ["RF13"], ["ADMIN"], "Lista equipes com situação.",
    params=["EditionFilter", "TeamStatusFilter", "Search"] + PAGE, ok=PAdminTeam,
@@ -1355,7 +1362,7 @@ op("post", "/api/admin/teams/{team_id}/deadline-extensions", "projectsCreateDead
           "O novo prazo precisa ser depois do fim da etapa e a etapa, da edição do projeto (400 validation_error).",
           "Justificativa obrigatória.",
           "Vale só para esta equipe; vale o maior entre o prazo da etapa e a prorrogação, para os envios, a avaliação e a nota zero.",
-          "Equipe sem projeto, equipe ou etapa inexistente: 404. Edição encerrada não aceita (RN33).",
+          "Equipe sem projeto, equipe ou etapa inexistente: 404. Edição encerrada não aceita (RN-ADM-33).",
           "O administrador (granted_by) e a data (granted_at) vêm da sessão e do servidor, nunca do corpo."],
    conflicts=[("deadline_extension_already_granted", "A equipe já tem prorrogação de prazo nesta etapa."), CLOSED], pend=["P-46"])
 
@@ -1403,7 +1410,7 @@ op("post", "/api/admin/evaluations/{evaluation_id}/rectifications", "evaluations
           "Vale mesmo com o prazo de avaliação encerrado.",
           "Justificativa obrigatória; new_points entre 0 e o máximo do critério e diferente do valor atual.",
           "O critério precisa ter sido pontuado na avaliação (400 validation_error).",
-          "Edição encerrada não aceita ajuste, nem do administrador (RN33).",
+          "Edição encerrada não aceita ajuste, nem do administrador (RN-ADM-33).",
           "Recalcula a nota da etapa; a resposta traz o valor novo em stage_score."],
    pend=["P-21"])
 op("get", "/api/projects/{project_id}/scores", "evaluationsGetProjectScores", "evaluations", "Notas e feedbacks das etapas", ["RF32"],
@@ -1411,7 +1418,7 @@ op("get", "/api/projects/{project_id}/scores", "evaluationsGetProjectScores", "e
    params=["ProjectId"], ok=ref("ProjectScores"), errs=["404"],
    authz="STUDENT: integrante ativo da equipe. TEACHER: vínculo ativo com o curso do desafio. ADMIN: qualquer.",
    rules=["Nota = média aritmética das avaliações finalizadas.", "Abaixo de min_evaluations, status PENDING; valor, média por critério e feedbacks ficam ocultos.",
-          "Sem entrega no prazo da equipe (com a prorrogação), nota zero: status ZERO_NO_SUBMISSION, value 0.00 e deliverable_status NOT_DELIVERED. Um job (apply_zero_scores) grava o zero (RN24, P-27).", "Avaliações finais de avaliadores externos não aparecem."],
+          "Sem entrega no prazo da equipe (com a prorrogação), nota zero: status ZERO_NO_SUBMISSION, value 0.00 e deliverable_status NOT_DELIVERED. Um job (apply_zero_scores) grava o zero (RN-ADM-24, P-27).", "Avaliações finais de avaliadores externos não aparecem."],
    pend=["P-27", "P-33", "P-44"])
 op("get", "/api/evaluator/finalists", "evaluationsListFinalists", "evaluations", "Painel de projetos finalistas", ["RF42"], ["EXTERNAL_REVIEWER"],
    "Lista os projetos finalistas dentro da abrangência do avaliador, com sua situação de avaliação.",
@@ -1477,24 +1484,25 @@ op("post", "/api/admin/editions/{edition_id}/results/homologate", "resultsApprov
    pend=["P-46"])
 
 # ---------- support
-op("post", "/api/support/tickets", "supportCreateTicket", "support", "Abrir chamado de correção cadastral", ["RFXX"], ["STUDENT", "TEACHER"],
+op("post", "/api/support/tickets", "supportCreateTicket", "support", "Abrir chamado de correção cadastral", ["RF57"], ["STUDENT", "TEACHER"],
    "Abre chamado vinculado ao usuário autenticado; não altera o cadastro.", body=ref("SupportTicketCreate"), ok=ref("SupportTicket"),
    ok_code="201", ok_desc="Chamado aberto.", rules=["Status inicial OPEN; prioridade inicial MEDIUM.", "O solicitante sempre é o usuário do token."],
    pend=["P-06", "P-09", "P-10", "P-11"])
-op("get", "/api/support/tickets", "supportListMyTickets", "support", "Listar meus chamados", ["RFXX"], ["STUDENT", "TEACHER"],
+op("get", "/api/support/tickets", "supportListMyTickets", "support", "Listar meus chamados", ["RF57"], ["STUDENT", "TEACHER"],
    "Lista os chamados do usuário autenticado.", params=["TicketStatusFilter"] + PAGE, ok=PTicket, authz="Somente os próprios chamados.")
-op("get", "/api/support/tickets/{ticket_id}", "supportGetMyTicket", "support", "Consultar meu chamado", ["RFXX"], ["STUDENT", "TEACHER"],
+op("get", "/api/support/tickets/{ticket_id}", "supportGetMyTicket", "support", "Consultar meu chamado", ["RF57"], ["STUDENT", "TEACHER"],
    "Retorna um chamado do usuário autenticado, incluindo a resposta do administrador.", params=["TicketId"], ok=ref("SupportTicket"), errs=["404"],
    authz="Somente o solicitante; chamado de outro usuário retorna 404.")
-op("get", "/api/admin/support/tickets", "supportAdminListTickets", "support", "Listar chamados (administração)", ["RFXX"], ["ADMIN"],
+op("get", "/api/admin/support/tickets", "supportAdminListTickets", "support", "Listar chamados (administração)", ["RF52"], ["ADMIN"],
    "Lista chamados de todos os usuários.", params=["TicketStatusFilter", "TicketPriorityFilter", "AssignedToFilter", "Search"] + PAGE, ok=PTicketAdmin)
-op("get", "/api/admin/support/tickets/{ticket_id}", "supportAdminGetTicket", "support", "Consultar chamado (administração)", ["RFXX"], ["ADMIN"],
+op("get", "/api/admin/support/tickets/{ticket_id}", "supportAdminGetTicket", "support", "Consultar chamado (administração)", ["RF52"], ["ADMIN"],
    "Retorna um chamado para análise.", params=["TicketId"], ok=ref("SupportTicketAdmin"), errs=["404"])
-op("patch", "/api/admin/support/tickets/{ticket_id}", "supportAdminUpdateTicket", "support", "Atender chamado", ["RFXX"], ["ADMIN"],
+op("patch", "/api/admin/support/tickets/{ticket_id}", "supportAdminUpdateTicket", "support", "Atender chamado", ["RF52"], ["ADMIN"],
    "Atualiza status, prioridade, responsável e resposta do chamado.", params=["TicketId"], body=ref("SupportTicketAdminUpdate"),
    ok=ref("SupportTicketAdmin"), errs=["404"],
    rules=["Transições de status pendentes (P-06).", "Encerramento equivalente a recusa exige support_response (P-06/P-07).",
-          "A correção cadastral é feita pelas rotas administrativas de usuários.", "Notifica o solicitante (SYSTEM)."],
+          "A correção cadastral é feita pelas rotas administrativas de usuários.", "Notifica o solicitante (SYSTEM).",
+          "responded_at recebe o momento do envio quando support_response muda para outro texto não vazio; volta a nulo quando a resposta é apagada; reenviar a mesma resposta não muda a data (#399)."],
    conflicts=[("invalid_status_transition", "Transição de status não permitida.")], pend=["P-06", "P-07", "P-08", "P-10", "P-12"])
 
 # ---------- notifications

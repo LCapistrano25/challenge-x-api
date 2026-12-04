@@ -32,6 +32,7 @@ def invite_member(
     team_id: int,
     student_id: int | None = None,
     email: str | None = None,
+    message: str = "",
 ) -> Invitation:
     """Envia um convite do líder para um estudante."""
     if actor.role != UserRole.STUDENT:
@@ -130,6 +131,7 @@ def invite_member(
             invitation = Invitation.objects.create(
                 team=team,
                 student=invited_student,
+                message=message.strip(),
             )
     except IntegrityError as error:
         raise InvitationRejected(

@@ -274,6 +274,7 @@ class StageScheduleSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     order = serializers.IntegerField()
     name = serializers.CharField()
+    description = serializers.CharField()
     kind = serializers.CharField()
     starts_at = serializers.DateTimeField()
     ends_at = serializers.DateTimeField()

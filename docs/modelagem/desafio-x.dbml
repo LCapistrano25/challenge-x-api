@@ -205,6 +205,7 @@ Table editions_stage [headercolor: #8a5a00] {
 	edition_id bigint [ not null ]
 	"order" smallint [ not null ]
 	name varchar(100) [ not null ]
+	description text [ not null ]
 	kind editions_stage_kind [ not null ]
 	starts_at timestamptz [ not null ]
 	ends_at timestamptz [ not null ]
@@ -292,6 +293,7 @@ Table teams_invitation [headercolor: #6b2d7a] {
 	updated_at timestamptz [ not null ]
 	team_id bigint [ not null ]
 	student_id bigint [ not null ]
+	message text [ not null ]
 	status teams_invitation_status [ not null, default: 'PENDING' ]
 	responded_at timestamptz
 
@@ -308,6 +310,7 @@ Table teams_joinrequest [headercolor: #6b2d7a] {
 	updated_at timestamptz [ not null ]
 	team_id bigint [ not null ]
 	student_id bigint [ not null ]
+	message text [ not null ]
 	status teams_joinrequest_status [ not null, default: 'PENDING' ]
 	responded_at timestamptz
 
@@ -683,6 +686,7 @@ Table support_supportticket [headercolor: #555555] {
 	status support_supportticket_status [ not null, default: 'OPEN' ]
 	priority support_supportticket_priority [ not null, default: 'MEDIUM', note: 'prioridade' ]
 	support_response text [ note: 'resposta do suporte' ]
+	responded_at timestamptz [ note: 'respondido em' ]
 	created_at timestamptz [ not null, note: 'criado em' ]
 	updated_at timestamptz [ not null, note: 'atualizado em' ]
 	resolved_at timestamptz [ note: 'resolvido em' ]
