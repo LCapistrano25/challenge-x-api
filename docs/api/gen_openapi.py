@@ -91,7 +91,7 @@ ALL = ["STUDENT", "TEACHER", "EXTERNAL_REVIEWER", "ADMIN"]
 def op(method, path, opid, tag, summary, rf, roles, desc, *, authz=None, rules=(), params=(),
        body=None, ct="application/json", req_ex=None, ok=None, ok_code="200",
        ok_desc="Operação concluída.", errs=(), conflicts=(), pend=(), public=False, more=None,
-       body_alt=None):
+       body_alt=None, body_required=True):
     assert opid not in OPIDS, opid
     OPIDS.add(opid)
     lines = [desc, "", "**Requisitos:** " + ", ".join(rf), ""]
@@ -118,7 +118,7 @@ def op(method, path, opid, tag, summary, rf, roles, desc, *, authz=None, rules=(
         # body_alt: outros content-types da mesma operação ({content-type: schema}).
         for alt_ct, alt_schema in (body_alt or {}).items():
             content[alt_ct] = {"schema": alt_schema}
-        o["requestBody"] = {"required": True, "content": content}
+        o["requestBody"] = {"required": body_required, "content": content}
     resp = {}
     if ok is None:
         resp[ok_code] = {"description": ok_desc}
@@ -506,7 +506,7 @@ SC["InvitableStudent"] = obj(
 SC["InvitationCreate"] = {
     "oneOf": [
         obj(
-            {"student_id": USER_ID("Aluno cadastrado a ser convidado.")},
+            {"student_id": USER_ID("Aluno cadastrado a ser convidado."), "message": TXT("Recado opcional (#399). Espaços nas pontas são removidos.", "Vem para a equipe!", maxLength=300)},
             ["student_id"],
             strict=True,
         ),
@@ -514,7 +514,8 @@ SC["InvitationCreate"] = {
             {
                 "email": EMAIL(
                     "E-mail de aluno cadastrado, ativo e com e-mail confirmado."
-                )
+                ),
+                "message": TXT("Recado opcional (#399). Espaços nas pontas são removidos.", "Vem para a equipe!", maxLength=300),
             },
             ["email"],
             strict=True,
@@ -537,6 +538,7 @@ SC["Invitation"] = obj(
             ["user_id", "name"],
         ),
         "status": ref("InvitationStatus"),
+        "message": TXT("Recado de quem enviou (#399); vazio quando não há.", "Vem para a equipe!"),
         "created_at": DT(),
         "responded_at": nul(DT(ex=None)),
         "leader": nul(ref("TeamLeader")),
@@ -553,6 +555,7 @@ SC["Invitation"] = obj(
         "team",
         "student",
         "status",
+        "message",
         "created_at",
         "responded_at",
         "leader",
@@ -562,8 +565,10 @@ SC["Invitation"] = obj(
 SC["InvitationResponse"] = obj({"status": STR(ex="ACCEPTED", enum=["ACCEPTED", "DECLINED"])}, ["status"], strict=True)
 SC["JoinRequest"] = obj({"id": INT(ex=45), "team": ref("TeamRef"),
                          "student": obj({"user_id": USER_ID(), "name": STR(ex="Pedro Alves"), "course": ref("CourseSummary")}, ["user_id", "name", "course"]),
-                         "status": ref("RequestStatus"), "created_at": DT(), "responded_at": nul(DT(ex=None))},
-                        ["id", "team", "student", "status", "created_at", "responded_at"])
+                         "status": ref("RequestStatus"), "message": TXT("Recado de quem enviou (#399); vazio quando não há.", "Sou de Direito e quero ajudar."), "created_at": DT(), "responded_at": nul(DT(ex=None))},
+                        ["id", "team", "student", "status", "message", "created_at", "responded_at"])
+SC["JoinRequestCreate"] = obj({"message": TXT("Recado opcional (#399). Espaços nas pontas são removidos.", "Sou de Direito e quero ajudar.", maxLength=300)}, strict=True,
+                              desc="Corpo opcional: sem corpo, o pedido vai sem recado.")
 SC["JoinRequestDecision"] = obj({"status": STR(ex="APPROVED", enum=["APPROVED", "REJECTED"])}, ["status"], strict=True)
 SC["LeadershipTransfer"] = obj({"member_id": INT("Vínculo (team_member) ativo que receberá a liderança.", 102, minimum=1)}, ["member_id"], strict=True)
 SC["LeadershipRequestCreate"] = obj({"justification": TXT(ex="O líder anterior deixou a instituição sem transferir a liderança.", minLength=1)}, ["justification"], strict=True)
@@ -1213,7 +1218,7 @@ op("post", "/api/invitations/{invitation_id}/respond", "teamsRespondInvitation",
           "Notifica o LEADER (TEAM).", "Convites pendentes são cancelados automaticamente ao fim da formação."],
    conflicts=[FORM_CLOSED, TEAM_FULL, IN_TEAM, ("invitation_not_pending", "O convite não está pendente.")])
 op("post", "/api/teams/{team_id}/join-requests", "teamsCreateJoinRequest", "teams", "Solicitar entrada em equipe", ["RF24"], ["STUDENT"],
-   "Registra solicitação de entrada.", params=["TeamId"], ok=ref("JoinRequest"), ok_code="201", ok_desc="Solicitação registrada.", errs=["404"],
+   "Registra solicitação de entrada.", params=["TeamId"], body=ref("JoinRequestCreate"), body_required=False, ok=ref("JoinRequest"), ok_code="201", ok_desc="Solicitação registrada.", errs=["404"],
    authz="Aluno sem equipe ativa na edição.",
    rules=["Somente durante a formação.", "A equipe deve ter vaga.", "Uma solicitação PENDING por aluno e equipe.", "Notifica o LEADER (TEAM)."],
    conflicts=[FORM_CLOSED, TEAM_FULL, IN_TEAM, ("join_request_pending_exists", "Já existe solicitação pendente para esta equipe.")])
