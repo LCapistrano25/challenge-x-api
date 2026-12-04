@@ -5932,6 +5932,7 @@ paths:
                   user_id: 42
                   name: João Lima
                 status: PENDING
+                message: Vem para a equipe!
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
                 leader:
@@ -6039,6 +6040,7 @@ paths:
                     id: 1
                     name: Engenharia de Software
                 status: PENDING
+                message: Sou de Direito e quero ajudar.
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
         '400':
@@ -6348,6 +6350,7 @@ paths:
                   user_id: 42
                   name: João Lima
                 status: PENDING
+                message: Vem para a equipe!
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
                 leader:
@@ -6407,6 +6410,7 @@ paths:
                     id: 1
                     name: Engenharia de Software
                 status: PENDING
+                message: Sou de Direito e quero ajudar.
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
         '400':
@@ -7760,6 +7764,7 @@ paths:
               name: Equipe Aurora
               invitations:
               - student_id: 42
+                message: Vem para a equipe!
       responses:
         '201':
           description: Equipe criada.
@@ -8177,6 +8182,7 @@ paths:
                   user_id: 42
                   name: João Lima
                 status: PENDING
+                message: Vem para a equipe!
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
                 leader:
@@ -8270,6 +8276,7 @@ paths:
                   user_id: 42
                   name: João Lima
                 status: PENDING
+                message: Vem para a equipe!
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
                 leader:
@@ -8315,6 +8322,14 @@ paths:
       - STUDENT
       parameters:
       - $ref: '#/components/parameters/TeamId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinRequestCreate'
+            example:
+              message: Sou de Direito e quero ajudar.
       responses:
         '201':
           description: Solicitação registrada.
@@ -8335,8 +8350,11 @@ paths:
                     id: 1
                     name: Engenharia de Software
                 status: PENDING
+                message: Sou de Direito e quero ajudar.
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -8423,6 +8441,7 @@ paths:
                     id: 1
                     name: Engenharia de Software
                 status: PENDING
+                message: Sou de Direito e quero ajudar.
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
         '400':
@@ -12544,6 +12563,12 @@ components:
             minimum: 1
             examples:
             - 42
+          message:
+            type: string
+            description: Recado opcional (#399). Espaços nas pontas são removidos.
+            maxLength: 300
+            examples:
+            - Vem para a equipe!
         required:
         - student_id
         additionalProperties: false
@@ -12556,6 +12581,12 @@ components:
             maxLength: 254
             examples:
             - maria.souza@a.catolica-to.edu.br
+          message:
+            type: string
+            description: Recado opcional (#399). Espaços nas pontas são removidos.
+            maxLength: 300
+            examples:
+            - Vem para a equipe!
         required:
         - email
         additionalProperties: false
@@ -12586,6 +12617,11 @@ components:
           - name
         status:
           $ref: '#/components/schemas/InvitationStatus'
+        message:
+          type: string
+          description: Recado de quem enviou (#399); vazio quando não há.
+          examples:
+          - Vem para a equipe!
         created_at:
           type: string
           format: date-time
@@ -12616,6 +12652,7 @@ components:
       - team
       - student
       - status
+      - message
       - created_at
       - responded_at
       - leader
@@ -12662,6 +12699,11 @@ components:
           - course
         status:
           $ref: '#/components/schemas/RequestStatus'
+        message:
+          type: string
+          description: Recado de quem enviou (#399); vazio quando não há.
+          examples:
+          - Sou de Direito e quero ajudar.
         created_at:
           type: string
           format: date-time
@@ -12679,8 +12721,20 @@ components:
       - team
       - student
       - status
+      - message
       - created_at
       - responded_at
+    JoinRequestCreate:
+      type: object
+      description: 'Corpo opcional: sem corpo, o pedido vai sem recado.'
+      properties:
+        message:
+          type: string
+          description: Recado opcional (#399). Espaços nas pontas são removidos.
+          maxLength: 300
+          examples:
+          - Sou de Direito e quero ajudar.
+      additionalProperties: false
     JoinRequestDecision:
       type: object
       properties:

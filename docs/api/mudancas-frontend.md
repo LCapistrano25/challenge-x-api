@@ -170,6 +170,13 @@ Os schemas `Certificate`, `CertificateTemplate`, `CertificateTemplateWrite` e o 
 | **ODS: POST e PATCH incompletos** (#290) | `POST/PATCH /api/admin/sdgs` | POST sem `number` ou `title` e PATCH sem nenhum campo respondem 400 `validation_error` (antes 500 e 200). |
 | **Mais limites no contrato** (#290) | formulário final, cadastro do aluno, prorrogação, retificação, observações | `order` da pergunta vai até 32767; `registration_number`, `reason` da prorrogação e da retificação com `minLength: 1`; `member_id` com `minimum: 1`. |
 
+### Mensagem no convite e no pedido de entrada (#399, item 3, 04/12)
+
+| O quê | Chamada | Para o front |
+|---|---|---|
+| **Recado no convite** | `POST /api/teams/{team_id}/invitations` e itens de `invitations` no `POST /api/teams` | Campo opcional **`message`** (até 300 caracteres) junto de `student_id` ou `email`. Volta em `Invitation.message` (`""` quando não há); mostre ao convidado em `/api/me/invitations`. |
+| **Recado no pedido de entrada** | `POST /api/teams/{team_id}/join-requests` | Corpo agora opcional **`{"message"}`** (até 300 caracteres); sem corpo continua valendo. Volta em `JoinRequest.message`; mostre ao líder na lista de pedidos. Campo desconhecido: 400. |
+
 ### Casos atípicos do professor (#304, 28/11)
 
 | O quê | Onde | Para o front |

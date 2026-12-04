@@ -34,6 +34,7 @@ from apps.teams.serializers import (
     InvitationResponseSerializer,
     InvitationSerializer,
     InvitationStatusFilterSerializer,
+    JoinRequestCreateSerializer,
     JoinRequestResponseSerializer,
     JoinRequestSerializer,
     JoinRequestStatusFilterSerializer,
@@ -265,9 +266,12 @@ class JoinRequestCreateView(APIView):
         )
 
     def post(self, request, team_id):
+        serializer = JoinRequestCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         join_request = request_to_join(
             actor=request.user,
             team_id=team_id,
+            **serializer.validated_data,
         )
 
         return Response(
