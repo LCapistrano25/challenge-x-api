@@ -2641,6 +2641,7 @@ paths:
                 edition_id: 3
                 order: 3
                 name: Entrega Preliminar
+                description: Vídeo de 2 a 5 minutos mostrando o protótipo.
                 kind: FORMATION
                 starts_at: '2026-04-01T00:00:00Z'
                 ends_at: '2026-04-20T23:59:00Z'
@@ -2706,6 +2707,7 @@ paths:
             example:
               order: 3
               name: Entrega Preliminar
+              description: Vídeo de 2 a 5 minutos mostrando o protótipo.
               kind: FORMATION
               starts_at: '2026-04-01T00:00:00Z'
               ends_at: '2026-04-20T23:59:00Z'
@@ -2732,6 +2734,7 @@ paths:
                 edition_id: 3
                 order: 3
                 name: Entrega Preliminar
+                description: Vídeo de 2 a 5 minutos mostrando o protótipo.
                 kind: FORMATION
                 starts_at: '2026-04-01T00:00:00Z'
                 ends_at: '2026-04-20T23:59:00Z'
@@ -3632,6 +3635,7 @@ paths:
                 edition_id: 3
                 order: 3
                 name: Entrega Preliminar
+                description: Vídeo de 2 a 5 minutos mostrando o protótipo.
                 kind: FORMATION
                 starts_at: '2026-04-01T00:00:00Z'
                 ends_at: '2026-04-20T23:59:00Z'
@@ -3691,6 +3695,7 @@ paths:
             example:
               order: 3
               name: Entrega Preliminar
+              description: Vídeo de 2 a 5 minutos mostrando o protótipo.
               kind: FORMATION
               starts_at: '2026-04-01T00:00:00Z'
               ends_at: '2026-04-22T23:59:00Z'
@@ -3717,6 +3722,7 @@ paths:
                 edition_id: 3
                 order: 3
                 name: Entrega Preliminar
+                description: Vídeo de 2 a 5 minutos mostrando o protótipo.
                 kind: FORMATION
                 starts_at: '2026-04-01T00:00:00Z'
                 ends_at: '2026-04-20T23:59:00Z'
@@ -6286,6 +6292,7 @@ paths:
                     id: 7
                     order: 3
                     name: Entrega Preliminar
+                    description: Vídeo de 2 a 5 minutos mostrando o protótipo.
                     kind: FORMATION
                     starts_at: '2026-04-01T00:00:00Z'
                     ends_at: '2026-04-20T23:59:00Z'
@@ -6571,6 +6578,7 @@ paths:
                   id: 7
                   order: 3
                   name: Entrega Preliminar
+                  description: Vídeo de 2 a 5 minutos mostrando o protótipo.
                   kind: FORMATION
                   starts_at: '2026-04-01T00:00:00Z'
                   ends_at: '2026-04-20T23:59:00Z'
@@ -7103,6 +7111,7 @@ paths:
                 - id: 7
                   order: 3
                   name: Entrega Preliminar
+                  description: Vídeo de 2 a 5 minutos mostrando o protótipo.
                   kind: FORMATION
                   starts_at: '2026-04-01T00:00:00Z'
                   ends_at: '2026-04-20T23:59:00Z'
@@ -11491,6 +11500,11 @@ components:
           type: string
           examples:
           - Entrega Preliminar
+        description:
+          type: string
+          description: O que a etapa pede na entrega, para o aluno (#399).
+          examples:
+          - Vídeo de 2 a 5 minutos mostrando o protótipo.
         kind:
           $ref: '#/components/schemas/StageType'
         starts_at:
@@ -11547,6 +11561,7 @@ components:
       - edition_id
       - order
       - name
+      - description
       - kind
       - starts_at
       - ends_at
@@ -11570,6 +11585,12 @@ components:
           maxLength: 100
           examples:
           - Entrega Preliminar
+        description:
+          type: string
+          description: Opcional; vazio por padrão. Espaços nas pontas são removidos.
+          maxLength: 2000
+          examples:
+          - Vídeo de 2 a 5 minutos mostrando o protótipo.
         kind:
           $ref: '#/components/schemas/StageType'
         starts_at:
@@ -11634,6 +11655,12 @@ components:
           maxLength: 100
           examples:
           - Entrega Preliminar
+        description:
+          type: string
+          description: Opcional; vazio por padrão. Espaços nas pontas são removidos.
+          maxLength: 2000
+          examples:
+          - Vídeo de 2 a 5 minutos mostrando o protótipo.
         kind:
           $ref: '#/components/schemas/StageType'
         starts_at:
@@ -12057,6 +12084,11 @@ components:
           type: string
           examples:
           - Entrega Preliminar
+        description:
+          type: string
+          description: O que a etapa pede na entrega, para o aluno (#399).
+          examples:
+          - Vídeo de 2 a 5 minutos mostrando o protótipo.
         kind:
           $ref: '#/components/schemas/StageType'
         starts_at:
@@ -12094,6 +12126,7 @@ components:
       - id
       - order
       - name
+      - description
       - kind
       - starts_at
       - ends_at

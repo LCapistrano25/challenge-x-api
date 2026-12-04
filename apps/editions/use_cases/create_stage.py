@@ -29,6 +29,7 @@ def create_stage(
     order: int,
     name: str,
     kind: str,
+    description: str = "",
     starts_at: datetime,
     ends_at: datetime,
     evaluation_ends_at: datetime | None = None,
@@ -44,6 +45,7 @@ def create_stage(
         edition=edition,
         order=order,
         name=name,
+        description=description,
         kind=kind,
         starts_at=starts_at,
         ends_at=ends_at,
@@ -54,6 +56,7 @@ def create_stage(
     )
     ensure_stage_values_are_valid(stage)
     stage.name = stage.name.strip()
+    stage.description = stage.description.strip()
     ensure_formation_stage_is_unique(stage)
     ensure_stage_max_score_fits(stage)
     ensure_stage_position_is_free(stage)

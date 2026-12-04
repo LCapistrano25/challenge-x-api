@@ -191,6 +191,12 @@ Os schemas `Certificate`, `CertificateTemplate`, `CertificateTemplateWrite` e o 
 | **Uma edição publicada por vez** (#354) | `pending` da rota acima e `details` do 409 de `POST .../publish` | Chave nova **`published_edition`**: já existe edição publicada; a mensagem traz o nome dela. Mostre a mensagem como vem e mantenha "Publicar" desabilitado enquanto `ready` for `false`. A pendência some quando a anterior é encerrada. Criar edição em `SETUP` continua livre. |
 | **Excluir edição em configuração** (#355) | `DELETE /api/admin/editions/{edition_id}` | Só ADMIN e só para `status = SETUP` (esconda o botão nas demais). 204 sem corpo. Peça confirmação: apaga desafios, categorias, critérios, etapas, ODS habilitadas, avaliadores vinculados e o formulário da final; cursos e ODS do catálogo ficam. Erros pelo `error.code`: 409 `edition_not_in_setup` (a edição já foi publicada; recarregue) e 409 `edition_in_use` (há equipe, projeto ou resultado; nada é apagado). Depois do 204, invalide a lista de edições. |
 
+### Rodada de sugestões da homologação (#399, 04/12)
+
+| O quê | Chamada | Para o front |
+|---|---|---|
+| **Descrição da etapa** (item 1) | `POST /api/admin/editions/{edition_id}/stages`, `PATCH /api/admin/stages/{stage_id}`; leitura em `Stage` e `StageSchedule` | Campo **`description`** (texto, até 2.000 caracteres, opcional, `""` por padrão). No admin, um campo de texto no formulário da etapa, editável enquanto a edição está em configuração, como os demais. Para o aluno, mostre o texto onde a etapa aparece: entrega (`StageDeliverable.stage`), painel (`DashboardStage.stage`) e cronograma público. Texto vazio: não mostre nada. |
+
 ---
 
 ## 1. Projeto: o `PUT /api/teams/{team_id}/project` foi removido

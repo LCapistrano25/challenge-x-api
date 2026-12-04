@@ -27,6 +27,7 @@ from apps.editions.rules import (
 class _StageChanges(TypedDict, total=False):
     order: int
     name: str
+    description: str
     kind: str
     starts_at: datetime
     ends_at: datetime
@@ -59,6 +60,7 @@ def update_stage(
         setattr(stage, name, value)
     ensure_stage_values_are_valid(stage)
     stage.name = stage.name.strip()
+    stage.description = stage.description.strip()
     ensure_stage_scoring_can_change(stage, previously_scored=previously_scored)
     ensure_formation_stage_is_unique(stage)
     ensure_stage_max_score_fits(stage)
