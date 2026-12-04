@@ -18,6 +18,7 @@ from apps.core.use_cases.list_public_sdgs import list_public_sdgs
 from apps.core.use_cases.list_sdgs import list_sdgs
 from apps.core.use_cases.update_course import update_course
 from apps.core.use_cases.update_sdg import update_sdg
+from apps.public.serializers import PublicSdgSerializer
 
 
 class CourseSerializer(serializers.ModelSerializer):
@@ -176,7 +177,7 @@ class SdgPublicListView(APIView):
 
     def get(self, request):
         sdgs = list_public_sdgs()
-        serializer = SdgSerializer(sdgs, many=True)
+        serializer = PublicSdgSerializer(sdgs, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
