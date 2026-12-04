@@ -112,6 +112,14 @@ Ordem do fluxo: **calcular → finalistas → avaliação externa → pódio →
 - `scored` tem padrão `true`: em `FORMATION` e `FINAL`, envie `false`. `FORMATION` é única por edição. Ao desativar a pontuação no PATCH, envie também `max_score: null`.
 - Ideia, Protótipo Parcial e Momento Final do Pitch usam `SUBMISSION` com campos configuráveis. Entrega Preliminar é um marco de mentoria, sem nota nem entrega digital obrigatória (D-06).
 
+### Entrega em texto (#399, item 5, 04/12)
+
+| O quê | Chamada | Para o front |
+|---|---|---|
+| **Tipo de campo `TEXT`** | `FieldType`, campos da etapa no admin | Novo tipo na configuração da etapa ("Texto"). Não leva `formats` nem `max_size_mb` (400 se vierem). |
+| **Enviar texto** | `POST /api/projects/{project_id}/stages/{stage_id}/versions` | Item `{"field_id", "text"}`: texto não vazio, até 5.000 caracteres (400 fora disso). Vai em JSON ou no `items` do multipart. |
+| **Ler texto** | `DeliverableItem.text` | Campo novo: o texto do item `TEXT`; nulo nos demais tipos. Em item `TEXT`, `content` vem nulo. Mostre o texto para o aluno e para o avaliador. |
+
 ### Critérios e pontuações da etapa (#129)
 
 | O quê | Chamada | Para o front |

@@ -461,7 +461,7 @@ Table projects_submissionitem [headercolor: #7a1f2b] {
 	content jsonb
 
 	Note: '''item da entrega (projects.SubmissionItem)
-CHECK submission_item_matches_kind: ((kind = 'LINK' AND NOT link = '') OR (kind = 'FILE' AND NOT file_url = '') OR (kind in ['CANVAS', 'SWOT'] AND content is not null))'''
+CHECK submission_item_matches_kind: ((kind = 'LINK' AND NOT link = '') OR (kind = 'FILE' AND NOT file_url = '') OR (kind in ['CANVAS', 'SWOT', 'TEXT'] AND content is not null))'''
 }
 
 Table projects_submissionreceipt [headercolor: #7a1f2b] {
@@ -730,6 +730,7 @@ Enum editions_stagesubmissionfield_kind {
 	FILE [ note: 'Arquivo' ]
 	CANVAS [ note: 'Business Model Canvas' ]
 	SWOT [ note: 'Matriz SWOT' ]
+	TEXT [ note: 'Texto' ]
 }
 
 Enum teams_invitation_status {
@@ -781,6 +782,7 @@ Enum projects_submissionitem_kind {
 	FILE [ note: 'Arquivo' ]
 	CANVAS [ note: 'Business Model Canvas' ]
 	SWOT [ note: 'Matriz SWOT' ]
+	TEXT [ note: 'Texto' ]
 }
 
 Enum evaluations_evaluation_status {

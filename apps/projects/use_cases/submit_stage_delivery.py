@@ -49,7 +49,8 @@ def submit_stage_delivery(
 
     `items` é uma lista de {"field": StageSubmissionField, "link": str} para campo
     LINK, {"field": StageSubmissionField, "file": UploadedFile} para campo FILE ou
-    {"field": StageSubmissionField, "content": dict} para campo CANVAS ou SWOT.
+    {"field": StageSubmissionField, "content": dict} para campo CANVAS ou SWOT ou
+    {"field": StageSubmissionField, "text": str} para campo TEXT (#399).
     Cada envio cria a versão seguinte e o comprovante; nenhuma versão anterior muda,
     e arquivo de versão anterior nunca é apagado nem trocado.
 
@@ -105,6 +106,13 @@ def submit_stage_delivery(
                     field=item["field"],
                     kind=item["field"].kind,
                     content=item["content"],
+                )
+            elif "text" in item:
+                SubmissionItem.objects.create(
+                    version=version,
+                    field=item["field"],
+                    kind=FieldKind.TEXT,
+                    content=item["text"],
                 )
             else:
                 SubmissionItem.objects.create(
