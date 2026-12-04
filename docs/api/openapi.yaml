@@ -4911,6 +4911,7 @@ paths:
         **Regras de negócio:**
         - A equipe deixa de enviar entregas, fica fora de finalistas, ranking e certificados e some da vitrine pública.
         - Grava motivo, data (disqualified_at) e responsável (disqualified_by) (P-22).
+        - Notifica os integrantes ativos (TEAM), com o motivo (#399).
 
         **Pendências relacionadas (api-pendencias.md):** P-22
       x-status: confirmed
@@ -6319,6 +6320,82 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/me/invitable-students:
+    get:
+      tags:
+      - teams
+      operationId: teamsListMyInvitableStudents
+      summary: Buscar alunos para convidar antes de criar a equipe
+      description: |-
+        Lista os alunos que o aluno autenticado pode convidar ao criar a equipe, para o popup do criar equipe; os convites vão com o id como student_id em TeamCreate.invitations (#399).
+
+        **Requisitos:** RF22
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** STUDENT
+
+        **Autorização adicional:** Aluno sem equipe ativa na edição vigente.
+
+        **Regras de negócio:**
+        - search é obrigatório, com pelo menos 3 caracteres, e busca pelo nome (400 validation_error).
+        - Escopo: a edição vigente (publicada). Mesmas regras de teamsListInvitableStudents: alunos ativos, com e-mail confirmado e sem equipe ativa na edição; o próprio aluno fica de fora.
+        - Sem restrição por curso. Ordenado por nome.
+      x-status: confirmed
+      x-requirements:
+      - RF22
+      x-roles:
+      - STUDENT
+      parameters:
+      - $ref: '#/components/parameters/StudentNameSearch'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInvitableStudent'
+              example:
+                count: 1
+                next: null
+                previous: null
+                results:
+                - id: 42
+                  name: Maria Souza
+                  course:
+                    id: 1
+                    name: Engenharia de Software
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito com uma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                no_current_edition:
+                  summary: Não há edição vigente.
+                  value:
+                    error:
+                      code: no_current_edition
+                      message: Não há edição vigente.
+                      details: null
+                student_already_in_team:
+                  summary: Você já participa de uma equipe ativa nesta edição.
+                  value:
+                    error:
+                      code: student_already_in_team
+                      message: Você já participa de uma equipe ativa nesta edição.
+                      details: null
   /api/me/invitations:
     get:
       tags:
@@ -6630,6 +6707,7 @@ paths:
                       key_activities: Texto do bloco.
                       key_partnerships: Texto do bloco.
                       cost_structure: Texto do bloco.
+                    text: null
                   receipt:
                     verification_code: 3f2b8c1e9a7d4f60b5c2e1d0a9f8b7c6
                     file_url: null
@@ -6810,6 +6888,7 @@ paths:
         - FINALIZED exige todos os critérios e torna a avaliação imutável; retificação é escopo do RF14 (P-21).
         - FINALIZED só depois do prazo de entrega da equipe, para não travar a nota numa versão que ela ainda pode substituir; o rascunho (DRAFT) pode ser salvo antes.
         - Ao finalizar, recalcula stage_score (média simples; DEFINITIVE quando evaluation_count ≥ min_evaluations). A retificação do admin (RF14) também recalcula.
+        - Quando a nota da etapa passa a DEFINITIVE, notifica os integrantes ativos (EVALUATION), uma vez por etapa (#399).
         - Respeita o prazo de avaliação (P-19).
         - Violações de regra (avaliação finalizada, prazo, entrega inválida, equipe não ativa, critério repetido) voltam como 400 validation_error; professor sem vínculo com o curso volta 403 teacher_not_in_course.
 
@@ -6900,10 +6979,11 @@ paths:
 
         **Regras de negócio:**
         - Somente dentro do prazo da etapa, incluindo a prorrogação da equipe (409 stage_deadline_closed); antes do início, 409 stage_not_open.
-        - Todos os campos obrigatórios (LINK, FILE, CANVAS e SWOT) respondidos, sem repetir, cada item com o tipo do seu campo (400 validation_error).
+        - Todos os campos obrigatórios (LINK, FILE, CANVAS, SWOT e TEXT) respondidos, sem repetir, cada item com o tipo do seu campo (400 validation_error).
+        - Texto (campo TEXT, #399): não vazio e de até 5000 caracteres (400 validation_error).
         - Canvas: um texto não vazio, de até 5000 caracteres, nos nove blocos. SWOT: de 1 a 20 textos não vazios, de até 5000 caracteres, em cada quadrante. Chave desconhecida ou bloco vazio é 400 validation_error (P-47).
         - Arquivo: extensão permitida pelos formatos do campo (400 file_format_not_allowed), até o tamanho máximo do campo e do servidor (400 file_too_large), não vazio e com conteúdo que combine com a extensão. Executáveis e scripts nunca entram.
-        - JSON aceita links, canvas e SWOT. Arquivos exigem multipart/form-data: `items` em string JSON, com `file_index` apontando para `files[]`; arquivo sobrando ou índice inexistente é 400.
+        - JSON aceita links, canvas, SWOT e texto. Arquivos exigem multipart/form-data: `items` em string JSON, com `file_index` apontando para `files[]`; arquivo sobrando ou índice inexistente é 400.
         - Os arquivos ficam em armazenamento privado, sem URL pública; o download é por GET /api/deliverable-items/{item_id}/file.
         - O projeto precisa ter desafio, categoria, título e resumo (400 validation_error; D-06).
         - Cada envio cria number sequencial; versões anteriores são preservadas.
@@ -6969,6 +7049,7 @@ paths:
                     key_activities: Texto do bloco.
                     key_partnerships: Texto do bloco.
                     cost_structure: Texto do bloco.
+                  text: null
                 receipt:
                   verification_code: 3f2b8c1e9a7d4f60b5c2e1d0a9f8b7c6
                   file_url: null
@@ -9753,8 +9834,10 @@ components:
       - FILE
       - CANVAS
       - SWOT
+      - TEXT
       description: Tipo do campo de entrega (enum FieldKind). CANVAS (Business Model Canvas) e SWOT (matriz SWOT) são preenchidos
-        no sistema, com modelo fixo (P-47).
+        no sistema, com modelo fixo (P-47). TEXT é texto livre digitado no sistema, até 5000 caracteres (#399); formats e
+        max_size_mb não se aplicam.
     InvitationStatus:
       type: string
       enum:
@@ -13134,8 +13217,15 @@ components:
           - oneOf:
             - $ref: '#/components/schemas/CanvasContent'
             - $ref: '#/components/schemas/SwotContent'
-            description: Conteúdo preenchido no sistema (campo CANVAS ou SWOT). Nulo para link e arquivo (P-47).
+            description: Conteúdo preenchido no sistema (campo CANVAS ou SWOT). Nulo para link, arquivo e texto (P-47).
           - type: 'null'
+        text:
+          type:
+          - string
+          - 'null'
+          description: Texto do campo TEXT (#399). Nulo nos demais tipos.
+          examples:
+          - null
       required:
       - id
       - field_id
@@ -13145,6 +13235,7 @@ components:
       - file_name
       - size_bytes
       - content
+      - text
     ReceiptSummary:
       type: object
       properties:
@@ -13369,8 +13460,8 @@ components:
       additionalProperties: false
     DeliverableSubmissionItem:
       type: object
-      description: Informe `link` (campo LINK), `file_index` (campo FILE) ou `content` (campo CANVAS ou SWOT), apenas um dos
-        três.
+      description: Informe `link` (campo LINK), `file_index` (campo FILE), `content` (campo CANVAS ou SWOT) ou `text` (campo
+        TEXT), apenas um deles.
       properties:
         field_id:
           type: integer
@@ -13392,6 +13483,12 @@ components:
           - $ref: '#/components/schemas/CanvasContent'
           - $ref: '#/components/schemas/SwotContent'
           description: Conteúdo do campo CANVAS (CanvasContent) ou SWOT (SwotContent).
+        text:
+          type: string
+          description: 'Texto do campo TEXT (#399): não vazio, até 5000 caracteres, sem espaços nas pontas.'
+          maxLength: 5000
+          examples:
+          - Nossa ideia é...
       required:
       - field_id
       additionalProperties: false

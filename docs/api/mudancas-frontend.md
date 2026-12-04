@@ -112,6 +112,14 @@ Ordem do fluxo: **calcular → finalistas → avaliação externa → pódio →
 - `scored` tem padrão `true`: em `FORMATION` e `FINAL`, envie `false`. `FORMATION` é única por edição. Ao desativar a pontuação no PATCH, envie também `max_score: null`.
 - Ideia, Protótipo Parcial e Momento Final do Pitch usam `SUBMISSION` com campos configuráveis. Entrega Preliminar é um marco de mentoria, sem nota nem entrega digital obrigatória (D-06).
 
+### Entrega em texto (#399, item 5, 04/12)
+
+| O quê | Chamada | Para o front |
+|---|---|---|
+| **Tipo de campo `TEXT`** | `FieldType`, campos da etapa no admin | Novo tipo na configuração da etapa ("Texto"). Não leva `formats` nem `max_size_mb` (400 se vierem). |
+| **Enviar texto** | `POST /api/projects/{project_id}/stages/{stage_id}/versions` | Item `{"field_id", "text"}`: texto não vazio, até 5.000 caracteres (400 fora disso). Vai em JSON ou no `items` do multipart. |
+| **Ler texto** | `DeliverableItem.text` | Campo novo: o texto do item `TEXT`; nulo nos demais tipos. Em item `TEXT`, `content` vem nulo. Mostre o texto para o aluno e para o avaliador. |
+
 ### Critérios e pontuações da etapa (#129)
 
 | O quê | Chamada | Para o front |
@@ -140,6 +148,12 @@ Ordem do fluxo: **calcular → finalistas → avaliação externa → pódio →
 - Edição em configuração dá `409 edition_not_published`; já encerrada dá `409 edition_already_closed`.
 - Os projetos da edição que não estão desclassificados passam a `COMPLETED`.
 - A pré-carga dos critérios e categorias padrão **não** existe (foi para o backlog, #263): a edição nova nasce vazia.
+
+### Busca de alunos antes de criar a equipe (#399, item 6, 04/12)
+
+| O quê | Chamada | Para o front |
+|---|---|---|
+| **Popup no criar equipe** | `GET /api/me/invitable-students?search=` | Mesma resposta de `/api/teams/{team_id}/invitable-students` (`PaginatedInvitableStudent`), para quem ainda não tem equipe. Use no `CreateTeamCard` e mande os escolhidos como `{"student_id": id}` em `invitations`. `search` com 3+ letras (400). Já tem equipe: 409 `student_already_in_team`; sem edição vigente: 409 `no_current_edition`. O próprio aluno não aparece. |
 
 ### Gestão de usuários pelo admin (#258)
 

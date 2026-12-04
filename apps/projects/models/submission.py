@@ -101,7 +101,7 @@ class SubmissionItem(TimeStampedModel):
     file_url = models.CharField(max_length=1000, blank=True)
     file_name = models.CharField(max_length=255, blank=True)
     size_bytes = models.PositiveBigIntegerField(null=True, blank=True)
-    # Conteúdo preenchido no sistema, só nos campos CANVAS e SWOT (RF31).
+    # Conteúdo preenchido no sistema: CANVAS e SWOT (RF31) e o texto do TEXT (#399).
     content = models.JSONField(null=True, blank=True)
 
     class Meta:
@@ -112,7 +112,7 @@ class SubmissionItem(TimeStampedModel):
                 condition=(Q(kind=FieldKind.LINK) & ~Q(link=""))
                 | (Q(kind=FieldKind.FILE) & ~Q(file_url=""))
                 | (
-                    Q(kind__in=[FieldKind.CANVAS, FieldKind.SWOT])
+                    Q(kind__in=[FieldKind.CANVAS, FieldKind.SWOT, FieldKind.TEXT])
                     & Q(content__isnull=False)
                 ),
                 name="submission_item_matches_kind",

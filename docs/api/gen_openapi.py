@@ -153,7 +153,7 @@ enum("TeamSituation", ["COMPLETE", "INCOMPLETE", "REQUIREMENTS_NOT_MET"], "Situa
 enum("MemberRole", ["LEADER", "MEMBER"], "Papel do integrante na equipe (enum MemberRole).")
 enum("ProjectStatus", ["IN_PROGRESS", "COMPLETED", "DISQUALIFIED"], "Situação do projeto (enum ProjectStatus).")
 enum("StageType", ["FORMATION", "SUBMISSION", "FINAL"], "Tipo da etapa (enum StageKind).")
-enum("FieldType", ["LINK", "FILE", "CANVAS", "SWOT"], "Tipo do campo de entrega (enum FieldKind). CANVAS (Business Model Canvas) e SWOT (matriz SWOT) são preenchidos no sistema, com modelo fixo (P-47).")
+enum("FieldType", ["LINK", "FILE", "CANVAS", "SWOT", "TEXT"], "Tipo do campo de entrega (enum FieldKind). CANVAS (Business Model Canvas) e SWOT (matriz SWOT) são preenchidos no sistema, com modelo fixo (P-47). TEXT é texto livre digitado no sistema, até 5000 caracteres (#399); formats e max_size_mb não se aplicam.")
 enum("InvitationStatus", ["PENDING", "ACCEPTED", "DECLINED", "CANCELLED"], "Situação do convite (enum InvitationStatus).")
 enum("RequestStatus", ["PENDING", "APPROVED", "REJECTED", "CANCELLED"], "Situação de solicitação (enum RequestStatus).")
 enum("EvaluationStatus", ["DRAFT", "FINALIZED"], "Situação da avaliação do professor (enum EvaluationStatus).")
@@ -618,8 +618,9 @@ SC["DeliverableItem"] = obj({"id": INT(ex=301), "field_id": nul(INT(ex=31)), "ty
                                                "/api/deliverable-items/301/file", format="uri-reference")),
                              "file_name": nul(STR(ex="relatorio.pdf")), "size_bytes": nul(INT(ex=1048576, minimum=1, format="int64")),
                              "content": nul({"oneOf": [ref("CanvasContent"), ref("SwotContent")],
-                                             "description": "Conteúdo preenchido no sistema (campo CANVAS ou SWOT). Nulo para link e arquivo (P-47)."})},
-                            ["id", "field_id", "type", "link", "file_url", "file_name", "size_bytes", "content"])
+                                             "description": "Conteúdo preenchido no sistema (campo CANVAS ou SWOT). Nulo para link, arquivo e texto (P-47)."}),
+                             "text": nul(TXT("Texto do campo TEXT (#399). Nulo nos demais tipos.", None))},
+                            ["id", "field_id", "type", "link", "file_url", "file_name", "size_bytes", "content", "text"])
 SC["ReceiptSummary"] = obj({"verification_code": STR(ex="3f2b8c1e9a7d4f60b5c2e1d0a9f8b7c6"), "file_url": nul(P("string", "Caminho autenticado do PDF do comprovante; nulo enquanto o PDF não for gerado. Nunca é URL pública.", None, format="uri-reference")),
                             "generated_at": DT()}, ["verification_code", "file_url", "generated_at"])
 SC["DeliverableVersion"] = obj({"id": INT(ex=77), "number": INT(ex=2, minimum=1), "submitted_by": ref("UserSummary"), "submitted_at": DT(),
@@ -641,9 +642,10 @@ SC["SwotContent"] = obj({q: arr(STR(ex="Texto do item.", minLength=1, maxLength=
 SC["DeliverableSubmissionItem"] = obj({"field_id": INT(ex=31), "link": URL(ex="https://github.com/equipe/projeto"),
                                        "file_index": INT("Posição do arquivo em `files[]`. Só vale em multipart.", 0, minimum=0),
                                        "content": {"oneOf": [ref("CanvasContent"), ref("SwotContent")],
-                                                   "description": "Conteúdo do campo CANVAS (CanvasContent) ou SWOT (SwotContent)."}},
+                                                   "description": "Conteúdo do campo CANVAS (CanvasContent) ou SWOT (SwotContent)."},
+                                       "text": TXT("Texto do campo TEXT (#399): não vazio, até 5000 caracteres, sem espaços nas pontas.", "Nossa ideia é...", maxLength=5000)},
                                       ["field_id"], strict=True,
-                                      desc="Informe `link` (campo LINK), `file_index` (campo FILE) ou `content` (campo CANVAS ou SWOT), apenas um dos três.")
+                                      desc="Informe `link` (campo LINK), `file_index` (campo FILE), `content` (campo CANVAS ou SWOT) ou `text` (campo TEXT), apenas um deles.")
 SC["DeliverableSubmission"] = obj({
     "items": arr(ref("DeliverableSubmissionItem"), minItems=1, description="Um item por campo da etapa; campos obrigatórios devem constar. Em JSON vão links, canvas e SWOT."),
     "notes": TXT(ex="Correção do relatório."),
@@ -1206,6 +1208,13 @@ op("get", "/api/teams/{team_id}/invitable-students", "teamsListInvitableStudents
    rules=["search é obrigatório, com pelo menos 3 caracteres, e busca pelo nome (400 validation_error).",
           "Só alunos ativos, com e-mail confirmado e sem equipe ativa na edição da equipe (as regras do convite); quem já tem convite pendente desta equipe fica de fora.",
           "Sem restrição por curso. Ordenado por nome."], pend=["P-13"])
+op("get", "/api/me/invitable-students", "teamsListMyInvitableStudents", "teams", "Buscar alunos para convidar antes de criar a equipe", ["RF22"], ["STUDENT"],
+   "Lista os alunos que o aluno autenticado pode convidar ao criar a equipe, para o popup do criar equipe; os convites vão com o id como student_id em TeamCreate.invitations (#399).",
+   params=["StudentNameSearch"] + PAGE, ok=PInvitable, authz="Aluno sem equipe ativa na edição vigente.",
+   rules=["search é obrigatório, com pelo menos 3 caracteres, e busca pelo nome (400 validation_error).",
+          "Escopo: a edição vigente (publicada). Mesmas regras de teamsListInvitableStudents: alunos ativos, com e-mail confirmado e sem equipe ativa na edição; o próprio aluno fica de fora.",
+          "Sem restrição por curso. Ordenado por nome."],
+   conflicts=[("no_current_edition", "Não há edição vigente."), ("student_already_in_team", "Você já participa de uma equipe ativa nesta edição.")])
 op("get", "/api/teams/{team_id}/invitations", "teamsListInvitations", "teams", "Listar convites enviados pela equipe", ["RF22"], ["STUDENT"],
    "Lista os convites da equipe.", params=["TeamId", "InvitationStatusFilter"], ok=arr(ref("Invitation")), errs=["404"], authz=LEADER)
 op("get", "/api/me/invitations", "teamsListMyInvitations", "teams", "Listar convites recebidos", ["RF23"], ["STUDENT"],
@@ -1281,7 +1290,8 @@ op("get", "/api/admin/teams", "teamsAdminList", "teams", "Listar equipes (admini
 op("post", "/api/admin/teams/{team_id}/disqualify", "teamsDisqualify", "teams", "Desclassificar equipe", ["RF13"], ["ADMIN"],
    "Aplica a desclassificação formal com justificativa.", params=["TeamId"], body=ref("TeamDisqualify"), ok=ref("Team"), errs=["404"],
    rules=["A equipe deixa de enviar entregas, fica fora de finalistas, ranking e certificados e some da vitrine pública.",
-          "Grava motivo, data (disqualified_at) e responsável (disqualified_by) (P-22)."],
+          "Grava motivo, data (disqualified_at) e responsável (disqualified_by) (P-22).",
+          "Notifica os integrantes ativos (TEAM), com o motivo (#399)."],
    conflicts=[("team_already_disqualified", "A equipe já está desclassificada."), CLOSED], pend=["P-22"])
 
 # ---------- projects
@@ -1327,10 +1337,11 @@ op("post", "/api/projects/{project_id}/stages/{stage_id}/versions", "projectsSub
    more={"503": {"description": "Armazenamento de arquivos indisponível.", "content": {"application/json": {"schema": ref("Error"),
          "example": {"error": {"code": "storage_unavailable", "message": "Armazenamento indisponível.", "details": None}}}}}},
    rules=["Somente dentro do prazo da etapa, incluindo a prorrogação da equipe (409 stage_deadline_closed); antes do início, 409 stage_not_open.",
-          "Todos os campos obrigatórios (LINK, FILE, CANVAS e SWOT) respondidos, sem repetir, cada item com o tipo do seu campo (400 validation_error).",
+          "Todos os campos obrigatórios (LINK, FILE, CANVAS, SWOT e TEXT) respondidos, sem repetir, cada item com o tipo do seu campo (400 validation_error).",
+          "Texto (campo TEXT, #399): não vazio e de até 5000 caracteres (400 validation_error).",
           "Canvas: um texto não vazio, de até 5000 caracteres, nos nove blocos. SWOT: de 1 a 20 textos não vazios, de até 5000 caracteres, em cada quadrante. Chave desconhecida ou bloco vazio é 400 validation_error (P-47).",
           "Arquivo: extensão permitida pelos formatos do campo (400 file_format_not_allowed), até o tamanho máximo do campo e do servidor (400 file_too_large), não vazio e com conteúdo que combine com a extensão. Executáveis e scripts nunca entram.",
-          "JSON aceita links, canvas e SWOT. Arquivos exigem multipart/form-data: `items` em string JSON, com `file_index` apontando para `files[]`; arquivo sobrando ou índice inexistente é 400.",
+          "JSON aceita links, canvas, SWOT e texto. Arquivos exigem multipart/form-data: `items` em string JSON, com `file_index` apontando para `files[]`; arquivo sobrando ou índice inexistente é 400.",
           "Os arquivos ficam em armazenamento privado, sem URL pública; o download é por GET /api/deliverable-items/{item_id}/file.",
           "O projeto precisa ter desafio, categoria, título e resumo (400 validation_error; D-06).",
           "Cada envio cria number sequencial; versões anteriores são preservadas.", "Equipe desclassificada ou incompleta não envia (P-23)."],
@@ -1390,6 +1401,7 @@ op("put", "/api/projects/{project_id}/stages/{stage_id}/evaluation", "evaluation
           "FINALIZED exige todos os critérios e torna a avaliação imutável; retificação é escopo do RF14 (P-21).",
           "FINALIZED só depois do prazo de entrega da equipe, para não travar a nota numa versão que ela ainda pode substituir; o rascunho (DRAFT) pode ser salvo antes.",
           "Ao finalizar, recalcula stage_score (média simples; DEFINITIVE quando evaluation_count ≥ min_evaluations). A retificação do admin (RF14) também recalcula.",
+          "Quando a nota da etapa passa a DEFINITIVE, notifica os integrantes ativos (EVALUATION), uma vez por etapa (#399).",
           "Respeita o prazo de avaliação (P-19).",
           "Violações de regra (avaliação finalizada, prazo, entrega inválida, equipe não ativa, critério repetido) voltam como 400 validation_error; professor sem vínculo com o curso volta 403 teacher_not_in_course."],
    conflicts=[CLOSED],
