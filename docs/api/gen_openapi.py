@@ -374,15 +374,15 @@ SC["DeliverableFieldWrite"] = obj({
     "formats": nul(STR(ex="pdf", maxLength=200)), "max_size_mb": nul(INT(ex=10, minimum=1)),
 }, ["kind"], strict=True)
 SC["Stage"] = obj({
-    "id": INT(ex=7), "edition_id": INT(ex=3), "order": INT(ex=3), "name": STR(ex="Entrega Preliminar"), "kind": ref("StageType"),
+    "id": INT(ex=7), "edition_id": INT(ex=3), "order": INT(ex=3), "name": STR(ex="Entrega Preliminar"), "description": TXT("O que a etapa pede na entrega, para o aluno (#399).", "Vídeo de 2 a 5 minutos mostrando o protótipo."), "kind": ref("StageType"),
     "starts_at": DT(ex="2026-04-01T00:00:00Z"), "ends_at": DT(ex="2026-04-20T23:59:00Z"),
     "evaluation_ends_at": nul(DT("Prazo limite para avaliação dos professores; obrigatório em etapa pontuada (P-19).", "2026-04-27T23:59:00Z")),
     "scored": BOOL(ex=True),
     "max_score": nul(DEC(ex="3.00")), "min_evaluations": INT(ex=2, minimum=1),
     "submission_fields": arr(ref("DeliverableField")), "created_at": DT(), "updated_at": DT(),
-}, ["id", "edition_id", "order", "name", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "min_evaluations", "submission_fields", "created_at", "updated_at"])
+}, ["id", "edition_id", "order", "name", "description", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "min_evaluations", "submission_fields", "created_at", "updated_at"])
 SC["StageCreate"] = obj({
-    "order": INT(ex=3, minimum=1), "name": STR(ex="Entrega Preliminar", maxLength=100), "kind": ref("StageType"),
+    "order": INT(ex=3, minimum=1), "name": STR(ex="Entrega Preliminar", maxLength=100), "description": TXT("Opcional; vazio por padrão. Espaços nas pontas são removidos.", "Vídeo de 2 a 5 minutos mostrando o protótipo.", maxLength=2000), "kind": ref("StageType"),
     "starts_at": DT(ex="2026-04-01T00:00:00Z"), "ends_at": DT(ex="2026-04-20T23:59:00Z"),
     "evaluation_ends_at": nul(DT("Prazo limite para avaliação dos professores; obrigatório e posterior a ends_at quando scored=true.", "2026-04-27T23:59:00Z")),
     "scored": BOOL(ex=True, default=True),
@@ -390,7 +390,7 @@ SC["StageCreate"] = obj({
     "submission_fields": arr(ref("DeliverableFieldWrite")),
 }, ["order", "name", "kind", "starts_at", "ends_at"], strict=True)
 SC["StageUpdate"] = obj({
-    "order": INT(ex=3, minimum=1), "name": STR(ex="Entrega Preliminar", maxLength=100), "kind": ref("StageType"),
+    "order": INT(ex=3, minimum=1), "name": STR(ex="Entrega Preliminar", maxLength=100), "description": TXT("Opcional; vazio por padrão. Espaços nas pontas são removidos.", "Vídeo de 2 a 5 minutos mostrando o protótipo.", maxLength=2000), "kind": ref("StageType"),
     "starts_at": DT(ex="2026-04-01T00:00:00Z"), "ends_at": DT(ex="2026-04-22T23:59:00Z"),
     "evaluation_ends_at": nul(DT(ex="2026-04-29T23:59:00Z")),
     "scored": BOOL(ex=True),
@@ -436,11 +436,11 @@ SC["EditionEvaluatorUpdate"] = obj({"course_id": nul(INT("Nulo = todos os cursos
 
 # ---------------------------------------------------------------- public
 SC["StageSchedule"] = obj({
-    "id": INT(ex=7), "order": INT(ex=3), "name": STR(ex="Entrega Preliminar"), "kind": ref("StageType"),
+    "id": INT(ex=7), "order": INT(ex=3), "name": STR(ex="Entrega Preliminar"), "description": TXT("O que a etapa pede na entrega, para o aluno (#399).", "Vídeo de 2 a 5 minutos mostrando o protótipo."), "kind": ref("StageType"),
     "starts_at": DT(ex="2026-04-01T00:00:00Z"), "ends_at": DT(ex="2026-04-20T23:59:00Z"),
     "evaluation_ends_at": nul(DT(ex="2026-04-27T23:59:00Z")),
     "scored": BOOL(ex=True), "max_score": nul(DEC(ex="3.00")), "phase_status": ref("PhaseStatus"),
-}, ["id", "order", "name", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "phase_status"])
+}, ["id", "order", "name", "description", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "phase_status"])
 SC["PublicChallenge"] = obj({"id": INT(ex=15),
                              "description": TXT(ex="Propor uma solução para reduzir o desperdício de água nas instalações da universidade."),
                              "course": ref("CourseSummary"), "sdg": ref("SdgSummary")}, ["id", "description", "course", "sdg"])

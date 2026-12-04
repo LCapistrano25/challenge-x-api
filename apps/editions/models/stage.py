@@ -28,6 +28,8 @@ class Stage(TimeStampedModel):
     )
     order = models.PositiveSmallIntegerField()
     name = models.CharField(max_length=100)
+    # Texto para o aluno: o que a etapa pede na entrega (#399).
+    description = models.TextField(blank=True)
     kind = models.CharField(max_length=20, choices=StageKind)
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField()
