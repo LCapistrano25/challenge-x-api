@@ -183,6 +183,12 @@ Os schemas `Certificate`, `CertificateTemplate`, `CertificateTemplateWrite` e o 
 | **Curso de aluno em equipe** (S8, #322) | `PATCH /api/admin/students/{user_id}` | Trocar o curso de aluno que está em equipe ativa de edição não encerrada dá **400 `validation_error`** em `details.course_id`. Mostre a mensagem junto do campo de curso. |
 | **Pendentes cancelados no fim da formação** (S9, #324) | `GET /api/me/invitations`, `GET /api/me/join-requests` e listas da equipe | Quando a formação da equipe acaba, convites e pedidos de entrada pendentes viram `CANCELLED`. Trate como encerrados (sem botão de responder). |
 
+### Chamado: data da resposta (#399, item 2, 04/12)
+
+| O quê | Chamada | Para o front |
+|---|---|---|
+| **Data da resposta** | `GET /api/support/tickets/{ticket_id}`, listas e `PATCH /api/admin/support/tickets/{ticket_id}` | Campo novo **`responded_at`** (date-time ou `null`, só leitura) em `SupportTicket` e `SupportTicketAdmin`. Mostre "Respondido em DD/MM/AAAA HH:MM" junto da resposta. É nulo enquanto não há resposta; muda quando o admin troca o texto da resposta. |
+
 ### Preparar e excluir edição (admin, #352, #354 e #355, 01/12)
 
 | O quê | Chamada | Para o front |

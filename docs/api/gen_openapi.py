@@ -777,8 +777,9 @@ SC["SupportTicketCreate"] = obj({"title": STR(ex="Correção de matrícula", max
 SC["SupportTicket"] = obj({"id": UUID(ex="b7e1c2d4-5f6a-4b8c-9d0e-1f2a3b4c5d6e"), "title": STR(ex="Correção de matrícula"),
                            "description": TXT(ex="Minha matrícula foi cadastrada incorretamente."), "status": ref("SupportTicketStatus"),
                            "priority": ref("SupportTicketPriority"), "support_response": nul(TXT(ex=None)),
+                           "responded_at": nul(DT("Quando a resposta atual foi dada (#399); nulo sem resposta. Só leitura.", None)),
                            "created_at": DT(), "updated_at": DT(), "resolved_at": nul(DT(ex=None))},
-                          ["id", "title", "description", "status", "priority", "support_response", "created_at", "updated_at", "resolved_at"])
+                          ["id", "title", "description", "status", "priority", "support_response", "responded_at", "created_at", "updated_at", "resolved_at"])
 SC["SupportTicketAdmin"] = {"allOf": [ref("SupportTicket"), obj({
     "requester": obj({"user_id": USER_ID(), "name": STR(ex="Maria Souza"), "email": EMAIL(), "role": ref("UserRole")}, ["user_id", "name", "email", "role"]),
     "assigned_to": nul(ref("UserSummary")),
@@ -1494,7 +1495,8 @@ op("patch", "/api/admin/support/tickets/{ticket_id}", "supportAdminUpdateTicket"
    "Atualiza status, prioridade, responsável e resposta do chamado.", params=["TicketId"], body=ref("SupportTicketAdminUpdate"),
    ok=ref("SupportTicketAdmin"), errs=["404"],
    rules=["Transições de status pendentes (P-06).", "Encerramento equivalente a recusa exige support_response (P-06/P-07).",
-          "A correção cadastral é feita pelas rotas administrativas de usuários.", "Notifica o solicitante (SYSTEM)."],
+          "A correção cadastral é feita pelas rotas administrativas de usuários.", "Notifica o solicitante (SYSTEM).",
+          "responded_at recebe o momento do envio quando support_response muda para outro texto não vazio; volta a nulo quando a resposta é apagada; reenviar a mesma resposta não muda a data (#399)."],
    conflicts=[("invalid_status_transition", "Transição de status não permitida.")], pend=["P-06", "P-07", "P-08", "P-10", "P-12"])
 
 # ---------- notifications

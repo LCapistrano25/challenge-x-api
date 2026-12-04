@@ -15,6 +15,7 @@ class SupportTicketSerializer(serializers.ModelSerializer):
             "status",
             "priority",
             "support_response",
+            "responded_at",
             "created_at",
             "updated_at",
             "resolved_at",
