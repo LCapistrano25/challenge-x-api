@@ -40,10 +40,16 @@ docker run -d --name desafiox-zap-api --network "$net" --network-alias api \
   desafiox-api:zap >/dev/null
 
 # O CMD da imagem migra antes de subir o gunicorn: esperar a API responder.
+up=0
 for _ in $(seq 60); do
-  docker exec desafiox-zap-api python -c "import urllib.request as u; u.urlopen(u.Request('http://localhost:8000/api/auth/csrf', headers={'X-Forwarded-Proto': 'https'}))" 2>/dev/null && break
+  docker exec desafiox-zap-api python -c "import urllib.request as u; u.urlopen(u.Request('http://localhost:8000/api/auth/csrf', headers={'X-Forwarded-Proto': 'https'}))" 2>/dev/null && { up=1; break; }
   sleep 2
 done
+if [ "$up" -ne 1 ]; then
+  echo "A API não respondeu em 120 s. Log do container:" >&2
+  docker logs --tail 50 desafiox-zap-api >&2 || true
+  exit 1
+fi
 docker exec desafiox-zap-api python manage.py createsuperuser --noinput >/dev/null
 
 # Login pelo mesmo fluxo do front (csrf -> sessions/password). Os cookies vêm com
@@ -105,5 +111,11 @@ docker run --rm --network "$net" -v "$wrk:/zap/wrk:rw" "$ZAP_IMAGE" \
   zap-api-scan.py -t /zap/wrk/openapi.yaml -f openapi -c rules.tsv -I \
   -r report.html -J report.json -w report.md -z "$z" || status=$?
 rm -f "$out/openapi.yaml"
+
+# Se o scan derrubou a sessão no meio, o resto rodou sem login e o verde não vale.
+if ! docker exec -e SESSION="$session" desafiox-zap-api python -c "import os, urllib.request as u; u.urlopen(u.Request('http://localhost:8000/api/auth/me', headers={'X-Forwarded-Proto': 'https', 'Cookie': 'sessionid=' + os.environ['SESSION']}))" 2>/dev/null; then
+  echo "A sessão do admin caiu durante o scan: parte dele rodou sem login." >&2
+  exit 1
+fi
 # -I: só as regras marcadas FAIL em rules.tsv derrubam o job (saída 1); 3 = erro do ZAP.
 exit "$status"
