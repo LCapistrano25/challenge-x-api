@@ -55,7 +55,7 @@ class MyTicketListCreateView(APIView):
     def get(self, request):
         ticket_status = request.query_params.get("status")
         if ticket_status and ticket_status not in SupportTicketStatus.values:
-            raise DRFValidationError({"status": "Status inválido."})
+            raise DRFValidationError({"status": ["Status inválido."]})
         qs = list_my_tickets(user=request.user, status=ticket_status)
         return _paginate(request, qs, SupportTicketSerializer)
 
@@ -89,11 +89,11 @@ class AdminTicketListView(APIView):
     def get(self, request):
         ticket_status = request.query_params.get("status")
         if ticket_status and ticket_status not in SupportTicketStatus.values:
-            raise DRFValidationError({"status": "Status inválido."})
+            raise DRFValidationError({"status": ["Status inválido."]})
 
         priority = request.query_params.get("priority")
         if priority and priority not in SupportTicketPriority.values:
-            raise DRFValidationError({"priority": "Prioridade inválida."})
+            raise DRFValidationError({"priority": ["Prioridade inválida."]})
 
         assigned_to_raw = request.query_params.get("assigned_to")
         assigned_to = None
@@ -102,7 +102,7 @@ class AdminTicketListView(APIView):
                 assigned_to = int(assigned_to_raw)
             except ValueError as exc:
                 raise DRFValidationError(
-                    {"assigned_to": "Informe um ID numérico válido."}
+                    {"assigned_to": ["Informe um ID numérico válido."]}
                 ) from exc
 
         search = request.query_params.get("search")
@@ -140,7 +140,9 @@ class AdminTicketDetailView(APIView):
             else:
                 assigned_to = User.objects.filter(pk=data["assigned_to"]).first()
                 if assigned_to is None:
-                    raise DRFValidationError({"assigned_to": "Usuário não encontrado."})
+                    raise DRFValidationError(
+                        {"assigned_to": ["Usuário não encontrado."]}
+                    )
 
         updated = answer_ticket(
             actor=request.user,
