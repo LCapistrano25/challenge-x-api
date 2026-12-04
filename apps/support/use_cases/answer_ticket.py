@@ -68,6 +68,8 @@ def answer_ticket(
     ticket.priority = new_priority
     ticket.support_response = new_response
     ticket.assigned_to = new_assignee
+    if response_changed:
+        ticket.responded_at = timezone.now() if new_response else None
 
     if new_status in {SupportTicketStatus.RESOLVED, SupportTicketStatus.CLOSED}:
         if status_changed or ticket.resolved_at is None:

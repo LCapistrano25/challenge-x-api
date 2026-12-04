@@ -683,6 +683,7 @@ Table support_supportticket [headercolor: #555555] {
 	status support_supportticket_status [ not null, default: 'OPEN' ]
 	priority support_supportticket_priority [ not null, default: 'MEDIUM', note: 'prioridade' ]
 	support_response text [ note: 'resposta do suporte' ]
+	responded_at timestamptz [ note: 'respondido em' ]
 	created_at timestamptz [ not null, note: 'criado em' ]
 	updated_at timestamptz [ not null, note: 'atualizado em' ]
 	resolved_at timestamptz [ note: 'resolvido em' ]

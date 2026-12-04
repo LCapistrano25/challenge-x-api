@@ -37,6 +37,8 @@ class SupportTicket(models.Model):
         default=SupportTicketPriority.MEDIUM,
     )
     support_response = models.TextField("resposta do suporte", null=True, blank=True)
+    # Quando a resposta atual foi dada; nula sem resposta (#399).
+    responded_at = models.DateTimeField("respondido em", null=True, blank=True)
     created_at = models.DateTimeField("criado em", auto_now_add=True)
     updated_at = models.DateTimeField("atualizado em", auto_now=True)
     resolved_at = models.DateTimeField("resolvido em", null=True, blank=True)

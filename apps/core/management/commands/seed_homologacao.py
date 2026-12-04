@@ -1121,6 +1121,7 @@ class Seeder:
                     else None,
                 )
             )
+            tickets[-1].responded_at = tickets[-1].resolved_at
         SupportTicket.objects.bulk_create(tickets)
 
 
