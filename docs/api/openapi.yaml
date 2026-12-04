@@ -6319,6 +6319,82 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/me/invitable-students:
+    get:
+      tags:
+      - teams
+      operationId: teamsListMyInvitableStudents
+      summary: Buscar alunos para convidar antes de criar a equipe
+      description: |-
+        Lista os alunos que o aluno autenticado pode convidar ao criar a equipe, para o popup do criar equipe; os convites vão com o id como student_id em TeamCreate.invitations (#399).
+
+        **Requisitos:** RF22
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** STUDENT
+
+        **Autorização adicional:** Aluno sem equipe ativa na edição vigente.
+
+        **Regras de negócio:**
+        - search é obrigatório, com pelo menos 3 caracteres, e busca pelo nome (400 validation_error).
+        - Escopo: a edição vigente (publicada). Mesmas regras de teamsListInvitableStudents: alunos ativos, com e-mail confirmado e sem equipe ativa na edição; o próprio aluno fica de fora.
+        - Sem restrição por curso. Ordenado por nome.
+      x-status: confirmed
+      x-requirements:
+      - RF22
+      x-roles:
+      - STUDENT
+      parameters:
+      - $ref: '#/components/parameters/StudentNameSearch'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInvitableStudent'
+              example:
+                count: 1
+                next: null
+                previous: null
+                results:
+                - id: 42
+                  name: Maria Souza
+                  course:
+                    id: 1
+                    name: Engenharia de Software
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito com uma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                no_current_edition:
+                  summary: Não há edição vigente.
+                  value:
+                    error:
+                      code: no_current_edition
+                      message: Não há edição vigente.
+                      details: null
+                student_already_in_team:
+                  summary: Você já participa de uma equipe ativa nesta edição.
+                  value:
+                    error:
+                      code: student_already_in_team
+                      message: Você já participa de uma equipe ativa nesta edição.
+                      details: null
   /api/me/invitations:
     get:
       tags:

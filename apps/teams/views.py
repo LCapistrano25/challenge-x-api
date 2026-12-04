@@ -51,7 +51,11 @@ from apps.teams.serializers import (
     TeamUpdateSerializer,
 )
 from apps.teams.use_cases.add_member_note import add_member_note
-from apps.teams.use_cases.create_team import NoCurrentEdition, create_team
+from apps.teams.use_cases.create_team import (
+    NoCurrentEdition,
+    StudentAlreadyInTeam,
+    create_team,
+)
 from apps.teams.use_cases.disqualify_team import disqualify_team
 from apps.teams.use_cases.get_student_dashboard import get_student_dashboard
 from apps.teams.use_cases.invite_member import invite_member
@@ -705,6 +709,37 @@ class AdminTeamDisqualifyView(APIView):
         )
 
 
+class MyInvitableStudentsView(APIView):
+    """Alunos para convidar antes de a equipe existir, no criar equipe (#399)."""
+
+    permission_classes = [IsAuthenticated, IsStudent]
+
+    def get(self, request):
+        edition = Edition.objects.filter(status=EditionStatus.PUBLISHED).first()
+        if edition is None:
+            raise NoCurrentEdition("Não há edição vigente.")
+        student = request.user.student
+        if TeamMember.objects.filter(
+            edition=edition, student=student, active=True
+        ).exists():
+            raise StudentAlreadyInTeam(
+                "Você já participa de uma equipe ativa nesta edição."
+            )
+        query = InvitableStudentQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+
+        students = list_invitable_students(
+            edition=edition,
+            search=query.validated_data["search"],
+            exclude_student=student,
+        )
+        paginator = DefaultPagination()
+        page = paginator.paginate_queryset(students, request, view=self)
+        return paginator.get_paginated_response(
+            InvitableStudentSerializer(page, many=True).data
+        )
+
+
 class InvitableStudentsView(APIView):
     """Alunos que o líder pode convidar, para o popup de convite (#232)."""
 
@@ -719,7 +754,7 @@ class InvitableStudentsView(APIView):
         query.is_valid(raise_exception=True)
 
         students = list_invitable_students(
-            team=team, search=query.validated_data["search"]
+            edition=team.edition, team=team, search=query.validated_data["search"]
         )
         paginator = DefaultPagination()
         page = paginator.paginate_queryset(students, request, view=self)
