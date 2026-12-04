@@ -1650,7 +1650,7 @@ paths:
       description: |-
         Altera a abrangência (curso) do avaliador na edição.
 
-        **Requisitos:** RF11, RFXX
+        **Requisitos:** RF11, RF55
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -1658,7 +1658,7 @@ paths:
       x-status: confirmed
       x-requirements:
       - RF11
-      - RFXX
+      - RF55
       x-roles:
       - ADMIN
       parameters:
@@ -3031,7 +3031,7 @@ paths:
         - Vale mesmo com o prazo de avaliação encerrado.
         - Justificativa obrigatória; new_points entre 0 e o máximo do critério e diferente do valor atual.
         - O critério precisa ter sido pontuado na avaliação (400 validation_error).
-        - Edição encerrada não aceita ajuste, nem do administrador (RN33).
+        - Edição encerrada não aceita ajuste, nem do administrador (RN-ADM-33).
         - Recalcula a nota da etapa; a resposta traz o valor novo em stage_score.
 
         **Pendências relacionadas (api-pendencias.md):** P-21
@@ -3090,14 +3090,14 @@ paths:
       description: |-
         Lista paginada de avaliadores externos com filtros. search busca por nome, e-mail.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF55
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF55
       x-roles:
       - ADMIN
       parameters:
@@ -3151,14 +3151,14 @@ paths:
       description: |-
         Retorna os dados de um avaliador externo.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF55
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF55
       x-roles:
       - ADMIN
       parameters:
@@ -3200,9 +3200,9 @@ paths:
       operationId: accountsUpdateExternalEvaluator
       summary: Atualizar cadastro de avaliador externo
       description: |-
-        RFXX — Atualizar cadastro de avaliador externo. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.
+        RF55 — Atualizar cadastro de avaliador externo. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF55
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -3213,7 +3213,7 @@ paths:
         - Não existe exclusão física de avaliador; usa-se a desativação.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF55
       x-roles:
       - ADMIN
       parameters:
@@ -3267,9 +3267,9 @@ paths:
       operationId: accountsSetExternalEvaluatorStatus
       summary: Ativar ou desativar avaliador externo
       description: |-
-        RFXX — Desativar usuário da plataforma. Recebe o status explícito.
+        RF56 — Desativar usuário da plataforma. Recebe o status explícito.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF56
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -3281,7 +3281,7 @@ paths:
         - Contas ADMIN não são alteradas por esta rota.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF56
       x-roles:
       - ADMIN
       parameters:
@@ -4043,14 +4043,14 @@ paths:
       description: |-
         Lista paginada de alunos com filtros. search busca por nome, e-mail ou matrícula.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF53
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF53
       x-roles:
       - ADMIN
       parameters:
@@ -4099,14 +4099,14 @@ paths:
       description: |-
         Retorna os dados de um aluno.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF53
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF53
       x-roles:
       - ADMIN
       parameters:
@@ -4142,9 +4142,9 @@ paths:
       operationId: accountsUpdateStudent
       summary: Atualizar cadastro de aluno
       description: |-
-        RFXX — Atualizar cadastro de aluno. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.
+        RF53 — Atualizar cadastro de aluno. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF53
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -4157,7 +4157,7 @@ paths:
         - Não troca o curso de aluno em equipe ativa de edição não encerrada (400 em details.course_id, #322); o Django admin continua permitindo, para corrigir cadastro errado.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF53
       x-roles:
       - ADMIN
       parameters:
@@ -4221,9 +4221,9 @@ paths:
       operationId: accountsSetStudentStatus
       summary: Ativar ou desativar aluno
       description: |-
-        RFXX — Desativar usuário da plataforma. Recebe o status explícito.
+        RF56 — Desativar usuário da plataforma. Recebe o status explícito.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF56
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -4235,7 +4235,7 @@ paths:
         - Contas ADMIN não são alteradas por esta rota.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF56
       x-roles:
       - ADMIN
       parameters:
@@ -4275,14 +4275,14 @@ paths:
       description: |-
         Lista chamados de todos os usuários.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF52
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF52
       x-roles:
       - ADMIN
       parameters:
@@ -4338,14 +4338,14 @@ paths:
       description: |-
         Retorna um chamado para análise.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF52
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF52
       x-roles:
       - ADMIN
       parameters:
@@ -4389,7 +4389,7 @@ paths:
       description: |-
         Atualiza status, prioridade, responsável e resposta do chamado.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF52
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -4404,7 +4404,7 @@ paths:
         **Pendências relacionadas (api-pendencias.md):** P-06, P-07, P-08, P-10, P-12
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF52
       x-roles:
       - ADMIN
       x-pendencias:
@@ -4482,14 +4482,14 @@ paths:
       description: |-
         Lista paginada de professores com filtros. search busca por nome, e-mail.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF54
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF54
       x-roles:
       - ADMIN
       parameters:
@@ -4538,14 +4538,14 @@ paths:
       description: |-
         Retorna os dados de um professor.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF54
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF54
       x-roles:
       - ADMIN
       parameters:
@@ -4581,9 +4581,9 @@ paths:
       operationId: accountsUpdateTeacher
       summary: Atualizar cadastro de professor
       description: |-
-        RFXX — Atualizar cadastro de professor. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.
+        RF54 — Atualizar cadastro de professor. Atualiza somente os campos informados, sem criar novo usuário. O e-mail não é editável.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF54
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -4594,7 +4594,7 @@ paths:
         - Inativar um vínculo (active=false) remove o escopo de avaliação naquele curso, preservando o histórico.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF54
       x-roles:
       - ADMIN
       parameters:
@@ -4644,9 +4644,9 @@ paths:
       operationId: accountsSetTeacherStatus
       summary: Ativar ou desativar professor
       description: |-
-        RFXX — Desativar usuário da plataforma. Recebe o status explícito.
+        RF56 — Desativar usuário da plataforma. Recebe o status explícito.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF56
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -4658,7 +4658,7 @@ paths:
         - Contas ADMIN não são alteradas por esta rota.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF56
       x-roles:
       - ADMIN
       parameters:
@@ -4815,7 +4815,7 @@ paths:
         - O novo prazo precisa ser depois do fim da etapa e a etapa, da edição do projeto (400 validation_error).
         - Justificativa obrigatória.
         - Vale só para esta equipe; vale o maior entre o prazo da etapa e a prorrogação, para os envios, a avaliação e a nota zero.
-        - Equipe sem projeto, equipe ou etapa inexistente: 404. Edição encerrada não aceita (RN33).
+        - Equipe sem projeto, equipe ou etapa inexistente: 404. Edição encerrada não aceita (RN-ADM-33).
         - O administrador (granted_by) e a data (granted_at) vêm da sessão e do servidor, nunca do corpo.
 
         **Pendências relacionadas (api-pendencias.md):** P-46
@@ -6644,7 +6644,7 @@ paths:
         **Regras de negócio:**
         - Nota = média aritmética das avaliações finalizadas.
         - Abaixo de min_evaluations, status PENDING; valor, média por critério e feedbacks ficam ocultos.
-        - Sem entrega no prazo da equipe (com a prorrogação), nota zero: status ZERO_NO_SUBMISSION, value 0.00 e deliverable_status NOT_DELIVERED. Um job (apply_zero_scores) grava o zero (RN24, P-27).
+        - Sem entrega no prazo da equipe (com a prorrogação), nota zero: status ZERO_NO_SUBMISSION, value 0.00 e deliverable_status NOT_DELIVERED. Um job (apply_zero_scores) grava o zero (RN-ADM-24, P-27).
         - Avaliações finais de avaliadores externos não aparecem.
 
         **Pendências relacionadas (api-pendencias.md):** P-27, P-33, P-44
@@ -7427,7 +7427,7 @@ paths:
       description: |-
         Abre chamado vinculado ao usuário autenticado; não altera o cadastro.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF57
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -7440,7 +7440,7 @@ paths:
         **Pendências relacionadas (api-pendencias.md):** P-06, P-09, P-10, P-11
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF57
       x-roles:
       - STUDENT
       - TEACHER
@@ -7489,7 +7489,7 @@ paths:
       description: |-
         Lista os chamados do usuário autenticado.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF57
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -7498,7 +7498,7 @@ paths:
         **Autorização adicional:** Somente os próprios chamados.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF57
       x-roles:
       - STUDENT
       - TEACHER
@@ -7544,7 +7544,7 @@ paths:
       description: |-
         Retorna um chamado do usuário autenticado, incluindo a resposta do administrador.
 
-        **Requisitos:** RFXX
+        **Requisitos:** RF57
 
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
@@ -7553,7 +7553,7 @@ paths:
         **Autorização adicional:** Somente o solicitante; chamado de outro usuário retorna 404.
       x-status: confirmed
       x-requirements:
-      - RFXX
+      - RF57
       x-roles:
       - STUDENT
       - TEACHER
