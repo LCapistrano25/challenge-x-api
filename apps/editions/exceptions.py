@@ -35,6 +35,11 @@ class InvalidTeamLimits(EditionError):
     )
     http_status = HTTPStatus.BAD_REQUEST
 
+    @property
+    def details(self):
+        """Erro de validação sem campo único, no formato do schema Error."""
+        return {"non_field_errors": [str(self)]}
+
 
 class EditionClosed(EditionError):
     code = "edition_closed"

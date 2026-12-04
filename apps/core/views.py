@@ -34,7 +34,7 @@ def _active_filter(request) -> bool | None:
         return None
     lowered = raw.lower()
     if lowered not in ("true", "false"):
-        raise DRFValidationError({"active": "Use true ou false."})
+        raise DRFValidationError({"active": ["Use true ou false."]})
     return lowered == "true"
 
 
@@ -137,7 +137,7 @@ class SdgSerializer(serializers.Serializer):
     """Serializer para validar entrada e saída de ODS."""
 
     id = serializers.IntegerField(read_only=True)
-    number = serializers.IntegerField(required=False)
+    number = serializers.IntegerField(min_value=1, max_value=17, required=False)
     title = serializers.CharField(max_length=200, required=False)
     description = serializers.CharField(
         allow_blank=True, allow_null=True, required=False
