@@ -149,6 +149,12 @@ Ordem do fluxo: **calcular → finalistas → avaliação externa → pódio →
 - Os projetos da edição que não estão desclassificados passam a `COMPLETED`.
 - A pré-carga dos critérios e categorias padrão **não** existe (foi para o backlog, #263): a edição nova nasce vazia.
 
+### Busca de alunos antes de criar a equipe (#399, item 6, 04/12)
+
+| O quê | Chamada | Para o front |
+|---|---|---|
+| **Popup no criar equipe** | `GET /api/me/invitable-students?search=` | Mesma resposta de `/api/teams/{team_id}/invitable-students` (`PaginatedInvitableStudent`), para quem ainda não tem equipe. Use no `CreateTeamCard` e mande os escolhidos como `{"student_id": id}` em `invitations`. `search` com 3+ letras (400). Já tem equipe: 409 `student_already_in_team`; sem edição vigente: 409 `no_current_edition`. O próprio aluno não aparece. |
+
 ### Gestão de usuários pelo admin (#258)
 
 Para cada tipo (`students`, `teachers`, `external-evaluators`):

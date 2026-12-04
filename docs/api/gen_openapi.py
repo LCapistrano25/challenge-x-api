@@ -1208,6 +1208,13 @@ op("get", "/api/teams/{team_id}/invitable-students", "teamsListInvitableStudents
    rules=["search é obrigatório, com pelo menos 3 caracteres, e busca pelo nome (400 validation_error).",
           "Só alunos ativos, com e-mail confirmado e sem equipe ativa na edição da equipe (as regras do convite); quem já tem convite pendente desta equipe fica de fora.",
           "Sem restrição por curso. Ordenado por nome."], pend=["P-13"])
+op("get", "/api/me/invitable-students", "teamsListMyInvitableStudents", "teams", "Buscar alunos para convidar antes de criar a equipe", ["RF22"], ["STUDENT"],
+   "Lista os alunos que o aluno autenticado pode convidar ao criar a equipe, para o popup do criar equipe; os convites vão com o id como student_id em TeamCreate.invitations (#399).",
+   params=["StudentNameSearch"] + PAGE, ok=PInvitable, authz="Aluno sem equipe ativa na edição vigente.",
+   rules=["search é obrigatório, com pelo menos 3 caracteres, e busca pelo nome (400 validation_error).",
+          "Escopo: a edição vigente (publicada). Mesmas regras de teamsListInvitableStudents: alunos ativos, com e-mail confirmado e sem equipe ativa na edição; o próprio aluno fica de fora.",
+          "Sem restrição por curso. Ordenado por nome."],
+   conflicts=[("no_current_edition", "Não há edição vigente."), ("student_already_in_team", "Você já participa de uma equipe ativa nesta edição.")])
 op("get", "/api/teams/{team_id}/invitations", "teamsListInvitations", "teams", "Listar convites enviados pela equipe", ["RF22"], ["STUDENT"],
    "Lista os convites da equipe.", params=["TeamId", "InvitationStatusFilter"], ok=arr(ref("Invitation")), errs=["404"], authz=LEADER)
 op("get", "/api/me/invitations", "teamsListMyInvitations", "teams", "Listar convites recebidos", ["RF23"], ["STUDENT"],

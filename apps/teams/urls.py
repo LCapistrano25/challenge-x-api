@@ -10,6 +10,7 @@ from apps.teams.views import (
     LeadershipRequestCreateView,
     LeadershipRequestReviewView,
     LeadershipTransferView,
+    MyInvitableStudentsView,
     MyInvitationsView,
     MyJoinRequestsView,
     StudentDashboardView,
@@ -88,6 +89,11 @@ urlpatterns = [
         "leadership-requests/<int:leadership_request_id>/decide",
         LeadershipRequestReviewView.as_view(),
         name="leadership-request-decide",
+    ),
+    path(
+        "me/invitable-students",
+        MyInvitableStudentsView.as_view(),
+        name="my-invitable-students",
     ),
     path(
         "teams/<int:team_id>/invitable-students",
