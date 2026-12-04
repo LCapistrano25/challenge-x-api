@@ -6630,6 +6630,7 @@ paths:
                       key_activities: Texto do bloco.
                       key_partnerships: Texto do bloco.
                       cost_structure: Texto do bloco.
+                    text: null
                   receipt:
                     verification_code: 3f2b8c1e9a7d4f60b5c2e1d0a9f8b7c6
                     file_url: null
@@ -6900,10 +6901,11 @@ paths:
 
         **Regras de negócio:**
         - Somente dentro do prazo da etapa, incluindo a prorrogação da equipe (409 stage_deadline_closed); antes do início, 409 stage_not_open.
-        - Todos os campos obrigatórios (LINK, FILE, CANVAS e SWOT) respondidos, sem repetir, cada item com o tipo do seu campo (400 validation_error).
+        - Todos os campos obrigatórios (LINK, FILE, CANVAS, SWOT e TEXT) respondidos, sem repetir, cada item com o tipo do seu campo (400 validation_error).
+        - Texto (campo TEXT, #399): não vazio e de até 5000 caracteres (400 validation_error).
         - Canvas: um texto não vazio, de até 5000 caracteres, nos nove blocos. SWOT: de 1 a 20 textos não vazios, de até 5000 caracteres, em cada quadrante. Chave desconhecida ou bloco vazio é 400 validation_error (P-47).
         - Arquivo: extensão permitida pelos formatos do campo (400 file_format_not_allowed), até o tamanho máximo do campo e do servidor (400 file_too_large), não vazio e com conteúdo que combine com a extensão. Executáveis e scripts nunca entram.
-        - JSON aceita links, canvas e SWOT. Arquivos exigem multipart/form-data: `items` em string JSON, com `file_index` apontando para `files[]`; arquivo sobrando ou índice inexistente é 400.
+        - JSON aceita links, canvas, SWOT e texto. Arquivos exigem multipart/form-data: `items` em string JSON, com `file_index` apontando para `files[]`; arquivo sobrando ou índice inexistente é 400.
         - Os arquivos ficam em armazenamento privado, sem URL pública; o download é por GET /api/deliverable-items/{item_id}/file.
         - O projeto precisa ter desafio, categoria, título e resumo (400 validation_error; D-06).
         - Cada envio cria number sequencial; versões anteriores são preservadas.
@@ -6969,6 +6971,7 @@ paths:
                     key_activities: Texto do bloco.
                     key_partnerships: Texto do bloco.
                     cost_structure: Texto do bloco.
+                  text: null
                 receipt:
                   verification_code: 3f2b8c1e9a7d4f60b5c2e1d0a9f8b7c6
                   file_url: null
@@ -9753,8 +9756,10 @@ components:
       - FILE
       - CANVAS
       - SWOT
+      - TEXT
       description: Tipo do campo de entrega (enum FieldKind). CANVAS (Business Model Canvas) e SWOT (matriz SWOT) são preenchidos
-        no sistema, com modelo fixo (P-47).
+        no sistema, com modelo fixo (P-47). TEXT é texto livre digitado no sistema, até 5000 caracteres (#399); formats e
+        max_size_mb não se aplicam.
     InvitationStatus:
       type: string
       enum:
@@ -13134,8 +13139,15 @@ components:
           - oneOf:
             - $ref: '#/components/schemas/CanvasContent'
             - $ref: '#/components/schemas/SwotContent'
-            description: Conteúdo preenchido no sistema (campo CANVAS ou SWOT). Nulo para link e arquivo (P-47).
+            description: Conteúdo preenchido no sistema (campo CANVAS ou SWOT). Nulo para link, arquivo e texto (P-47).
           - type: 'null'
+        text:
+          type:
+          - string
+          - 'null'
+          description: Texto do campo TEXT (#399). Nulo nos demais tipos.
+          examples:
+          - null
       required:
       - id
       - field_id
@@ -13145,6 +13157,7 @@ components:
       - file_name
       - size_bytes
       - content
+      - text
     ReceiptSummary:
       type: object
       properties:
@@ -13369,8 +13382,8 @@ components:
       additionalProperties: false
     DeliverableSubmissionItem:
       type: object
-      description: Informe `link` (campo LINK), `file_index` (campo FILE) ou `content` (campo CANVAS ou SWOT), apenas um dos
-        três.
+      description: Informe `link` (campo LINK), `file_index` (campo FILE), `content` (campo CANVAS ou SWOT) ou `text` (campo
+        TEXT), apenas um deles.
       properties:
         field_id:
           type: integer
@@ -13392,6 +13405,12 @@ components:
           - $ref: '#/components/schemas/CanvasContent'
           - $ref: '#/components/schemas/SwotContent'
           description: Conteúdo do campo CANVAS (CanvasContent) ou SWOT (SwotContent).
+        text:
+          type: string
+          description: 'Texto do campo TEXT (#399): não vazio, até 5000 caracteres, sem espaços nas pontas.'
+          maxLength: 5000
+          examples:
+          - Nossa ideia é...
       required:
       - field_id
       additionalProperties: false

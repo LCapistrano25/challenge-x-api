@@ -108,11 +108,19 @@ class DeliverableItemWriteSerializer(serializers.Serializer):
     file_index = serializers.IntegerField(min_value=0, required=False)
     # Canvas ou SWOT preenchido no sistema; o formato é checado em rules.py.
     content = serializers.JSONField(required=False)
+    # Texto do campo TEXT (#399); vazio e tamanho são checados em rules.py.
+    text = serializers.JSONField(required=False)
+
+    def validate_text(self, value):
+        if not isinstance(value, str):
+            raise serializers.ValidationError("Informe o texto.")
+        return value.strip()
 
     def validate(self, attrs):
-        if sum(key in attrs for key in ("link", "file_index", "content")) != 1:
+        keys = ("link", "file_index", "content", "text")
+        if sum(key in attrs for key in keys) != 1:
             raise serializers.ValidationError(
-                "Informe o link, o file_index ou o content do item, apenas um deles."
+                "Informe link, file_index, content ou text no item, apenas um deles."
             )
         return attrs
 
@@ -151,6 +159,9 @@ class DeliverableSubmissionSerializer(serializers.Serializer):
             if "content" in raw:
                 items.append({"field": raw["field"], "content": raw["content"]})
                 continue
+            if "text" in raw:
+                items.append({"field": raw["field"], "text": raw["text"]})
+                continue
             if "file_index" not in raw:
                 items.append({"field": raw["field"], "link": raw["link"]})
                 continue
@@ -186,7 +197,15 @@ class DeliverableItemSerializer(serializers.Serializer):
     file_url = serializers.SerializerMethodField()
     file_name = serializers.SerializerMethodField()
     size_bytes = serializers.IntegerField(allow_null=True)
-    content = serializers.JSONField(allow_null=True)
+    content = serializers.SerializerMethodField()
+    text = serializers.SerializerMethodField()
+
+    # O texto do campo TEXT fica no mesmo JSON do canvas, mas sai em `text` (#399).
+    def get_content(self, item):
+        return None if item.kind == FieldKind.TEXT else item.content
+
+    def get_text(self, item):
+        return item.content if item.kind == FieldKind.TEXT else None
 
     # Campo vazio no banco vira nulo no contrato.
     def get_link(self, item):

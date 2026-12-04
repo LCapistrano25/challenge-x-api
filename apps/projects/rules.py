@@ -223,8 +223,9 @@ def ensure_items_match_stage_fields(stage, items: list[dict]) -> None:
     os campos obrigatórios são respondidos (RF31).
 
     `items` é uma lista de {"field": StageSubmissionField, "link": str} para campo
-    LINK, {"field": StageSubmissionField, "file": UploadedFile} para campo FILE ou
-    {"field": StageSubmissionField, "content": dict} para campo CANVAS ou SWOT.
+    LINK, {"field": StageSubmissionField, "file": UploadedFile} para campo FILE,
+    {"field": StageSubmissionField, "content": dict} para campo CANVAS ou SWOT ou
+    {"field": StageSubmissionField, "text": str} para campo TEXT.
     """
     if not items:
         raise ValidationError({"items": "Informe ao menos um item."})
@@ -240,12 +241,18 @@ def ensure_items_match_stage_fields(stage, items: list[dict]) -> None:
             sent = FieldKind.FILE
         elif "link" in item:
             sent = FieldKind.LINK
+        elif "text" in item:
+            sent = FieldKind.TEXT
         else:
             sent = field.kind if field.kind in CONTENT_VALIDATORS else None
         if field.kind != sent:
             raise ValidationError({"items": "O tipo do item não é o tipo do campo."})
         if "content" in item:
             CONTENT_VALIDATORS[field.kind](item["content"])
+        if "text" in item and not _is_text(item["text"]):
+            raise ValidationError(
+                {"items": f"Escreva o texto, até {CONTENT_TEXT_MAX_LENGTH} caracteres."}
+            )
 
     required = stage.submission_fields.filter(required=True)
     if required.exclude(pk__in=[f.pk for f in fields]).exists():

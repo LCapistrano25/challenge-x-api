@@ -86,3 +86,25 @@ def test_cronograma_do_aluno_e_publico_mostra_descricao(serializer):
     data = serializer(stage).data
     assert data["description"] == "Resumo da proposta."
     assert mismatches(dict(data), schema("StageSchedule")) == []
+
+
+@pytest.mark.parametrize("extra", [{"formats": "pdf"}, {"max_size_mb": 5}])
+def test_campo_de_texto_nao_aceita_formato_nem_tamanho(admin_client, extra):
+    edition = EditionFactory()
+    response = admin_client.post(
+        f"/api/admin/editions/{edition.pk}/stages",
+        _payload(submission_fields=[{"kind": "TEXT", **extra}]),
+        format="json",
+    )
+    assert response.status_code == 400
+
+
+def test_etapa_aceita_campo_de_texto(admin_client):
+    edition = EditionFactory()
+    response = admin_client.post(
+        f"/api/admin/editions/{edition.pk}/stages",
+        _payload(submission_fields=[{"kind": "TEXT", "label": "Resumo da ideia"}]),
+        format="json",
+    )
+    assert response.status_code == 201, response.json()
+    assert response.json()["submission_fields"][0]["kind"] == "TEXT"

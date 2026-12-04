@@ -1606,3 +1606,61 @@ def test_historico_de_prorrogacoes_e_so_do_admin(extension_ctx):
     url = extension_url(project.team)
     assert APIClient().get(url).status_code == 401
     assert client_for(StudentFactory().user).get(url).status_code == 403
+
+
+# Campo de texto como entrega (#399, item 5)
+
+
+@pytest.fixture
+def text_field(dstage):
+    return StageSubmissionFieldFactory(stage=dstage, kind=FieldKind.TEXT)
+
+
+def test_lider_envia_texto_e_a_consulta_devolve_o_texto(
+    dproject, dleader, dstage, text_field
+):
+    body = {"items": [{"field_id": text_field.pk, "text": "  Nossa ideia é...  "}]}
+    response = post_version(dleader, dproject, dstage, body)
+
+    assert response.status_code == 201, response.data
+    item = response.data["items"][0]
+    assert (item["type"], item["text"]) == ("TEXT", "Nossa ideia é...")
+    assert item["content"] is None and item["link"] is None
+    assert mismatches(response.json(), schema("DeliverableVersion")) == []
+
+    listed = client_for(dleader).get(deliverables_url(dproject))
+    assert listed.data[0]["versions"][0]["items"][0]["text"] == "Nossa ideia é..."
+
+
+def test_item_de_link_devolve_text_nulo(dproject, dleader, dstage, dfield):
+    response = post_version(dleader, dproject, dstage, payload(dfield))
+
+    assert response.data["items"][0]["text"] is None
+
+
+@pytest.mark.parametrize(
+    "text", ["   ", "x" * 5001, 123], ids=["vazio", "longo", "numero"]
+)
+def test_texto_invalido_responde_400(dproject, dleader, dstage, text_field, text):
+    body = {"items": [{"field_id": text_field.pk, "text": text}]}
+    response = post_version(dleader, dproject, dstage, body)
+
+    assert response.status_code == 400
+
+
+def test_texto_em_campo_de_link_responde_400(dproject, dleader, dstage, dfield):
+    body = {"items": [{"field_id": dfield.pk, "text": "Resumo."}]}
+    response = post_version(dleader, dproject, dstage, body)
+
+    assert response.status_code == 400
+
+
+def test_item_com_texto_e_link_responde_400(dproject, dleader, dstage, text_field):
+    body = {
+        "items": [
+            {"field_id": text_field.pk, "text": "Resumo.", "link": "https://x.org"}
+        ]
+    }
+    response = post_version(dleader, dproject, dstage, body)
+
+    assert response.status_code == 400

@@ -20,3 +20,5 @@ class FieldKind(models.TextChoices):
     # Preenchidos no sistema, com modelo fixo no código (RF07, RF31).
     CANVAS = "CANVAS", "Business Model Canvas"
     SWOT = "SWOT", "Matriz SWOT"
+    # Texto livre digitado no sistema, até 5.000 caracteres (#399).
+    TEXT = "TEXT", "Texto"
