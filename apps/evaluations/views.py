@@ -167,7 +167,7 @@ class RectificationView(APIView):
         ).first()
         if item is None:
             raise ValidationError(
-                {"stage_criterion_id": "O critério não foi pontuado nesta avaliação."}
+                {"stage_criterion_id": ["O critério não foi pontuado nesta avaliação."]}
             )
         rectification = rectify_score(
             actor=request.user,
@@ -272,7 +272,7 @@ class FinalEvaluationView(APIView):
         for answer in data["answers"]:
             question = questions.get(answer["question_id"])
             if question is None:
-                raise ValidationError({"answers": "Pergunta inexistente."})
+                raise ValidationError({"answers": ["Pergunta inexistente."]})
             answers.append(
                 {
                     "question": question,
