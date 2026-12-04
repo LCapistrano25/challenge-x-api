@@ -150,3 +150,16 @@ def test_falha_ao_desclassificar_projeto_reverte_equipe(admin, equipe, monkeypat
 
     assert equipe.status == TeamStatus.ACTIVE
     assert project.status == ProjectStatus.IN_PROGRESS
+
+
+def test_desclassificacao_notifica_os_integrantes(admin, equipe):
+    """#399: quem está na equipe fica sabendo da desclassificação e do motivo."""
+    from apps.notifications.models import Notification, NotificationType
+
+    disqualify_team(actor=admin, team_id=equipe.pk, reason="Plágio comprovado.")
+
+    membros = {m.student.user_id for m in equipe.members.filter(active=True)}
+    avisos = Notification.objects.filter(type=NotificationType.TEAM)
+    assert {a.user_id for a in avisos} == membros
+    assert "Plágio comprovado." in avisos.first().message
+    assert avisos.first().link == f"/equipes/{equipe.pk}"

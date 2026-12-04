@@ -8,8 +8,8 @@ from apps.accounts.enums import UserRole
 from apps.accounts.exceptions import NotTeacherActor
 from apps.accounts.models import Teacher, User
 from apps.editions.models import Stage
-from apps.evaluations.enums import EvaluationStatus
-from apps.evaluations.models import Evaluation, EvaluationItem
+from apps.evaluations.enums import EvaluationStatus, ScoreStatus
+from apps.evaluations.models import Evaluation, EvaluationItem, StageScore
 from apps.evaluations.rules import (
     ensure_all_criteria_scored,
     ensure_evaluation_is_draft,
@@ -21,6 +21,8 @@ from apps.evaluations.rules import (
     ensure_team_is_active,
 )
 from apps.evaluations.use_cases.recalculate_stage_score import recalculate_stage_score
+from apps.notifications.models import NotificationType
+from apps.notifications.services import create_notification
 from apps.projects.models import Project
 
 
@@ -88,5 +90,28 @@ def evaluate_submission(
         # O clean() do model confere o prazo de avaliação da etapa.
         evaluation.full_clean()
         evaluation.save(update_fields=["status", "finalized_at", "updated_at"])
-        recalculate_stage_score(project=project, stage=stage)
+        before = (
+            StageScore.objects.filter(project=project, stage=stage)
+            .values_list("status", flat=True)
+            .first()
+        )
+        score = recalculate_stage_score(project=project, stage=stage)
+        if score.status == ScoreStatus.DEFINITIVE and before != ScoreStatus.DEFINITIVE:
+            _notify_score_published(project=project, stage=stage)
     return evaluation
+
+
+def _notify_score_published(*, project, stage) -> None:
+    """Avisa a equipe quando a nota da etapa sai, uma vez por etapa (#399)."""
+    members = project.team.members.filter(active=True).select_related("student__user")
+    for member in members:
+        create_notification(
+            user=member.student.user,
+            notification_type=NotificationType.EVALUATION,
+            title=f"Nota da etapa {stage.name} publicada",
+            message=(
+                f"A nota do projeto {project.title} na etapa {stage.name} "
+                "já está disponível."
+            ),
+            link=f"/projects/{project.pk}/scores",
+        )

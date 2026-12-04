@@ -219,3 +219,27 @@ def test_equipe_que_nao_esta_ativa_nao_e_avaliada(ctx, status):
 
     assert "team" in erro.value.message_dict
     assert not Evaluation.objects.exists()
+
+
+def test_nota_definitiva_notifica_os_integrantes_uma_vez(ctx):
+    """#399: o aluno fica sabendo quando a nota da etapa sai."""
+    from apps.accounts.factories import TeacherCourseFactory as Link
+    from apps.notifications.models import Notification, NotificationType
+
+    rascunho = avaliar(ctx)
+    assert rascunho.status == EvaluationStatus.DRAFT
+    assert not Notification.objects.exists()
+
+    avaliar(ctx, finalize=True)
+    membros = {m.student.user_id for m in ctx.project.team.members.filter(active=True)}
+    avisos = Notification.objects.filter(type=NotificationType.EVALUATION)
+    assert {a.user_id for a in avisos} == membros
+    assert avisos.first().link == f"/projects/{ctx.project.pk}/scores"
+
+    # Outra avaliação finalizada com a nota já definitiva não avisa de novo.
+    outro = TeacherFactory()
+    Link(teacher=outro, course=ctx.project.challenge.course)
+    avaliar(ctx, actor=outro.user, finalize=True)
+    assert Notification.objects.filter(type=NotificationType.EVALUATION).count() == len(
+        membros
+    )

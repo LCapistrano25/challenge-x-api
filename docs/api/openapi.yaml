@@ -4911,6 +4911,7 @@ paths:
         **Regras de negócio:**
         - A equipe deixa de enviar entregas, fica fora de finalistas, ranking e certificados e some da vitrine pública.
         - Grava motivo, data (disqualified_at) e responsável (disqualified_by) (P-22).
+        - Notifica os integrantes ativos (TEAM), com o motivo (#399).
 
         **Pendências relacionadas (api-pendencias.md):** P-22
       x-status: confirmed
@@ -6887,6 +6888,7 @@ paths:
         - FINALIZED exige todos os critérios e torna a avaliação imutável; retificação é escopo do RF14 (P-21).
         - FINALIZED só depois do prazo de entrega da equipe, para não travar a nota numa versão que ela ainda pode substituir; o rascunho (DRAFT) pode ser salvo antes.
         - Ao finalizar, recalcula stage_score (média simples; DEFINITIVE quando evaluation_count ≥ min_evaluations). A retificação do admin (RF14) também recalcula.
+        - Quando a nota da etapa passa a DEFINITIVE, notifica os integrantes ativos (EVALUATION), uma vez por etapa (#399).
         - Respeita o prazo de avaliação (P-19).
         - Violações de regra (avaliação finalizada, prazo, entrega inválida, equipe não ativa, critério repetido) voltam como 400 validation_error; professor sem vínculo com o curso volta 403 teacher_not_in_course.
 

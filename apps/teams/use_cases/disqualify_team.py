@@ -8,6 +8,8 @@ from apps.accounts.models import User
 from apps.accounts.rules import ensure_actor_is_admin
 from apps.core.exceptions import AppError, BusinessRuleViolation
 from apps.editions.enums import EditionStatus
+from apps.notifications.models import NotificationType
+from apps.notifications.services import create_notification
 from apps.projects.enums import ProjectStatus
 from apps.projects.models import Project
 from apps.teams.enums import TeamStatus
@@ -81,5 +83,18 @@ def disqualify_team(*, actor: User, team_id: int, reason: str) -> Team:
     if project is not None:
         project.status = ProjectStatus.DISQUALIFIED
         project.save(update_fields=["status", "updated_at"])
+
+    # Quem está na equipe fica sabendo da decisão e do motivo (#399).
+    for member in team.members.filter(active=True).select_related("student__user"):
+        create_notification(
+            user=member.student.user,
+            notification_type=NotificationType.TEAM,
+            title="Equipe desclassificada",
+            message=(
+                f"A equipe {team.name} foi desclassificada. "
+                f"Motivo: {team.disqualification_reason}"
+            ),
+            link=f"/equipes/{team.pk}",
+        )
 
     return team
