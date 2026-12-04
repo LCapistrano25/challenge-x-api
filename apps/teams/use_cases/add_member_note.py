@@ -4,8 +4,7 @@ from django.db import transaction
 from apps.accounts.enums import UserRole
 from apps.accounts.models import Student, User
 from apps.core.exceptions import BusinessRuleViolation
-from apps.projects.exceptions import NotTeamLeader
-from apps.teams.enums import MemberRole, TeamStatus
+from apps.teams.enums import TeamStatus
 from apps.teams.exceptions import (
     MemberNoteNotFound,
     MemberNotePermissionDenied,
@@ -21,7 +20,7 @@ def add_member_note(
     member_id: int,
     text: str,
 ) -> MemberNote:
-    """Registra uma observação de um líder sobre um integrante da equipe."""
+    """Registra a observação de um integrante ativo sobre um colega da equipe."""
 
     if actor.role != UserRole.STUDENT:
         raise MemberNotePermissionDenied(
@@ -58,20 +57,19 @@ def add_member_note(
             "Não é possível registrar observações em uma equipe inativa."
         )
 
-    is_active_leader = TeamMember.objects.filter(
-        team=team,
-        student=author,
-        role=MemberRole.LEADER,
-        active=True,
+    # Qualquer integrante ativo observa os colegas; o texto só chega a professor
+    # e admin (RF33, #399).
+    is_active_member = TeamMember.objects.filter(
+        team=team, student=author, active=True
     ).exists()
 
-    if not is_active_leader:
-        raise NotTeamLeader(
-            "Somente o líder ativo da equipe pode registrar observações."
+    if not is_active_member:
+        raise MemberNotePermissionDenied(
+            "Somente integrantes ativos da equipe podem registrar observações."
         )
 
     if member.student_id == author.pk:
-        raise ValidationError("O líder não pode registrar observações sobre si mesmo.")
+        raise ValidationError("Não é possível registrar observação sobre si mesmo.")
 
     if not text or not text.strip():
         raise ValidationError("O texto da observação é obrigatório.")

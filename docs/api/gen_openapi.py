@@ -1269,10 +1269,11 @@ op("post", "/api/leadership-requests/{leadership_request_id}/decide", "teamsDeci
 op("post", "/api/teams/{team_id}/member-notes", "teamsCreateMemberNote", "teams", "Registrar observação sobre integrante", ["RF33"], ["STUDENT"],
    "Registra observação confidencial sobre um integrante.", params=["TeamId"], body=ref("MemberNoteCreate"), ok=ref("MemberNoteCreated"),
    ok_code="201", ok_desc="Observação registrada.", errs=["400", "403", "404"],
-   authz=LEADER + " Erro 403: not_team_leader.",
-   rules=["O integrante deve pertencer à equipe.", "O conteúdo não é retornado nem consultável pelo líder ou pelos alunos."])
+   authz="Integrante ativo da equipe, líder ou não (#399). Erro 403: permission_denied.",
+   rules=["O integrante observado deve ser ativo na mesma equipe.", "Ninguém registra observação sobre si mesmo (400 validation_error).",
+          "O conteúdo não é retornado nem consultável pelos alunos: só professor e admin leem, com o autor (anônimo entre os alunos)."])
 op("get", "/api/teams/{team_id}/member-notes", "teamsListMemberNotes", "teams", "Consultar observações sobre integrantes", ["RF39"], ["TEACHER", "ADMIN"],
-   "Lista as observações confidenciais registradas pelos líderes da equipe.", params=["TeamId"], ok=arr(ref("MemberNote")), errs=["404"],
+   "Lista as observações confidenciais registradas pelos integrantes da equipe.", params=["TeamId"], ok=arr(ref("MemberNote")), errs=["404"],
    authz="TEACHER com vínculo ativo no curso do desafio do projeto; ADMIN.")
 op("get", "/api/admin/teams", "teamsAdminList", "teams", "Listar equipes (administração)", ["RF13"], ["ADMIN"], "Lista equipes com situação.",
    params=["EditionFilter", "TeamStatusFilter", "Search"] + PAGE, ok=PAdminTeam,

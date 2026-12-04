@@ -125,6 +125,12 @@ Ordem do fluxo: **calcular → finalistas → avaliação externa → pódio →
 - Só edição em `SETUP` aceita o PUT: publicada dá `409 edition_published`, encerrada dá `409 edition_closed`.
 - Os critérios não precisam somar o valor da etapa (D-02).
 
+### Observações sobre integrantes por qualquer integrante (#399, item 4, 04/12)
+
+| O quê | Chamada | Para o front |
+|---|---|---|
+| **Quem registra** | `POST /api/teams/{team_id}/member-notes` | Agora **qualquer integrante ativo**, não só o líder. Libere `/academico/avaliacao-membro` para todos os integrantes; a lista de quem pode ser observado são os outros integrantes ativos, inclusive o líder. Erros: 403 **`permission_denied`** para quem não é integrante ativo (antes `not_team_leader`); 400 ao observar a si mesmo. O texto continua invisível para os alunos (anônimo entre eles); professor e admin veem o autor no `GET`. |
+
 ### Encerrar a edição (#130)
 
 `POST /api/admin/editions/{edition_id}/close` com o corpo **exato** `{"confirm": true}`.
