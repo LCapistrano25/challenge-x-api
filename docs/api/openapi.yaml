@@ -8786,11 +8786,12 @@ paths:
 
         **Perfis permitidos:** STUDENT
 
-        **Autorização adicional:** O usuário deve ser o LEADER ativo da equipe. Erro 403: not_team_leader.
+        **Autorização adicional:** Integrante ativo da equipe, líder ou não (#399). Erro 403: permission_denied.
 
         **Regras de negócio:**
-        - O integrante deve pertencer à equipe.
-        - O conteúdo não é retornado nem consultável pelo líder ou pelos alunos.
+        - O integrante observado deve ser ativo na mesma equipe.
+        - Ninguém registra observação sobre si mesmo (400 validation_error).
+        - O conteúdo não é retornado nem consultável pelos alunos: só professor e admin leem, com o autor (anônimo entre os alunos).
       x-status: confirmed
       x-requirements:
       - RF33
@@ -8831,7 +8832,7 @@ paths:
       operationId: teamsListMemberNotes
       summary: Consultar observações sobre integrantes
       description: |-
-        Lista as observações confidenciais registradas pelos líderes da equipe.
+        Lista as observações confidenciais registradas pelos integrantes da equipe.
 
         **Requisitos:** RF39
 

@@ -1,10 +1,10 @@
 import pytest
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 from apps.accounts.enums import UserRole
 from apps.accounts.factories import StudentFactory, UserFactory
 from apps.core.exceptions import BusinessRuleViolation
-from apps.projects.exceptions import NotTeamLeader
 from apps.teams.enums import MemberRole, TeamStatus
 from apps.teams.exceptions import (
     MemberNoteNotFound,
@@ -71,27 +71,53 @@ def test_add_member_note_rejects_missing_student_profile():
 
 
 @pytest.mark.django_db
-def test_add_member_note_rejects_non_leader():
+def test_integrante_comum_registra_observacao_sobre_colegas():
+    """Qualquer integrante ativo registra, inclusive sobre o líder (#399)."""
     team = TeamFactory(status=TeamStatus.ACTIVE)
-    student = StudentFactory()
-    member = StudentFactory()
+    leader_membership = team.members.get(role=MemberRole.LEADER, active=True)
+    author = TeamMemberFactory(team=team, role=MemberRole.MEMBER).student
+    colleague = TeamMemberFactory(team=team, role=MemberRole.MEMBER)
 
-    TeamMemberFactory(
-        team=team,
-        student=student,
-        role=MemberRole.MEMBER,
-    )
-    membership = TeamMemberFactory(
-        team=team,
-        student=member,
-        role=MemberRole.MEMBER,
-    )
-
-    with pytest.raises(NotTeamLeader):
-        add_member_note(
-            actor=student.user,
+    for target in (colleague, leader_membership):
+        note = add_member_note(
+            actor=author.user,
             team_id=team.id,
-            member_id=membership.id,
+            member_id=target.id,
+            text="Observação.",
+        )
+        assert note.author == author
+        assert note.member == target
+
+
+@pytest.mark.django_db
+def test_aluno_de_fora_da_equipe_nao_registra_observacao():
+    team = TeamFactory(status=TeamStatus.ACTIVE)
+    target = TeamMemberFactory(team=team, role=MemberRole.MEMBER)
+    outsider = StudentFactory()
+
+    with pytest.raises(MemberNotePermissionDenied):
+        add_member_note(
+            actor=outsider.user,
+            team_id=team.id,
+            member_id=target.id,
+            text="Observação.",
+        )
+    assert not MemberNote.objects.exists()
+
+
+@pytest.mark.django_db
+def test_ex_integrante_nao_registra_observacao():
+    team = TeamFactory(status=TeamStatus.ACTIVE)
+    target = TeamMemberFactory(team=team, role=MemberRole.MEMBER)
+    former = TeamMemberFactory(
+        team=team, role=MemberRole.MEMBER, active=False, left_at=timezone.now()
+    )
+
+    with pytest.raises(MemberNotePermissionDenied):
+        add_member_note(
+            actor=former.student.user,
+            team_id=team.id,
+            member_id=target.id,
             text="Observação.",
         )
 
