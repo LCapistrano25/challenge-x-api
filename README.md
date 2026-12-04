@@ -152,7 +152,7 @@ uv run python manage.py runserver
 Após executar o comando, a aplicação estará disponível nos seguintes endereços:
 
 - **API / Home:** [http://127.0.0.1:8000/](http://127.0.0.1:8000/)
-- **Painel Admin:** [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/)
+- **Painel Admin:** [http://127.0.0.1:8000/django-admin/](http://127.0.0.1:8000/django-admin/)
 
 ---
 

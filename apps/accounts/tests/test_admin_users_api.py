@@ -153,6 +153,23 @@ def test_patch_sem_campos_retorna_400(admin_client, plural):
     assert response.status_code == 400
 
 
+@pytest.mark.parametrize("plural", KINDS)
+def test_patch_com_campo_desconhecido_retorna_400(admin_client, plural):
+    profile = KINDS[plural][0]()
+    response = admin_client.patch(
+        f"/api/admin/{plural}/{profile.pk}",
+        {"name": "Nome Novo", "email": "outro@exemplo.com"},
+        format="json",
+    )
+
+    assert response.status_code == 400
+    error = response.json()["error"]
+    assert error["code"] == "validation_error"
+    assert error["details"] == {"email": ["Campo não permitido."]}
+    profile.refresh_from_db()
+    assert profile.user.name != "Nome Novo"
+
+
 def test_admin_atualiza_aluno(admin_client):
     student = StudentFactory(term=2)
     course = CourseFactory(term_count=10)

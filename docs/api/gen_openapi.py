@@ -137,8 +137,9 @@ def op(method, path, opid, tag, summary, rf, roles, desc, *, authz=None, rules=(
     for c in codes:
         if c in STD: resp[c] = {"$ref": "#/components/responses/" + STD[c]}
     if conflicts:
-        exs = {code: {"summary": msg, "value": {"error": {"code": code, "message": msg, "details": None}}}
-               for code, msg in conflicts}
+        # conflicts: (code, message) ou (code, message, details) quando o 409 traz detalhes.
+        exs = {code: {"summary": msg, "value": {"error": {"code": code, "message": msg, "details": (det[0] if det else None)}}}
+               for code, msg, *det in conflicts}
         resp["409"] = {"description": "Conflito com uma regra de negócio.",
                        "content": {"application/json": {"schema": ref("Error"), "examples": exs}}}
     o["responses"] = dict(sorted(resp.items()))
@@ -181,6 +182,9 @@ SC["Error"] = obj({
 
 # ---------------------------------------------------------------- refs compactas
 SC["CourseSummary"] = obj({"id": INT(ex=1), "name": STR(ex="Engenharia de Software")}, ["id", "name"])
+SC["PublicCourse"] = obj({"id": INT(ex=1), "name": STR(ex="Engenharia de Software"),
+                          "term_count": INT("Quantidade de períodos do curso: o autocadastro oferece de 1 até este número (RN10, #368).", 8, enum=[8, 10])},
+                         ["id", "name", "term_count"])
 SC["SdgSummary"] = obj({"id": INT(ex=9), "number": INT(ex=9, minimum=1, maximum=17), "title": STR(ex="Indústria, Inovação e Infraestrutura")}, ["id", "number", "title"])
 SC["EditionSummary"] = obj({"id": INT(ex=3), "year": INT(ex=2026), "semester": INT(ex=1, enum=[1, 2]),
                             "name": nul(STR(ex="Desafio X 2026/1")), "status": ref("EditionStatus")},
@@ -205,7 +209,9 @@ SC["MicrosoftSessionResponse"] = obj({
     "Usuário da sessão, como em SessionResponse. A credencial vai no cookie de sessão, não no corpo (#70, P-03).")
 SC["PasswordSessionRequest"] = obj({"email": EMAIL(ex="avaliador@instituicao.com"), "password": STR(ex="********", format="password")}, ["email", "password"], strict=True)
 SC["SessionResponse"] = obj({"user_id": USER_ID(), "name": STR(ex="Ana Ribeiro"), "email": EMAIL(ex="avaliador@instituicao.com"),
-                            "role": ref("UserRole")}, ["user_id", "name", "email", "role"],
+                            "role": ref("UserRole"),
+                            "profile_completed": BOOL("Indica se o perfil acadêmico (student) ou docente (teacher) já foi configurado. Sempre true para administrador (#368).", True)},
+                           ["user_id", "name", "email", "role", "profile_completed"],
                            "Usuário da sessão. A credencial vai no cookie de sessão, não no corpo (#70, P-03).")
 SC["StudentProfileCreate"] = obj({
     "course_id": INT("Curso ativo do aluno.", 1),
@@ -313,6 +319,17 @@ SC["EditionCreate"] = obj({"year": INT(ex=2026, minimum=2000, maximum=2100), "se
 SC["EditionUpdate"] = obj({"name": nul(STR(ex="Desafio X 2026/1", maxLength=100)), "min_members": INT(ex=3, minimum=1, maximum=20), "max_members": INT(ex=5, minimum=1, maximum=20)},
                           desc="Ao menos um campo deve ser informado.", strict=True, minProperties=1)
 SC["EditionPublish"] = obj({"notice_file": STR("PDF do edital oficial.", contentMediaType="application/pdf", format="binary")}, ["notice_file"])
+PUBLICATION_PENDING = {
+    "challenges": "Cadastre um desafio ativo para curso e ODS ativos.",
+    "stages": "As etapas pontuadas devem somar 10,00 pontos.",
+}
+SC["PublicationReadiness"] = obj({
+    "ready": BOOL("Verdadeiro quando não há pendência e o edital pode ser publicado.", False),
+    "pending": obj({key: STR(f"Mensagem da pendência {key}.", PUBLICATION_PENDING.get(key, "Texto da pendência."))
+                    for key in ["published_edition", "courses", "sdgs", "challenges", "categories", "criteria", "team_limits", "stages", "stage_criteria", "teachers"]},
+                   desc="Pendência -> mensagem; só as chaves com pendência aparecem. Vazio quando ready é verdadeiro.", strict=True,
+                   examples=[PUBLICATION_PENDING]),
+}, ["ready", "pending"], "Prontidão da edição para publicação: as mesmas pendências do 409 publication_requirements_not_met.")
 SC["EditionClose"] = obj({"confirm": {"type": "boolean", "const": True, "description": "Confirmação explícita do encerramento irreversível (P-45).", "examples": [True]}}, ["confirm"], strict=True)
 SC["EditionSdgsUpdate"] = obj({"sdg_ids": arr(INT(ex=9), uniqueItems=True, description="Conjunto completo de ODS habilitadas na edição.")}, ["sdg_ids"], strict=True)
 SC["Challenge"] = obj({
@@ -605,9 +622,10 @@ SC["DeliverableVersion"] = obj({"id": INT(ex=77), "number": INT(ex=2, minimum=1)
                                ["id", "number", "submitted_by", "submitted_at", "notes", "items", "receipt"])
 SC["StageDeliverable"] = obj({
     "stage": ref("StageSchedule"), "fields": arr(ref("DeliverableField")), "status": ref("DeliverableStatus"),
+    "team_ends_at": DT("Prazo de envio da equipe: o fim da etapa ou a prorrogação concedida à equipe, o que for maior (RF14, #368). Use este campo, e não stage.ends_at, para saber se o envio está aberto.", "2026-04-22T23:59:00Z"),
     "official_version_id": nul(INT("Versão vigente no encerramento do prazo (nula enquanto aberto ou sem envio).", None)),
     "versions": arr(ref("DeliverableVersion"), description="Histórico completo, da mais recente para a mais antiga."),
-}, ["stage", "fields", "status", "official_version_id", "versions"])
+}, ["stage", "fields", "status", "team_ends_at", "official_version_id", "versions"])
 _CANVAS_BLOCKS = ["customer_segments", "value_propositions", "channels", "customer_relationships", "revenue_streams",
                   "key_resources", "key_activities", "key_partnerships", "cost_structure"]
 SC["CanvasContent"] = obj({b: STR(ex="Texto do bloco.", minLength=1, maxLength=5000) for b in _CANVAS_BLOCKS}, _CANVAS_BLOCKS, strict=True,
@@ -651,8 +669,10 @@ SC["DeadlineExtension"] = obj({
 
 # ---------------------------------------------------------------- dashboard
 SC["ScoreSummary"] = obj({"status": ref("ScoreStatus"), "value": nul(DEC(ex="2.40"))}, ["status", "value"])
-SC["DashboardStage"] = obj({"stage": ref("StageSchedule"), "deliverable_status": nul(ref("DeliverableStatus")), "score": nul(ref("ScoreSummary"))},
-                           ["stage", "deliverable_status", "score"])
+SC["DashboardStage"] = obj({"stage": ref("StageSchedule"), "deliverable_status": nul(ref("DeliverableStatus")),
+                            "team_ends_at": nul(DT("Prazo de envio da equipe, com a prorrogação (RF14, #368). Nulo sem projeto ou em etapa que não é de entrega.", "2026-04-22T23:59:00Z")),
+                            "score": nul(ref("ScoreSummary"))},
+                           ["stage", "deliverable_status", "team_ends_at", "score"])
 SC["PendingAction"] = obj({"kind": ref("PendingActionKind"), "description": STR(ex="Você recebeu um convite da Equipe Aurora."),
                            "reference_id": nul(INT("Identificador do recurso relacionado (convite, solicitação, etapa).", 88))},
                           ["kind", "description", "reference_id"])
@@ -935,7 +955,7 @@ for kind, plural, sch, upd, ptype, rfname, extra_rules in [
 # ---------- core
 op("get", "/api/courses", "coreListCourses", "core", "Listar cursos ativos", ["RF03", "RF19", "RF36.1", "RF45"], [],
    "Lista os cursos ativos para seleção (autocadastro, configuração do professor e filtros públicos).", public=True,
-   ok=arr(ref("CourseSummary")))
+   ok=arr(ref("PublicCourse")))
 op("get", "/api/admin/courses", "coreAdminListCourses", "core", "Listar cursos (administração)", ["RF03"], ["ADMIN"],
    "Lista todos os cursos, inclusive inativos.", params=["Search", "ActiveFilter"], ok=arr(ref("Course")))
 op("post", "/api/admin/courses", "coreCreateCourse", "core", "Cadastrar curso", ["RF03"], ["ADMIN"], "Cadastra um curso de graduação.",
@@ -944,8 +964,10 @@ op("post", "/api/admin/courses", "coreCreateCourse", "core", "Cadastrar curso", 
    conflicts=[("course_name_taken", "Já existe curso com este nome.")])
 op("patch", "/api/admin/courses/{course_id}", "coreUpdateCourse", "core", "Atualizar curso", ["RF03"], ["ADMIN"],
    "Edita dados e status de ativação do curso.", params=["CourseId"], body=ref("CourseUpdate"), ok=ref("Course"), errs=["404"],
-   rules=["term_count ∈ {8, 10}. Reduzir term_count abaixo do período de alunos vinculados é recusado (400)."],
-   conflicts=[("course_name_taken", "Já existe curso com este nome.")])
+   rules=["term_count ∈ {8, 10}. Reduzir term_count abaixo do período de alunos vinculados é recusado (400).",
+          "Curso com desafio em edição encerrada não muda de nome (409 course_in_use); active e term_count seguem editáveis. Reenviar o mesmo nome não é alteração (#384)."],
+   conflicts=[("course_name_taken", "Já existe curso com este nome."),
+              ("course_in_use", "O curso possui vínculos e só pode ser inativado.")])
 op("delete", "/api/admin/courses/{course_id}", "coreDeleteCourse", "core", "Excluir curso sem vínculos", ["RF03"], ["ADMIN"],
    "Exclui fisicamente um curso apenas quando não há alunos, professores, desafios ou projetos vinculados em nenhuma edição.",
    params=["CourseId"], ok_code="204", ok_desc="Curso excluído.", errs=["404"],
@@ -958,7 +980,9 @@ op("post", "/api/admin/sdgs", "coreCreateSdg", "core", "Cadastrar ODS", ["RF04"]
    body=ref("SdgCreate"), ok=ref("Sdg"), ok_code="201", ok_desc="ODS criada.", rules=["number entre 1 e 17 e único."],
    conflicts=[("sdg_number_taken", "Já existe ODS com este número.")])
 op("patch", "/api/admin/sdgs/{sdg_id}", "coreUpdateSdg", "core", "Atualizar ODS", ["RF04"], ["ADMIN"],
-   "Edita título, descrição, ícone e status da ODS.", params=["SdgId"], body=ref("SdgUpdate"), ok=ref("Sdg"), errs=["404"])
+   "Edita título, descrição, ícone e status da ODS.", params=["SdgId"], body=ref("SdgUpdate"), ok=ref("Sdg"), errs=["404"],
+   rules=["ODS habilitada em edição encerrada ou vinculada a desafio de edição encerrada não muda título, descrição nem ícone (409 sdg_in_use); active segue editável. Reenviar o mesmo valor não é alteração (#384)."],
+   conflicts=[("sdg_in_use", "A ODS está em uso e só pode ser inativada.")])
 op("delete", "/api/admin/sdgs/{sdg_id}", "coreDeleteSdg", "core", "Excluir ODS sem uso", ["RF04"], ["ADMIN"],
    "Exclui a ODS somente se não estiver habilitada em edição nem vinculada a desafio.", params=["SdgId"], ok_code="204", ok_desc="ODS excluída.",
    errs=["404"], conflicts=[("sdg_in_use", "A ODS está em uso e só pode ser inativada.")])
@@ -977,15 +1001,26 @@ op("patch", "/api/admin/editions/{edition_id}", "editionsUpdate", "editions", "A
    "Atualiza o nome e os limites mínimo e máximo de integrantes.", params=["EditionId"], body=ref("EditionUpdate"), ok=ref("Edition"), errs=["404"],
    rules=["min_members ≥ 1 e ≤ max_members.", "Limites não podem ser alterados após a publicação (RF48).", "Nenhum dado é alterável após o encerramento."],
    conflicts=[FROZEN, CLOSED])
+op("delete", "/api/admin/editions/{edition_id}", "editionsDelete", "editions", "Excluir edição em configuração", ["RF47"], ["ADMIN"],
+   "Exclui a edição e a configuração dela (ODS, categorias, critérios, desafios, etapas, formulário da final e avaliadores vinculados).",
+   params=["EditionId"], ok_code="204", ok_desc="Edição excluída.", errs=["404"],
+   rules=["Somente edições em configuração (SETUP).", "Edição com equipes, projetos ou resultados não é excluída."],
+   conflicts=[("edition_not_in_setup", "Somente edições em configuração podem ser excluídas."),
+              ("edition_in_use", "A edição tem equipes, projetos ou resultados e não pode ser excluída.")], pend=["P-16"])
 op("post", "/api/admin/editions/{edition_id}/publish", "editionsPublish", "editions", "Publicar edital da edição", ["RF09"], ["ADMIN"],
    "Valida as parametrizações obrigatórias, armazena o PDF do edital e muda o status para PUBLISHED.",
    params=["EditionId"], body=ref("EditionPublish"), ct="multipart/form-data", ok=ref("Edition"), errs=["404"],
-   rules=["Pré-condições: cursos ativos, ODS habilitadas, desafios, categorias, limites, critérios, etapas pontuadas somando 10,00, critérios vinculados às etapas pontuadas e, em cada curso com desafio, professores ativos suficientes para o min_evaluations das etapas (pendência teachers, #304).",
+   rules=["Pré-condições: cursos ativos, ODS habilitadas, desafios, categorias, limites, critérios, etapas pontuadas somando 10,00, critérios vinculados às etapas pontuadas e, em cada curso com desafio, professores ativos suficientes para o min_evaluations das etapas (pendência teachers, #304) e nenhuma outra edição publicada (pendência published_edition, #354: encerre a anterior antes de publicar outra).",
           "Após publicar, congela etapas, pontuação, critérios por etapa e limites de equipe."],
    conflicts=[("edition_not_in_setup", "Somente edições em configuração podem ser publicadas."),
-              ("publication_requirements_not_met", "Há parametrizações obrigatórias pendentes; ver details.")], pend=["P-16", "P-43"],
+              ("publication_requirements_not_met", "Há parametrizações obrigatórias pendentes; ver details.", PUBLICATION_PENDING)], pend=["P-16", "P-43"],
    more={"503": {"description": "Armazenamento de arquivos indisponível.", "content": {"application/json": {"schema": ref("Error"),
          "example": {"error": {"code": "storage_unavailable", "message": "Armazenamento indisponível.", "details": None}}}}}})
+op("get", "/api/admin/editions/{edition_id}/publication-readiness", "editionsPublicationReadiness", "editions", "Consultar prontidão para publicar", ["RF09"], ["ADMIN"],
+   "Devolve o que falta configurar antes de publicar o edital, sem publicar. Mesmas regras e mesmas chaves do details do 409 de POST .../publish.",
+   params=["EditionId"], ok=ref("PublicationReadiness"), errs=["404"],
+   rules=["Somente edições em configuração (SETUP)."],
+   conflicts=[("edition_not_in_setup", "Somente edições em configuração podem ser publicadas.")])
 op("post", "/api/admin/editions/{edition_id}/close", "editionsClose", "editions", "Encerrar edição", ["RF47"], ["ADMIN"],
    "Encerra a edição de forma irreversível.", params=["EditionId"], body=ref("EditionClose"), ok=ref("Edition"), errs=["404"],
    rules=["Bloqueia novas entregas, avaliações e alterações (inclusive do ADMIN), exceto emissão de certificados.", "O acesso dos avaliadores externos expira."],

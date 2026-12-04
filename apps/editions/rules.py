@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.apps import apps
 from django.core.exceptions import ValidationError
-from django.db.models import Sum, Value
+from django.db.models import Count, Sum, Value
 from django.db.models.functions import Lower
 from django.utils import timezone
 
@@ -149,10 +149,17 @@ def courses_short_of_teachers(edition, course_ids=None) -> list[tuple[int, str]]
     else:
         rows = apps.get_model("core", "Course").objects.filter(pk__in=course_ids)
         rows = rows.values_list("pk", "name")
+    rows = list(rows)
+    # Uma consulta para todos os cursos, em vez de uma contagem por curso.
+    counts = dict(
+        links.filter(course_id__in=[course_id for course_id, _ in rows])
+        .values_list("course_id")
+        .annotate(total=Count("pk"))
+    )
     short = [
         (course_id, name)
         for course_id, name in rows
-        if links.filter(course_id=course_id).count() < needed
+        if counts.get(course_id, 0) < needed
     ]
     return sorted(short, key=lambda row: row[1])
 
@@ -173,12 +180,23 @@ def ensure_course_has_teachers(edition, course_id: int) -> None:
         )
 
 
-def ensure_edition_ready_for_publication(edition) -> None:
-    """Exige a configuração mínima da edição (RF09, INT-01, INT-02)."""
-    if edition.status != EditionStatus.SETUP:
-        raise EditionNotInSetup()
+def publication_pending(edition) -> dict[str, str]:
+    """Pendências de configuração que impedem a publicação (RF09, INT-01, INT-02).
 
+    Dicionário vazio = pronta. Não confere o status: quem chama decide (#352).
+    """
     pending = {}
+    # Só uma edição publicada por vez; a anterior precisa estar encerrada (#354).
+    open_edition = (
+        type(edition)
+        .objects.filter(status=EditionStatus.PUBLISHED)
+        .exclude(pk=edition.pk)
+        .first()
+    )
+    if open_edition:
+        pending["published_edition"] = (
+            f"Encerre a edição publicada ({open_edition}) antes de publicar outra."
+        )
     if not apps.get_model("core", "Course").objects.filter(active=True).exists():
         pending["courses"] = "Cadastre pelo menos um curso ativo."
     enabled_sdgs = edition.sdg_links.filter(sdg__active=True).values("sdg_id")
@@ -211,7 +229,14 @@ def ensure_edition_ready_for_publication(edition) -> None:
             f"Vincule ao menos {teachers_needed(edition)} professor(es) ativo(s) a "
             f"cada curso com desafio: {', '.join(name for _, name in short)}."
         )
+    return pending
 
+
+def ensure_edition_ready_for_publication(edition) -> None:
+    """Exige a configuração mínima da edição (RF09, INT-01, INT-02)."""
+    if edition.status != EditionStatus.SETUP:
+        raise EditionNotInSetup()
+    pending = publication_pending(edition)
     if pending:
         raise PublicationRequirementsNotMet(pending)
 

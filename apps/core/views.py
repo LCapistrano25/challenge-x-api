@@ -34,7 +34,7 @@ def _active_filter(request) -> bool | None:
         return None
     lowered = raw.lower()
     if lowered not in ("true", "false"):
-        raise DRFValidationError({"active": "Use true ou false."})
+        raise DRFValidationError({"active": ["Use true ou false."]})
     return lowered == "true"
 
 
@@ -137,7 +137,7 @@ class SdgSerializer(serializers.Serializer):
     """Serializer para validar entrada e saída de ODS."""
 
     id = serializers.IntegerField(read_only=True)
-    number = serializers.IntegerField(required=False)
+    number = serializers.IntegerField(min_value=1, max_value=17, required=False)
     title = serializers.CharField(max_length=200, required=False)
     description = serializers.CharField(
         allow_blank=True, allow_null=True, required=False
@@ -148,6 +148,18 @@ class SdgSerializer(serializers.Serializer):
     active = serializers.BooleanField(required=False)
     created_at = serializers.DateTimeField(read_only=True)
     updated_at = serializers.DateTimeField(read_only=True)
+
+    def validate(self, attrs):
+        # SdgCreate e SdgUpdate são estritos: campo desconhecido ou de leitura dá 400.
+        writable = {name for name, field in self.fields.items() if not field.read_only}
+        if self.context.get("update"):
+            writable.discard("number")  # SdgUpdate: o número não é editável.
+        extra = set(self.initial_data) - writable
+        if extra:
+            raise serializers.ValidationError(
+                {field: "Campo não permitido." for field in sorted(extra)}
+            )
+        return attrs
 
     # O contrato aceita nulo; as colunas guardam texto vazio.
     def validate_description(self, value):
@@ -202,7 +214,7 @@ class SdgAdminDetailView(APIView):
     permission_classes = [IsAdminUser]
 
     def patch(self, request, sdg_id):
-        serializer = SdgSerializer(data=request.data)
+        serializer = SdgSerializer(data=request.data, context={"update": True})
         serializer.is_valid(raise_exception=True)
         if not serializer.validated_data:
             raise DRFValidationError(

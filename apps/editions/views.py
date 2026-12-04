@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsAdmin
 from apps.editions.enums import EditionStatus
+from apps.editions.exceptions import EditionNotInSetup
 from apps.editions.models import (
     Category,
     Challenge,
@@ -20,6 +21,7 @@ from apps.editions.models import (
     Stage,
 )
 from apps.editions.regulation_files import open_regulation
+from apps.editions.rules import publication_pending
 from apps.editions.selectors import (
     list_edition_categories,
     list_edition_challenges,
@@ -67,6 +69,7 @@ from apps.editions.use_cases.create_edition import create_edition
 from apps.editions.use_cases.create_stage import create_stage
 from apps.editions.use_cases.delete_category import delete_category
 from apps.editions.use_cases.delete_criterion import delete_criterion
+from apps.editions.use_cases.delete_edition import delete_edition
 from apps.editions.use_cases.extend_stage_deadline import extend_stage_deadline
 from apps.editions.use_cases.link_reviewer_to_edition import link_reviewer_to_edition
 from apps.editions.use_cases.publish_regulation import publish_regulation
@@ -387,7 +390,7 @@ class EditionListView(generics.ListAPIView):
 
 
 class EditionDetailView(generics.RetrieveAPIView):
-    """GET consulta e PATCH atualiza nome e limites de uma edição (RF47, RF48)."""
+    """GET consulta, PATCH atualiza nome e limites e DELETE exclui edição em SETUP."""
 
     permission_classes = [IsAdmin]
     # O contrato só declara application/json nas entradas.
@@ -395,6 +398,10 @@ class EditionDetailView(generics.RetrieveAPIView):
     serializer_class = EditionSerializer
     queryset = Edition.objects.all()
     lookup_url_kwarg = "edition_id"
+
+    def delete(self, request, *args, **kwargs):
+        delete_edition(actor=request.user, edition=self.get_object())
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     def patch(self, request, *args, **kwargs):
         edition = self.get_object()
@@ -421,6 +428,19 @@ class EditionPublishView(APIView):
             **serializer.validated_data,
         )
         return Response(EditionSerializer(edition).data)
+
+
+class EditionPublicationReadinessView(APIView):
+    """GET diz o que falta para publicar, sem tentar publicar (#352)."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request, edition_id):
+        edition = get_object_or_404(Edition, pk=edition_id)
+        if edition.status != EditionStatus.SETUP:
+            raise EditionNotInSetup()
+        pending = publication_pending(edition)
+        return Response({"ready": not pending, "pending": pending})
 
 
 class EditionCloseView(APIView):

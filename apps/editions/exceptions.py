@@ -35,6 +35,11 @@ class InvalidTeamLimits(EditionError):
     )
     http_status = HTTPStatus.BAD_REQUEST
 
+    @property
+    def details(self):
+        """Erro de validação sem campo único, no formato do schema Error."""
+        return {"non_field_errors": [str(self)]}
+
 
 class EditionClosed(EditionError):
     code = "edition_closed"
@@ -140,6 +145,13 @@ class ReviewerAlreadyLinked(EditionError):
 class EditionNotInSetup(EditionError):
     code = "edition_not_in_setup"
     default_message = "Somente edições em configuração podem ser publicadas."
+
+
+class EditionInUse(EditionError):
+    code = "edition_in_use"
+    default_message = (
+        "A edição tem equipes, projetos ou resultados e não pode ser excluída."
+    )
 
 
 class PublicationRequirementsNotMet(EditionError):

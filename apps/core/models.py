@@ -1,6 +1,8 @@
 from django.db import models
 from django.db.models import Q
 
+from apps.core.rules import ensure_course_rename_allowed, ensure_sdg_change_allowed
+
 
 class TimeStampedModel(models.Model):
     """Base abstrata com datas de criação e atualização."""
@@ -31,6 +33,11 @@ class Course(TimeStampedModel):
             ),
         ]
 
+    def clean(self):
+        super().clean()
+        if self.pk:
+            ensure_course_rename_allowed(self)
+
     def __str__(self):
         return self.name
 
@@ -54,6 +61,11 @@ class Sdg(TimeStampedModel):
                 name="sdg_number_between_1_and_17",
             ),
         ]
+
+    def clean(self):
+        super().clean()
+        if self.pk:
+            ensure_sdg_change_allowed(self)
 
     def __str__(self):
         return f"ODS {self.number} - {self.title}"

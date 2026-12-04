@@ -180,10 +180,6 @@ Table editions_category [headercolor: #8a5a00] {
 	description text [ not null ]
 	active boolean [ not null, default: true ]
 
-	indexes {
-		(edition_id, name) [ unique, name: 'unique_category_name_per_edition' ]
-	}
-
 	Note: 'categoria (editions.Category)'
 }
 
@@ -354,10 +350,6 @@ Table teams_team [headercolor: #6b2d7a] {
 	formation_extended_until timestamptz
 	disqualified_at timestamptz
 	disqualified_by_id bigint
-
-	indexes {
-		(edition_id, name) [ unique, name: 'unique_team_name_per_edition', note: 'onde NOT status = \'DISBANDED\'' ]
-	}
 
 	Note: '''equipe (teams.Team)
 CHECK team_disqualification_matches_status: ((status = 'DISQUALIFIED' AND NOT disqualification_reason = '' AND disqualified_at is not null AND disqualified_by is not null) OR (NOT status = 'DISQUALIFIED' AND disqualification_reason = '' AND disqualified_at is null AND disqualified_by is null))'''

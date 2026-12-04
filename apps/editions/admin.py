@@ -71,6 +71,12 @@ class EditionAdmin(admin.ModelAdmin):
             return False
         return super().has_change_permission(request, obj)
 
+    def has_delete_permission(self, request, obj=None):
+        # Só em configuração, como no DELETE da API (#355).
+        if obj is not None and obj.status != EditionStatus.SETUP:
+            return False
+        return super().has_delete_permission(request, obj)
+
 
 class TeachersShortFilter(admin.SimpleListFilter):
     """Desafios abertos de edição publicada cujo curso ficou sem professores (#317).

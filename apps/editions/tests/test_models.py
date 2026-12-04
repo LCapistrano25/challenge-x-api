@@ -67,10 +67,11 @@ def test_criterio_unico_por_etapa(edition):
 # Unicidades do DBML
 
 
-def test_categoria_com_nome_unico_na_edicao(edition):
+@pytest.mark.parametrize("name", ["Protótipos e Artefatos", "PROTÓTIPOS E ARTEFATOS"])
+def test_categoria_com_nome_unico_na_edicao(edition, name):
     Category.objects.create(edition=edition, name="Protótipos e Artefatos")
     with pytest.raises(IntegrityError):
-        Category.objects.create(edition=edition, name="Protótipos e Artefatos")
+        Category.objects.create(edition=edition, name=name)
 
 
 def test_ordem_de_desempate_unica_na_edicao(edition):
@@ -282,7 +283,9 @@ def test_admin_mostra_erro_ao_tirar_ods_usada(edition, client):
     }
 
     response = client.post(
-        f"/admin/editions/edition/{edition.pk}/change/", data, HTTP_HOST="localhost"
+        f"/django-admin/editions/edition/{edition.pk}/change/",
+        data,
+        HTTP_HOST="localhost",
     )
 
     assert response.status_code == 200  # formulário volta com erro, sem salvar

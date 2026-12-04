@@ -22,7 +22,8 @@ from config import api_docs
 from config.exception import api_not_found
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
+    # Fora de /admin: no domínio, /admin/... é do front (deploy/Caddyfile).
+    path("django-admin/", admin.site.urls),
     path("api/docs/", api_docs.swagger_ui, name="api-docs"),
     path("api/docs/openapi.yaml", api_docs.openapi_spec, name="api-docs-spec"),
     path("api/", include("apps.core.urls")),

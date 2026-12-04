@@ -4,6 +4,7 @@ from django.db import transaction
 from apps.accounts.rules import ensure_actor_is_admin
 from apps.core.exceptions import CourseNameTaken
 from apps.core.models import Course
+from apps.core.rules import ensure_course_name_editable
 
 
 @transaction.atomic
@@ -30,6 +31,8 @@ def update_course(
             .exists()
         ):
             raise CourseNameTaken()
+        if clean_name != course.name:
+            ensure_course_name_editable(course)
         course.name = clean_name
 
     if term_count is not None and term_count != course.term_count:

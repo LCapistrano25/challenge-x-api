@@ -9,7 +9,16 @@
 		file_server
 	}
 
-	handle {
+	# Todas as rotas do Django (config/urls.py) começam com /api ou /django-admin;
+	# /admin/... é do front.
+	@django path /api /api/* /django-admin /django-admin/*
+	handle @django {
 		reverse_proxy api:8000
+	}
+
+	# O resto é o front: container desafiox-front na rede api_default, subido
+	# pelo CD do repositório do front. Enquanto ele não existir, responde 502.
+	handle {
+		reverse_proxy desafiox-front:80
 	}
 }

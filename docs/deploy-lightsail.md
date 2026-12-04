@@ -55,7 +55,7 @@ docker compose -f docker-compose.prod.yaml logs -f api      # migrate + collects
 docker compose -f docker-compose.prod.yaml exec api python manage.py createsuperuser
 ```
 
-Abra `https://$DOMAIN/admin/`. O certificado sai no primeiro acesso (precisa das portas 80 e 443 abertas).
+Abra `https://$DOMAIN/django-admin/`. O certificado sai no primeiro acesso (precisa das portas 80 e 443 abertas).
 
 ## 4. Atualizar
 

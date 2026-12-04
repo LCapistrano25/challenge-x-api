@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.functions import Lower
 
 from apps.core.models import TimeStampedModel
 from apps.editions.enums import EditionStatus
@@ -94,8 +95,9 @@ class Category(TimeStampedModel):
         verbose_name = "categoria"
         verbose_name_plural = "categorias"
         constraints = [
+            # "Alfa" e "alfa" são o mesmo nome, como em Criterion.
             models.UniqueConstraint(
-                fields=["edition", "name"], name="unique_category_name_per_edition"
+                Lower("name"), "edition", name="unique_category_name_per_edition"
             ),
         ]
 

@@ -4,7 +4,11 @@ from apps.accounts.models import User
 from apps.editions.enums import EditionStatus, StageKind
 from apps.editions.models import Edition, Stage
 from apps.evaluations.selectors import get_project_scores
-from apps.projects.selectors import get_delivery_status, get_phase_status
+from apps.projects.selectors import (
+    get_delivery_status,
+    get_phase_status,
+    get_submission_deadline,
+)
 from apps.projects.serializers import ProjectSerializer
 from apps.teams.enums import (
     InvitationStatus,
@@ -50,9 +54,10 @@ def _get_dashboard_stages(edition, project=None):
     dashboard_stages = []
 
     for stage in stages:
-        deliverable_status = None
+        deliverable_status = team_ends_at = None
         if project and stage.kind == StageKind.SUBMISSION:
             deliverable_status = get_delivery_status(project, stage)
+            team_ends_at = get_submission_deadline(project, stage)
 
         score = None
         score_data = scores.get(stage.pk)
@@ -81,6 +86,7 @@ def _get_dashboard_stages(edition, project=None):
                     "phase_status": get_phase_status(stage),
                 },
                 "deliverable_status": deliverable_status,
+                "team_ends_at": team_ends_at,
                 "score": score,
             }
         )

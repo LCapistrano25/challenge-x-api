@@ -275,7 +275,8 @@ def test_criacao_so_com_o_nome_retorna_400_pedindo_convites():
     assert not Team.objects.filter(name="Equipe Solo").exists()
 
 
-def test_nao_pode_criar_equipe_com_nome_ja_utilizado():
+@pytest.mark.parametrize("name", ["Equipe Existente", "equipe EXISTENTE"])
+def test_nao_pode_criar_equipe_com_nome_ja_utilizado(name):
     student = StudentFactory()
     edition = EditionFactory(status=EditionStatus.PUBLISHED)
     create_open_formation(edition)
@@ -288,7 +289,7 @@ def test_nao_pode_criar_equipe_com_nome_ja_utilizado():
     response = authenticated_client(student.user).post(
         TEAMS_URL,
         {
-            "name": "Equipe Existente",
+            "name": name,
             "invitations": [{"student_id": StudentFactory().pk}],
         },
         format="json",

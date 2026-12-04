@@ -224,6 +224,34 @@ def test_aluno_nao_solicita_lideranca_de_equipe_com_lider_ativo():
     assert response.data["error"]["code"] == "team_has_leader"
 
 
+def test_lider_desativado_libera_pedido_e_aprovacao_de_lideranca():
+    """Conta desativada não conta como líder ativo (caso S2, docs/casos-atipicos.md)."""
+    team, project, student = create_team_without_leader()
+    old_leader = TeamMemberFactory(team=team, role=MemberRole.LEADER)
+    old_leader.student.user.is_active = False
+    old_leader.student.user.save(update_fields=["is_active"])
+    teacher = TeacherFactory()
+    TeacherCourseFactory(teacher=teacher, course=project.challenge.course, active=True)
+
+    pedido = authenticated_client(student.user).post(
+        f"/api/teams/{team.id}/leadership-requests",
+        {"justification": "O líder teve a conta desativada."},
+        format="json",
+    )
+    assert pedido.status_code == 201, pedido.data
+
+    decisao = authenticated_client(teacher.user).post(
+        f"/api/leadership-requests/{pedido.data['id']}/decide",
+        {"status": "APPROVED", "decision_justification": "Líder sem acesso."},
+        format="json",
+    )
+    assert decisao.status_code == 200, decisao.data
+
+    old_leader.refresh_from_db()
+    assert old_leader.role == MemberRole.MEMBER
+    assert team.members.get(student=student, active=True).role == MemberRole.LEADER
+
+
 def test_professor_nao_solicita_lideranca_pela_api():
     from apps.accounts.factories import TeacherFactory
 

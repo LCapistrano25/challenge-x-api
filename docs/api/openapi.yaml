@@ -374,6 +374,7 @@ paths:
 
         **Regras de negócio:**
         - term_count ∈ {8, 10}. Reduzir term_count abaixo do período de alunos vinculados é recusado (400).
+        - Curso com desafio em edição encerrada não muda de nome (409 course_in_use); active e term_count seguem editáveis. Reenviar o mesmo nome não é alteração (#384).
       x-status: confirmed
       x-requirements:
       - RF03
@@ -426,6 +427,13 @@ paths:
                     error:
                       code: course_name_taken
                       message: Já existe curso com este nome.
+                      details: null
+                course_in_use:
+                  summary: O curso possui vínculos e só pode ser inativado.
+                  value:
+                    error:
+                      code: course_in_use
+                      message: O curso possui vínculos e só pode ser inativado.
                       details: null
     delete:
       tags:
@@ -867,6 +875,64 @@ paths:
                     error:
                       code: edition_closed
                       message: A edição está encerrada e não pode ser alterada.
+                      details: null
+    delete:
+      tags:
+      - editions
+      operationId: editionsDelete
+      summary: Excluir edição em configuração
+      description: |-
+        Exclui a edição e a configuração dela (ODS, categorias, critérios, desafios, etapas, formulário da final e avaliadores vinculados).
+
+        **Requisitos:** RF47
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Somente edições em configuração (SETUP).
+        - Edição com equipes, projetos ou resultados não é excluída.
+
+        **Pendências relacionadas (api-pendencias.md):** P-16
+      x-status: confirmed
+      x-requirements:
+      - RF47
+      x-roles:
+      - ADMIN
+      x-pendencias:
+      - P-16
+      parameters:
+      - $ref: '#/components/parameters/EditionId'
+      responses:
+        '204':
+          description: Edição excluída.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito com uma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                edition_not_in_setup:
+                  summary: Somente edições em configuração podem ser excluídas.
+                  value:
+                    error:
+                      code: edition_not_in_setup
+                      message: Somente edições em configuração podem ser excluídas.
+                      details: null
+                edition_in_use:
+                  summary: A edição tem equipes, projetos ou resultados e não pode ser excluída.
+                  value:
+                    error:
+                      code: edition_in_use
+                      message: A edição tem equipes, projetos ou resultados e não pode ser excluída.
                       details: null
   /api/admin/editions/{edition_id}/awards/calculate:
     post:
@@ -1971,6 +2037,62 @@ paths:
                       code: edition_closed
                       message: A edição está encerrada e não pode ser alterada.
                       details: null
+  /api/admin/editions/{edition_id}/publication-readiness:
+    get:
+      tags:
+      - editions
+      operationId: editionsPublicationReadiness
+      summary: Consultar prontidão para publicar
+      description: |-
+        Devolve o que falta configurar antes de publicar o edital, sem publicar. Mesmas regras e mesmas chaves do details do 409 de POST .../publish.
+
+        **Requisitos:** RF09
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Somente edições em configuração (SETUP).
+      x-status: confirmed
+      x-requirements:
+      - RF09
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/EditionId'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationReadiness'
+              example:
+                ready: false
+                pending:
+                  challenges: Cadastre um desafio ativo para curso e ODS ativos.
+                  stages: As etapas pontuadas devem somar 10,00 pontos.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito com uma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                edition_not_in_setup:
+                  summary: Somente edições em configuração podem ser publicadas.
+                  value:
+                    error:
+                      code: edition_not_in_setup
+                      message: Somente edições em configuração podem ser publicadas.
+                      details: null
   /api/admin/editions/{edition_id}/publish:
     post:
       tags:
@@ -1987,7 +2109,7 @@ paths:
         **Perfis permitidos:** ADMIN
 
         **Regras de negócio:**
-        - Pré-condições: cursos ativos, ODS habilitadas, desafios, categorias, limites, critérios, etapas pontuadas somando 10,00, critérios vinculados às etapas pontuadas e, em cada curso com desafio, professores ativos suficientes para o min_evaluations das etapas (pendência teachers, #304).
+        - Pré-condições: cursos ativos, ODS habilitadas, desafios, categorias, limites, critérios, etapas pontuadas somando 10,00, critérios vinculados às etapas pontuadas e, em cada curso com desafio, professores ativos suficientes para o min_evaluations das etapas (pendência teachers, #304) e nenhuma outra edição publicada (pendência published_edition, #354: encerre a anterior antes de publicar outra).
         - Após publicar, congela etapas, pontuação, critérios por etapa e limites de equipe.
 
         **Pendências relacionadas (api-pendencias.md):** P-16, P-43
@@ -2055,7 +2177,9 @@ paths:
                     error:
                       code: publication_requirements_not_met
                       message: Há parametrizações obrigatórias pendentes; ver details.
-                      details: null
+                      details:
+                        challenges: Cadastre um desafio ativo para curso e ODS ativos.
+                        stages: As etapas pontuadas devem somar 10,00 pontos.
         '503':
           description: Armazenamento de arquivos indisponível.
           content:
@@ -3372,6 +3496,9 @@ paths:
         **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
 
         **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - ODS habilitada em edição encerrada ou vinculada a desafio de edição encerrada não muda título, descrição nem ícone (409 sdg_in_use); active segue editável. Reenviar o mesmo valor não é alteração (#384).
       x-status: confirmed
       x-requirements:
       - RF04
@@ -3415,6 +3542,20 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito com uma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                sdg_in_use:
+                  summary: A ODS está em uso e só pode ser inativada.
+                  value:
+                    error:
+                      code: sdg_in_use
+                      message: A ODS está em uso e só pode ser inativada.
+                      details: null
     delete:
       tags:
       - core
@@ -5013,6 +5154,7 @@ paths:
                 name: Ana Ribeiro
                 email: avaliador@instituicao.com
                 role: STUDENT
+                profile_completed: true
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/auth/sessions/microsoft:
@@ -5145,6 +5287,7 @@ paths:
                 name: Ana Ribeiro
                 email: avaliador@instituicao.com
                 role: STUDENT
+                profile_completed: true
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -5328,10 +5471,11 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/CourseSummary'
+                  $ref: '#/components/schemas/PublicCourse'
               example:
               - id: 1
                 name: Engenharia de Software
+                term_count: 8
   /api/deliverable-items/{item_id}/file:
     get:
       tags:
@@ -6150,6 +6294,7 @@ paths:
                     max_score: '3.00'
                     phase_status: UPCOMING
                   deliverable_status: NOT_SUBMITTED
+                  team_ends_at: '2026-04-22T23:59:00Z'
                   score:
                     status: PENDING
                     value: '2.40'
@@ -6441,6 +6586,7 @@ paths:
                   formats: pdf
                   max_size_mb: 10
                 status: NOT_SUBMITTED
+                team_ends_at: '2026-04-22T23:59:00Z'
                 official_version_id: null
                 versions:
                 - id: 77
@@ -9735,6 +9881,29 @@ components:
       required:
       - id
       - name
+    PublicCourse:
+      type: object
+      properties:
+        id:
+          type: integer
+          examples:
+          - 1
+        name:
+          type: string
+          examples:
+          - Engenharia de Software
+        term_count:
+          type: integer
+          description: 'Quantidade de períodos do curso: o autocadastro oferece de 1 até este número (RN10, #368).'
+          enum:
+          - 8
+          - 10
+          examples:
+          - 8
+      required:
+      - id
+      - name
+      - term_count
     SdgSummary:
       type: object
       properties:
@@ -9985,11 +10154,18 @@ components:
           - avaliador@instituicao.com
         role:
           $ref: '#/components/schemas/UserRole'
+        profile_completed:
+          type: boolean
+          description: Indica se o perfil acadêmico (student) ou docente (teacher) já foi configurado. Sempre true para administrador
+            (#368).
+          examples:
+          - true
       required:
       - user_id
       - name
       - email
       - role
+      - profile_completed
     StudentProfileCreate:
       type: object
       properties:
@@ -10848,6 +11024,76 @@ components:
           format: binary
       required:
       - notice_file
+    PublicationReadiness:
+      type: object
+      description: 'Prontidão da edição para publicação: as mesmas pendências do 409 publication_requirements_not_met.'
+      properties:
+        ready:
+          type: boolean
+          description: Verdadeiro quando não há pendência e o edital pode ser publicado.
+          examples:
+          - false
+        pending:
+          type: object
+          description: Pendência -> mensagem; só as chaves com pendência aparecem. Vazio quando ready é verdadeiro.
+          properties:
+            published_edition:
+              type: string
+              description: Mensagem da pendência published_edition.
+              examples:
+              - Texto da pendência.
+            courses:
+              type: string
+              description: Mensagem da pendência courses.
+              examples:
+              - Texto da pendência.
+            sdgs:
+              type: string
+              description: Mensagem da pendência sdgs.
+              examples:
+              - Texto da pendência.
+            challenges:
+              type: string
+              description: Mensagem da pendência challenges.
+              examples:
+              - Cadastre um desafio ativo para curso e ODS ativos.
+            categories:
+              type: string
+              description: Mensagem da pendência categories.
+              examples:
+              - Texto da pendência.
+            criteria:
+              type: string
+              description: Mensagem da pendência criteria.
+              examples:
+              - Texto da pendência.
+            team_limits:
+              type: string
+              description: Mensagem da pendência team_limits.
+              examples:
+              - Texto da pendência.
+            stages:
+              type: string
+              description: Mensagem da pendência stages.
+              examples:
+              - As etapas pontuadas devem somar 10,00 pontos.
+            stage_criteria:
+              type: string
+              description: Mensagem da pendência stage_criteria.
+              examples:
+              - Texto da pendência.
+            teachers:
+              type: string
+              description: Mensagem da pendência teachers.
+              examples:
+              - Texto da pendência.
+          additionalProperties: false
+          examples:
+          - challenges: Cadastre um desafio ativo para curso e ODS ativos.
+            stages: As etapas pontuadas devem somar 10,00 pontos.
+      required:
+      - ready
+      - pending
     EditionClose:
       type: object
       properties:
@@ -12880,6 +13126,13 @@ components:
             $ref: '#/components/schemas/DeliverableField'
         status:
           $ref: '#/components/schemas/DeliverableStatus'
+        team_ends_at:
+          type: string
+          description: 'Prazo de envio da equipe: o fim da etapa ou a prorrogação concedida à equipe, o que for maior (RF14,
+            #368). Use este campo, e não stage.ends_at, para saber se o envio está aberto.'
+          format: date-time
+          examples:
+          - '2026-04-22T23:59:00Z'
         official_version_id:
           type:
           - integer
@@ -12896,6 +13149,7 @@ components:
       - stage
       - fields
       - status
+      - team_ends_at
       - official_version_id
       - versions
     CanvasContent:
@@ -13239,6 +13493,15 @@ components:
           oneOf:
           - $ref: '#/components/schemas/DeliverableStatus'
           - type: 'null'
+        team_ends_at:
+          type:
+          - string
+          - 'null'
+          description: 'Prazo de envio da equipe, com a prorrogação (RF14, #368). Nulo sem projeto ou em etapa que não é de
+            entrega.'
+          format: date-time
+          examples:
+          - '2026-04-22T23:59:00Z'
         score:
           oneOf:
           - $ref: '#/components/schemas/ScoreSummary'
@@ -13246,6 +13509,7 @@ components:
       required:
       - stage
       - deliverable_status
+      - team_ends_at
       - score
     PendingAction:
       type: object
