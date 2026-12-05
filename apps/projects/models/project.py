@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+from django.core.validators import URLValidator
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
@@ -38,7 +39,13 @@ class Project(TimeStampedModel):
     advisor_name = models.CharField("docente orientadora", max_length=150, blank=True)
     # Dado pessoal de terceiro: nunca sai em rota pública (#417).
     advisor_email = models.EmailField("e-mail da orientadora", blank=True)
-    reference_url = models.URLField("link de referência", max_length=1000, blank=True)
+    # O URLField sozinho aceita ftp, e o admin só valida pelo model (#417).
+    reference_url = models.URLField(
+        "link de referência",
+        max_length=1000,
+        blank=True,
+        validators=[URLValidator(schemes=["http", "https"])],
+    )
     challenge = models.ForeignKey(
         "editions.Challenge",
         on_delete=models.PROTECT,
