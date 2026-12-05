@@ -151,6 +151,32 @@ class Student(TimeStampedModel):
         return f"{self.user.email} ({self.registration_number})"
 
 
+class TermsAcceptance(models.Model):
+    """Aceite dos Termos de uso e da Política de privacidade (RF19, RF36.1, #418).
+
+    Histórico: ninguém edita nem apaga; versão nova gera registro novo.
+    """
+
+    user = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="terms_acceptances"
+    )
+    version = models.CharField("versão", max_length=20)
+    accepted_at = models.DateTimeField("aceito em", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "aceite dos termos"
+        verbose_name_plural = "aceites dos termos"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "version"],
+                name="unique_terms_acceptance_per_user_version",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user.email} - versão {self.version}"
+
+
 class Teacher(TimeStampedModel):
     """Professor, vinculado a um ou mais cursos (RF10, RF36)."""
 

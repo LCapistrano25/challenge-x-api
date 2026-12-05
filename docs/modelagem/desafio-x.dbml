@@ -73,6 +73,19 @@ Table accounts_student [headercolor: #1e6b52] {
 CHECK student_term_gte_1: term >= 1'''
 }
 
+Table accounts_termsacceptance [headercolor: #1e6b52] {
+	id bigint [ pk, increment, note: 'ID' ]
+	user_id bigint [ not null ]
+	version varchar(20) [ not null, note: 'versão' ]
+	accepted_at timestamptz [ not null, note: 'aceito em' ]
+
+	indexes {
+		(user_id, version) [ unique, name: 'unique_terms_acceptance_per_user_version' ]
+	}
+
+	Note: 'aceite dos termos (accounts.TermsAcceptance)'
+}
+
 Table accounts_teacher [headercolor: #1e6b52] {
 	created_at timestamptz [ not null ]
 	updated_at timestamptz [ not null ]
@@ -847,6 +860,7 @@ Enum support_supportticket_priority {
 
 Ref: accounts_student.user_id - accounts_user.id [ delete: cascade ]
 Ref: accounts_student.course_id > core_course.id [ delete: restrict ]
+Ref: accounts_termsacceptance.user_id > accounts_user.id [ delete: restrict ]
 Ref: accounts_teacher.user_id - accounts_user.id [ delete: cascade ]
 Ref: accounts_teachercourse.teacher_id > accounts_teacher.user_id [ delete: cascade ]
 Ref: accounts_teachercourse.course_id > core_course.id [ delete: restrict ]

@@ -600,6 +600,17 @@ Resposta ao pedido sobre campos que o contrato não tinha. Nada foi removido.
 
 ---
 
+## 17. Aceite dos Termos de uso e da Política de privacidade (#418)
+
+**Publicar API e front na mesma janela:** a API recusa o cadastro do front antigo.
+
+- `POST /api/auth/students` e `/teachers` exigem `accepted_terms_version` (a `terms_version` da sessão). Sem o campo ou com versão antiga: 400 `validation_error` em `accepted_terms_version`, e nenhum perfil é criado.
+- Login (Microsoft e senha) e `GET /api/auth/me` devolvem `terms_version` (texto) e `terms_pending` (booleano). `terms_pending` só é `true` para aluno ou professor **com** perfil e sem aceite da versão atual.
+- Novo `POST /api/auth/terms-acceptance` com `{"accepted_terms_version"}` → 204 (repetir também dá 204). Só aluno e professor com perfil; os demais recebem 403. Versão diferente da atual: 400; releia a sessão e peça para recarregar.
+- Para quem já tem cadastro, a obrigação é só de tela: as outras rotas não são bloqueadas.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -619,6 +630,7 @@ Resposta ao pedido sobre campos que o contrato não tinha. Nada foi removido.
 - [ ] Trocar os nomes de campo das entregas e do comprovante (item 11)
 - [ ] Usar `leader`, `expires_at`, `min_members` e `max_members` e tirar das telas o que não entra (item 14)
 - [ ] Enviar, recarregar e mostrar os campos descritivos do projeto (item 16)
+- [ ] Enviar `accepted_terms_version` no cadastro e criar a tela de aceite para `terms_pending` (item 17)
 
 ## Pontos em aberto (confirmar com o backend)
 
