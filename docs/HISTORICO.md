@@ -14,8 +14,53 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
-| API | `1cab80a` | 04/12/2026 | [2026-12-04](#2026-12-04--api--rodada-de-sugestões-da-homologação-399) |
-| Front | `4232733` | 03/12/2026 | anterior a este registro |
+| API | `d8d0cb1` | 04/12/2026 | [2026-12-04](#2026-12-04--api--rodada-de-sugestões-da-homologação-parte-2-399) |
+| Front | `7461089` | 04/12/2026 | [2026-12-04](#2026-12-04--front--telas-da-rodada-de-sugestões-399) |
+
+---
+
+## 2026-12-04 — Front — Telas da rodada de sugestões (#399)
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** #399 (decisão, itens 1 a 6)
+- **PRs:** challenge-x-frontend#94, challenge-x-frontend#95, challenge-x-frontend#96, challenge-x-frontend#97 (branches → `main`)
+- **Commit na `main`:** `4510d41` (telas, até a #96) e `7461089` (contrato, #97)
+- **O que mudou:**
+  - o admin preenche "O que entregar" na etapa, e o aluno lê o texto;
+  - o chamado mostra "Respondido em";
+  - recado opcional no convite e no pedido de entrada;
+  - qualquer integrante registra observação sobre os colegas;
+  - a etapa pode pedir uma entrega em texto;
+  - "Criar equipe" busca colegas pelo nome;
+  - o início da etapa nova vem preenchido, o acervo filtra por edição e o site pode ser instalado como app (sem uso offline).
+- **Contrato:** a cópia do front foi sincronizada com a `main` da API (#94 e #97)
+- **Migração:** não
+- **Deploy na homologação:** automático, 04/12/2026
+- **Verificação:** CI e job de deploy verdes na `main` em `4510d41` e `7461089`. Os runs dos merges da #94 e da #95 foram cancelados, e o código delas foi no deploy da #96. Na #96, a suíte local deu 531 de 532; a falha foi um timeout em `SubmitDeliveryPage.test.tsx`, que passa rodando sozinho.
+- **Como desfazer:** PR de reversão das #94 a #97
+- **Pendências:** Refs #399 (item 7)
+
+---
+
+## 2026-12-04 — API — Rodada de sugestões da homologação, parte 2 (#399)
+
+- **Repositório:** API
+- **Tipo:** feat
+- **Issue:** #399 (decisão, itens 5 e 6, e notificações)
+- **PRs:** #410, #411, #412 (branches → `developer`), #413 (`developer` → `main`)
+- **Commit na `main`:** `d8d0cb1`
+- **O que mudou:**
+  - a etapa pode pedir um texto digitado no sistema, de até 5.000 caracteres;
+  - o aluno sem equipe busca colegas antes de criá-la;
+  - os integrantes são notificados quando a nota é publicada e quando a equipe é desclassificada.
+- **Também foi junto na #413:** o registro da entrega anterior neste arquivo (#406).
+- **Contrato:** mudou, conforme a decisão #399: `FieldType` ganha `TEXT`, campo `text` na entrega e rota `GET /api/me/invitable-students`. Ver `docs/api/mudancas-frontend.md`.
+- **Migração:** sim. `editions/0008_field_kind_text` e `projects/0007_field_kind_text` (opção nova e constraint recriada). Reversíveis enquanto não houver item de entrega do tipo `TEXT` gravado.
+- **Deploy na homologação:** automático (job `deploy`), 04/12/2026
+- **Verificação:** CI e job `deploy` verdes na `main`. Na `developer`, contrato regenerado igual ao YAML, validação com 0 erros e nenhuma migração pendente.
+- **Como desfazer:** PR de reversão da #413; as migrações voltam com `migrate projects 0006` e `migrate editions 0007`
+- **Pendências:** Refs #399 (item 7)
 
 ---
 
