@@ -6349,6 +6349,7 @@ paths:
                   advisor_name: Carla Mendes
                   advisor_email: carla.mendes@catolica-to.edu.br
                   reference_url: https://example.com/repositorio
+                  declaration_accepted_at: '2026-10-22T16:00:00Z'
                   status: IN_PROGRESS
                   courses:
                   - id: 1
@@ -9118,6 +9119,7 @@ paths:
                 advisor_name: Carla Mendes
                 advisor_email: carla.mendes@catolica-to.edu.br
                 reference_url: https://example.com/repositorio
+                declaration_accepted_at: '2026-10-22T16:00:00Z'
                 status: IN_PROGRESS
                 courses:
                 - id: 1
@@ -9202,6 +9204,7 @@ paths:
                 advisor_name: Carla Mendes
                 advisor_email: carla.mendes@catolica-to.edu.br
                 reference_url: https://example.com/repositorio
+                declaration_accepted_at: '2026-10-22T16:00:00Z'
                 status: IN_PROGRESS
                 courses:
                 - id: 1
@@ -9307,6 +9310,7 @@ paths:
                 advisor_name: Carla Mendes
                 advisor_email: carla.mendes@catolica-to.edu.br
                 reference_url: https://example.com/repositorio
+                declaration_accepted_at: '2026-10-22T16:00:00Z'
                 status: IN_PROGRESS
                 courses:
                 - id: 1
@@ -9357,6 +9361,8 @@ paths:
         - O desafio deve ter sido escolhido antes (409 challenge_not_selected).
         - Título único na edição, ignorando maiúsculas/minúsculas e espaços extras.
         - Campo opcional omitido fica em branco.
+        - Enquanto declaration_accepted_at for nulo, exige accept_declaration=true (400 validation_error em accept_declaration, sem gravar nada); grava data, hora e quem marcou.
+        - Com a declaração registrada, accept_declaration é ignorado e o registro não muda, mesmo com outra liderança.
       x-status: confirmed
       x-requirements:
       - RF30
@@ -9381,6 +9387,7 @@ paths:
               advisor_name: Carla Mendes
               advisor_email: carla.mendes@catolica-to.edu.br
               reference_url: https://example.com/repositorio
+              accept_declaration: true
       responses:
         '200':
           description: Operação concluída.
@@ -9415,6 +9422,7 @@ paths:
                 advisor_name: Carla Mendes
                 advisor_email: carla.mendes@catolica-to.edu.br
                 reference_url: https://example.com/repositorio
+                declaration_accepted_at: '2026-10-22T16:00:00Z'
                 status: IN_PROGRESS
                 courses:
                 - id: 1
@@ -13334,6 +13342,14 @@ components:
           description: Link http ou https; em branco se não informado.
           examples:
           - https://example.com/repositorio
+        declaration_accepted_at:
+          type:
+          - string
+          - 'null'
+          description: Quando a liderança aceitou a declaração do projeto; nulo enquanto não houver registro (#418).
+          format: date-time
+          examples:
+          - '2026-10-22T16:00:00Z'
         status:
           $ref: '#/components/schemas/ProjectStatus'
         courses:
@@ -13367,6 +13383,7 @@ components:
       - advisor_name
       - advisor_email
       - reference_url
+      - declaration_accepted_at
       - status
       - courses
       - created_at
@@ -13446,6 +13463,12 @@ components:
           maxLength: 1000
           examples:
           - https://example.com/repositorio
+        accept_declaration:
+          type: boolean
+          description: Declaração do projeto (#418). Precisa ser true enquanto o projeto não tiver o registro.
+          default: false
+          examples:
+          - true
       required:
       - title
       - summary

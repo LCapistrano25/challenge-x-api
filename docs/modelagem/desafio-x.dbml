@@ -428,6 +428,8 @@ Table projects_project [headercolor: #7a1f2b] {
 	advisor_name varchar(150) [ not null, note: 'docente orientadora' ]
 	advisor_email varchar(254) [ not null, note: 'e-mail da orientadora' ]
 	reference_url varchar(1000) [ not null, note: 'link de referência' ]
+	declaration_accepted_at timestamptz [ note: 'declaração aceita em' ]
+	declaration_accepted_by_id bigint [ note: 'declaração aceita por' ]
 	challenge_id bigint
 	category_id bigint
 	status projects_project_status [ not null, default: 'IN_PROGRESS' ]
@@ -900,6 +902,7 @@ Ref: projects_deadlineextension.stage_id > editions_stage.id [ delete: restrict 
 Ref: projects_deadlineextension.granted_by_id > accounts_user.id [ delete: restrict ]
 Ref: projects_project.team_id - teams_team.id [ delete: restrict ]
 Ref: projects_project.edition_id > editions_edition.id [ delete: restrict ]
+Ref: projects_project.declaration_accepted_by_id > accounts_user.id [ delete: restrict ]
 Ref: projects_project.challenge_id > editions_challenge.id [ delete: restrict ]
 Ref: projects_project.category_id > editions_category.id [ delete: restrict ]
 Ref: projects_submission.project_id > projects_project.id [ delete: restrict ]

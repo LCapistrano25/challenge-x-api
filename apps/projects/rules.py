@@ -146,6 +146,14 @@ def ensure_category_available(team, category) -> None:
         raise CategoryNotAvailable()
 
 
+def ensure_declaration_is_accepted(project, accept_declaration: bool) -> None:
+    """Exige a declaração enquanto o projeto não tiver o registro (RF30, #418)."""
+    if project.declaration_accepted_at is None and not accept_declaration:
+        raise ValidationError(
+            {"accept_declaration": "Aceite a declaração para salvar o projeto."}
+        )
+
+
 def ensure_project_title_is_free(project, title: str) -> None:
     """Impede título igual ao de outro projeto da edição, sem olhar caixa (RN03).
 

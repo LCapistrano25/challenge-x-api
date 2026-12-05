@@ -53,7 +53,9 @@ from apps.projects.tests.conftest import stored_keys, valid_canvas, valid_swot
 from apps.projects.use_cases import save_project_details as save_module
 from apps.projects.use_cases.extend_deadline import extend_deadline
 from apps.projects.use_cases.invalidate_challenge import invalidate_challenge
-from apps.projects.use_cases.save_project_details import save_project_details
+from apps.projects.use_cases.save_project_details import (
+    save_project_details as save_project_details_use_case,
+)
 from apps.projects.use_cases.select_category import select_category
 from apps.projects.use_cases.select_challenge import select_challenge
 from apps.projects.use_cases.submit_stage_delivery import submit_stage_delivery
@@ -194,6 +196,10 @@ def test_escolher_recusa_desafio_de_outra_edicao(team, leader, challenge):
 @pytest.fixture
 def project(team, challenge):
     return project_with_challenge(team, challenge, title="", summary="")
+
+
+def save_project_details(**fields):
+    return save_project_details_use_case(accept_declaration=True, **fields)
 
 
 def test_salvar_grava_titulo_resumo_e_objetivo(team, leader, project):

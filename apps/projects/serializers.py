@@ -73,6 +73,7 @@ class ProjectDetailsSerializer(StrictSerializer):
         default="",
         validators=[URLValidator(schemes=["http", "https"])],
     )
+    accept_declaration = serializers.BooleanField(required=False, default=False)
 
 
 class CourseSerializer(serializers.Serializer):
@@ -123,6 +124,8 @@ class ProjectSerializer(serializers.Serializer):
     advisor_name = serializers.CharField()
     advisor_email = serializers.CharField()
     reference_url = serializers.CharField()
+    # Quem marcou fica só no banco (#418).
+    declaration_accepted_at = serializers.DateTimeField(allow_null=True)
     status = serializers.CharField()
     courses = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField()

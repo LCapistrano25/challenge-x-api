@@ -611,6 +611,15 @@ Resposta ao pedido sobre campos que o contrato não tinha. Nada foi removido.
 
 ---
 
+## 18. Declaração do projeto (#418)
+
+**Publicar API e front na mesma janela:** a API recusa o cadastro de projeto do front antigo.
+
+- `PUT /api/teams/{team_id}/project/details` aceita `accept_declaration` (booleano). Enquanto o projeto não tiver o registro (cadastro novo ou projeto já existente), precisa ir `true`; senão, 400 `validation_error` em `accept_declaration` e nada é gravado.
+- `Project` (também no painel do aluno) devolve `declaration_accepted_at` (data e hora ou nulo). Com valor, esconda a caixa e não envie o campo. Quem marcou não sai na resposta.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -631,6 +640,7 @@ Resposta ao pedido sobre campos que o contrato não tinha. Nada foi removido.
 - [ ] Usar `leader`, `expires_at`, `min_members` e `max_members` e tirar das telas o que não entra (item 14)
 - [ ] Enviar, recarregar e mostrar os campos descritivos do projeto (item 16)
 - [ ] Enviar `accepted_terms_version` no cadastro e criar a tela de aceite para `terms_pending` (item 17)
+- [ ] Enviar `accept_declaration` enquanto `declaration_accepted_at` for nulo (item 18)
 
 ## Pontos em aberto (confirmar com o backend)
 

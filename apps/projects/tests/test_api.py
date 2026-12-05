@@ -311,7 +311,13 @@ def test_escolher_em_equipe_inexistente(leader, challenge):
 
 # PUT /api/teams/{team_id}/project/details (RF30)
 
-DETAILS = {"title": "Água limpa", "summary": "Sensores no campus."}
+DETAILS = {
+    "title": "Água limpa",
+    "summary": "Sensores no campus.",
+    "accept_declaration": True,
+}
+# Corpo sem a declaração: só passa depois do registro (#418).
+NO_DECLARATION = {"title": "Água limpa", "summary": "Sensores no campus."}
 
 
 @pytest.fixture
@@ -516,7 +522,7 @@ def test_dados_sem_desafio_escolhido(team, leader, project):
 
 def test_dados_com_titulo_repetido_na_edicao(team, leader, project):
     ProjectFactory(team=TeamFactory(edition=team.edition), title="ÁGUA LIMPA")
-    body = {"title": "água  limpa", "summary": "x"}
+    body = {**DETAILS, "title": "água  limpa"}
 
     response = client_for(leader).put(url(team, "/details"), body, format="json")
 
@@ -529,6 +535,84 @@ def test_dados_em_equipe_inexistente(leader):
         "/api/teams/999999/project/details", DETAILS, format="json"
     )
     assert response.status_code == 404
+
+
+# Declaração do projeto (#418)
+
+
+@pytest.mark.parametrize("extra", [{}, {"accept_declaration": False}])
+def test_primeiro_envio_sem_declaracao_nao_grava_nada(team, leader, project, extra):
+    response = client_for(leader).put(
+        url(team, "/details"), {**NO_DECLARATION, **extra}, format="json"
+    )
+
+    assert response.status_code == 400
+    assert "accept_declaration" in response.data["error"]["details"]
+    project.refresh_from_db()
+    assert (project.title, project.summary) == ("", "")
+    assert project.declaration_accepted_at is None
+    assert project.declaration_accepted_by is None
+
+
+def test_declaracao_grava_data_e_lider_sem_expor_quem_marcou(team, leader, project):
+    before = timezone.now()
+
+    response = client_for(leader).put(url(team, "/details"), DETAILS, format="json")
+
+    assert response.status_code == 200
+    project.refresh_from_db()
+    assert before <= project.declaration_accepted_at <= timezone.now()
+    assert project.declaration_accepted_by == leader
+    assert response.data["declaration_accepted_at"] is not None
+    assert "declaration_accepted_by" not in response.data
+    assert mismatches(response.json(), schema("Project")) == []
+
+
+def test_projeto_sem_registro_devolve_declaracao_nula(team, member, project):
+    response = client_for(member).get(url(team))
+
+    assert response.json()["declaration_accepted_at"] is None
+    assert mismatches(response.json(), schema("Project")) == []
+
+
+def test_declaracao_registrada_nao_muda_com_outro_lider(team, leader, member, project):
+    client_for(leader).put(url(team, "/details"), DETAILS, format="json")
+    project.refresh_from_db()
+    accepted_at = project.declaration_accepted_at
+    team.members.filter(student__user=leader).update(role=MemberRole.MEMBER)
+    team.members.filter(student__user=member).update(role=MemberRole.LEADER)
+
+    for body in (NO_DECLARATION, DETAILS):
+        response = client_for(member).put(url(team, "/details"), body, format="json")
+
+        assert response.status_code == 200
+        project.refresh_from_db()
+        assert project.declaration_accepted_at == accepted_at
+        assert project.declaration_accepted_by == leader
+
+
+def test_quem_nao_e_lider_nao_registra_a_declaracao(team, member, project):
+    response = client_for(member).put(url(team, "/details"), DETAILS, format="json")
+
+    assert response.status_code == 403
+    assert error_code(response) == "not_team_leader"
+    project.refresh_from_db()
+    assert project.declaration_accepted_at is None
+
+
+def test_rotas_publicas_nao_trazem_a_declaracao():
+    project = ProjectFactory(
+        team__edition__status=EditionStatus.PUBLISHED,
+        declaration_accepted_at=timezone.now(),
+        declaration_accepted_by=UserFactory(),
+    )
+
+    detail = APIClient().get(f"/api/public/projects/{project.pk}").json()
+    listed = APIClient().get("/api/public/projects").json()["results"][0]
+
+    for body in (detail, listed):
+        assert body["id"] == project.pk
+        assert not [key for key in body if key.startswith("declaration")]
 
 
 # Fluxo completo: escolher o desafio e depois cadastrar os dados
