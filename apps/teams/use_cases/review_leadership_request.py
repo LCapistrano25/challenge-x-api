@@ -10,6 +10,7 @@ from apps.notifications.models import NotificationType
 from apps.notifications.services import create_notification
 from apps.teams.enums import MemberRole, RequestStatus, TeamStatus
 from apps.teams.models import LeadershipRequest, Team, TeamMember
+from apps.teams.rules import ensure_teacher_can_decide_leadership
 
 
 class LeadershipRequestReviewRejected(AppError):
@@ -38,7 +39,10 @@ def review_leadership_request(
     status: RequestStatus,
     decision_justification: str,
 ) -> LeadershipRequest:
-    """Aprova ou rejeita uma solicitação de liderança por um professor."""
+    """Aprova ou rejeita uma solicitação de liderança por um professor.
+
+    O professor é do curso do desafio; havendo coordenador ativo, só ele decide.
+    """
     if actor.role != UserRole.TEACHER:
         raise LeadershipRequestReviewRejected(
             "Somente professores podem decidir solicitações de liderança."
@@ -102,6 +106,8 @@ def review_leadership_request(
         raise LeadershipRequestReviewRejected(
             "O professor não está vinculado ao curso do desafio desta equipe."
         )
+
+    ensure_teacher_can_decide_leadership(teacher, team.project.challenge.course_id)
 
     if TeamMember.objects.filter(
         team=team,

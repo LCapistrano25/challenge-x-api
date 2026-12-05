@@ -442,7 +442,7 @@ class LeadershipRequestCreateView(APIView):
         leadership_requests = LeadershipRequest.objects.filter(
             team_id=team_id,
         ).select_related(
-            "team",
+            "team__project__challenge",
             "requester__user",
             "teacher__user",
         )
@@ -458,6 +458,7 @@ class LeadershipRequestCreateView(APIView):
             LeadershipRequestSerializer(
                 leadership_requests,
                 many=True,
+                context={"request": request},
             ).data,
             status=status.HTTP_200_OK,
         )
@@ -473,7 +474,9 @@ class LeadershipRequestCreateView(APIView):
         )
 
         return Response(
-            LeadershipRequestSerializer(leadership_request).data,
+            LeadershipRequestSerializer(
+                leadership_request, context={"request": request}
+            ).data,
             status=status.HTTP_201_CREATED,
         )
 
@@ -498,7 +501,7 @@ class TeacherLeadershipRequestsView(APIView):
                 team_id__in=team_ids,
             )
             .select_related(
-                "team",
+                "team__project__challenge",
                 "requester__user",
                 "teacher__user",
             )
@@ -517,7 +520,9 @@ class TeacherLeadershipRequestsView(APIView):
             leadership_requests.order_by("-created_at", "-id"), request, view=self
         )
         return paginator.get_paginated_response(
-            LeadershipRequestSerializer(page, many=True).data
+            LeadershipRequestSerializer(
+                page, many=True, context={"request": request}
+            ).data
         )
 
 
@@ -536,7 +541,9 @@ class LeadershipRequestReviewView(APIView):
         )
 
         return Response(
-            LeadershipRequestSerializer(leadership_request).data,
+            LeadershipRequestSerializer(
+                leadership_request, context={"request": request}
+            ).data,
             status=status.HTTP_200_OK,
         )
 

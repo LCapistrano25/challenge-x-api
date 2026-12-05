@@ -49,3 +49,9 @@ class InvalidNewLeader(BusinessRuleViolation):
 class TeamReclassifyRejected(BusinessRuleViolation):
     code = "team_reclassify_rejected"
     default_message = "A situação da equipe não pode ser apurada agora."
+
+
+class NotCourseCoordinator(BusinessRuleViolation):
+    code = "not_course_coordinator"
+    default_message = "Somente o coordenador do curso decide este pedido."
+    http_status = HTTPStatus.FORBIDDEN

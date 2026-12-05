@@ -1,6 +1,8 @@
 from rest_framework import serializers
 
 from apps.accounts.enums import UserRole
+from apps.accounts.models import TeacherCourse
+from apps.accounts.selectors import get_course_coordinator
 from apps.teams.enums import InvitationStatus, MemberRole, RequestStatus, TeamStatus
 from apps.teams.models import (
     Invitation,
@@ -361,6 +363,10 @@ class LeadershipRequestDecisionSerializer(serializers.Serializer):
 
 
 class LeadershipRequestSerializer(serializers.ModelSerializer):
+    """Precisa de `context={"request": request}`: can_decide é de quem consulta."""
+
+    can_decide = serializers.SerializerMethodField()
+    coordinator_name = serializers.SerializerMethodField()
     team = serializers.SerializerMethodField()
     requester = serializers.SerializerMethodField()
     teacher = serializers.SerializerMethodField()
@@ -377,7 +383,44 @@ class LeadershipRequestSerializer(serializers.ModelSerializer):
             "decision_justification",
             "created_at",
             "decided_at",
+            "can_decide",
+            "coordinator_name",
         ]
+
+    def _course_id(self, obj):
+        project = getattr(obj.team, "project", None)
+        if project is None or project.challenge_id is None:
+            return None
+        return project.challenge.course_id
+
+    def _coordinator(self, course_id):
+        # Uma consulta por curso, não por pedido: o contexto vale para a lista toda.
+        cache = self.context.setdefault("coordinators", {})
+        if course_id not in cache:
+            cache[course_id] = get_course_coordinator(course_id)
+        return cache[course_id]
+
+    def _viewer_courses(self):
+        if "viewer_courses" not in self.context:
+            self.context["viewer_courses"] = set(
+                TeacherCourse.objects.filter(
+                    teacher_id=self.context["request"].user.pk, active=True
+                ).values_list("course_id", flat=True)
+            )
+        return self.context["viewer_courses"]
+
+    def get_can_decide(self, obj):
+        """Quem consulta pode decidir pedidos desta equipe; não olha a situação."""
+        course_id = self._course_id(obj)
+        if course_id not in self._viewer_courses():
+            return False
+        coordinator = self._coordinator(course_id)
+        return coordinator is None or coordinator.pk == self.context["request"].user.pk
+
+    def get_coordinator_name(self, obj):
+        course_id = self._course_id(obj)
+        coordinator = course_id and self._coordinator(course_id)
+        return coordinator.user.name if coordinator else None
 
     def get_team(self, obj):
         return {
