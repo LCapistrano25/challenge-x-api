@@ -1,5 +1,8 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
 import pytest
-from django.db import IntegrityError
+from django.db import IntegrityError, connection, connections
 from rest_framework.test import APIClient
 
 from apps.accounts.enums import UserRole
@@ -14,6 +17,9 @@ from apps.accounts.models import Student, Teacher, TermsAcceptance
 from apps.accounts.rules import TERMS_VERSION
 from apps.core.factories import CourseFactory
 from apps.core.tests.contract import mismatches, schema
+from apps.editions.tests.test_publish_regulation import (
+    restore_catalogs_after_flush,  # noqa: F401 (fixture)
+)
 
 # Aceite dos Termos de uso e da Política de privacidade (#418)
 
@@ -147,3 +153,80 @@ def test_um_aceite_por_pessoa_e_versao():
 
     with pytest.raises(IntegrityError):
         TermsAcceptance.objects.create(user=user, version="1")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{}, {"accepted_terms_version": None}, {"accepted_terms_version": "1" * 21}],
+    ids=["sem_campo", "nulo", "acima_de_20"],
+)
+def test_corpo_invalido_aponta_o_campo(body):
+    response = client_for(StudentFactory().user).post(ACCEPT_URL, body, format="json")
+
+    assert response.status_code == 400
+    assert response.data["error"]["code"] == "validation_error"
+    assert "accepted_terms_version" in response.data["error"]["details"]
+    assert not TermsAcceptance.objects.exists()
+
+
+def test_versao_nova_pede_outro_aceite_e_guarda_o_antigo(monkeypatch):
+    user = StudentFactory().user
+    client = client_for(user)
+    accept(client)
+    old = TermsAcceptance.objects.get()
+    monkeypatch.setattr("apps.accounts.rules.TERMS_VERSION", "2")
+
+    assert client.get("/api/auth/me").json()["terms_pending"] is True
+    assert accept(client, "1").status_code == 400
+    assert accept(client, "2").status_code == 204
+    assert client.get("/api/auth/me").json()["terms_pending"] is False
+    assert list(
+        user.terms_acceptances.order_by("pk").values_list("version", "accepted_at")
+    )[0] == ("1", old.accepted_at)
+    assert user.terms_acceptances.count() == 2
+
+
+def test_aceite_com_csrf_valido_passa():
+    client = APIClient(enforce_csrf_checks=True)
+    client.force_login(StudentFactory().user)
+    token = client.get("/api/auth/csrf").json()["csrfToken"]
+
+    response = client.post(
+        ACCEPT_URL,
+        {"accepted_terms_version": TERMS_VERSION},
+        format="json",
+        headers={"X-CSRFToken": token},
+    )
+
+    assert response.status_code == 204
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("restore_catalogs_after_flush")
+def test_clique_duplo_simultaneo_grava_um_aceite_so():
+    user = StudentFactory().user
+    both_read = Barrier(2, timeout=10)
+
+    def click():
+        reads = []
+
+        # Segura as duas requisições depois de não acharem o registro: as duas inserem.
+        def wait_after_first_read(execute, sql, params, many, context):
+            result = execute(sql, params, many, context)
+            if not reads and 'FROM "accounts_termsacceptance"' in sql:
+                reads.append(sql)
+                both_read.wait()
+            return result
+
+        try:
+            with connection.execute_wrapper(wait_after_first_read):
+                return accept(client_for(user)).status_code
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        clicks = [pool.submit(click) for _ in range(2)]
+        statuses = [future.result(timeout=20) for future in clicks]
+
+    assert statuses == [204, 204]
+    assert TermsAcceptance.objects.count() == 1
