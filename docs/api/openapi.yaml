@@ -6288,6 +6288,13 @@ paths:
                   title: Monitoramento inteligente do consumo de água
                   summary: Sensores de baixo custo e um painel web para identificar vazamentos no campus.
                   objective: Reduzir em 20% o desperdício de água no campus.
+                  problem: Vazamentos passam semanas sem ser percebidos.
+                  methodology: Protótipo dos sensores e piloto em um bloco.
+                  target_audience: Alunos e equipe de manutenção
+                  location: Campus sede
+                  advisor_name: Carla Mendes
+                  advisor_email: carla.mendes@catolica-to.edu.br
+                  reference_url: https://example.com/repositorio
                   status: IN_PROGRESS
                   courses:
                   - id: 1
@@ -9043,6 +9050,13 @@ paths:
                 title: Monitoramento inteligente do consumo de água
                 summary: Sensores de baixo custo e um painel web para identificar vazamentos no campus.
                 objective: Reduzir em 20% o desperdício de água no campus.
+                problem: Vazamentos passam semanas sem ser percebidos.
+                methodology: Protótipo dos sensores e piloto em um bloco.
+                target_audience: Alunos e equipe de manutenção
+                location: Campus sede
+                advisor_name: Carla Mendes
+                advisor_email: carla.mendes@catolica-to.edu.br
+                reference_url: https://example.com/repositorio
                 status: IN_PROGRESS
                 courses:
                 - id: 1
@@ -9120,6 +9134,13 @@ paths:
                 title: Monitoramento inteligente do consumo de água
                 summary: Sensores de baixo custo e um painel web para identificar vazamentos no campus.
                 objective: Reduzir em 20% o desperdício de água no campus.
+                problem: Vazamentos passam semanas sem ser percebidos.
+                methodology: Protótipo dos sensores e piloto em um bloco.
+                target_audience: Alunos e equipe de manutenção
+                location: Campus sede
+                advisor_name: Carla Mendes
+                advisor_email: carla.mendes@catolica-to.edu.br
+                reference_url: https://example.com/repositorio
                 status: IN_PROGRESS
                 courses:
                 - id: 1
@@ -9218,6 +9239,13 @@ paths:
                 title: Monitoramento inteligente do consumo de água
                 summary: Sensores de baixo custo e um painel web para identificar vazamentos no campus.
                 objective: Reduzir em 20% o desperdício de água no campus.
+                problem: Vazamentos passam semanas sem ser percebidos.
+                methodology: Protótipo dos sensores e piloto em um bloco.
+                target_audience: Alunos e equipe de manutenção
+                location: Campus sede
+                advisor_name: Carla Mendes
+                advisor_email: carla.mendes@catolica-to.edu.br
+                reference_url: https://example.com/repositorio
                 status: IN_PROGRESS
                 courses:
                 - id: 1
@@ -9253,7 +9281,7 @@ paths:
       operationId: projectsSaveProjectDetails
       summary: Cadastrar ou atualizar os dados do projeto
       description: |-
-        Grava título, resumo e objetivo do projeto; serve para cadastrar e para atualizar. Exige desafio já escolhido.
+        Grava título, resumo, objetivo e os dados descritivos do projeto; serve para cadastrar e para atualizar. Exige desafio já escolhido.
 
         **Requisitos:** RF30
 
@@ -9267,6 +9295,7 @@ paths:
         - Somente durante a formação; depois os dados ficam congelados (409 formation_closed).
         - O desafio deve ter sido escolhido antes (409 challenge_not_selected).
         - Título único na edição, ignorando maiúsculas/minúsculas e espaços extras.
+        - Campo opcional omitido fica em branco.
       x-status: confirmed
       x-requirements:
       - RF30
@@ -9284,6 +9313,13 @@ paths:
               title: Monitoramento inteligente do consumo de água
               summary: Sensores de baixo custo e um painel web para identificar vazamentos no campus.
               objective: Reduzir em 20% o desperdício de água no campus.
+              problem: Vazamentos passam semanas sem ser percebidos.
+              methodology: Protótipo dos sensores e piloto em um bloco.
+              target_audience: Alunos e equipe de manutenção
+              location: Campus sede
+              advisor_name: Carla Mendes
+              advisor_email: carla.mendes@catolica-to.edu.br
+              reference_url: https://example.com/repositorio
       responses:
         '200':
           description: Operação concluída.
@@ -9311,6 +9347,13 @@ paths:
                 title: Monitoramento inteligente do consumo de água
                 summary: Sensores de baixo custo e um painel web para identificar vazamentos no campus.
                 objective: Reduzir em 20% o desperdício de água no campus.
+                problem: Vazamentos passam semanas sem ser percebidos.
+                methodology: Protótipo dos sensores e piloto em um bloco.
+                target_audience: Alunos e equipe de manutenção
+                location: Campus sede
+                advisor_name: Carla Mendes
+                advisor_email: carla.mendes@catolica-to.edu.br
+                reference_url: https://example.com/repositorio
                 status: IN_PROGRESS
                 courses:
                 - id: 1
@@ -13060,6 +13103,36 @@ components:
           type: string
           examples:
           - Reduzir em 20% o desperdício de água no campus.
+        problem:
+          type: string
+          examples:
+          - Vazamentos passam semanas sem ser percebidos.
+        methodology:
+          type: string
+          examples:
+          - Protótipo dos sensores e piloto em um bloco.
+        target_audience:
+          type: string
+          examples:
+          - Alunos e equipe de manutenção
+        location:
+          type: string
+          examples:
+          - Campus sede
+        advisor_name:
+          type: string
+          examples:
+          - Carla Mendes
+        advisor_email:
+          type: string
+          description: E-mail da orientação; em branco se não informado.
+          examples:
+          - carla.mendes@catolica-to.edu.br
+        reference_url:
+          type: string
+          description: Link http ou https; em branco se não informado.
+          examples:
+          - https://example.com/repositorio
         status:
           $ref: '#/components/schemas/ProjectStatus'
         courses:
@@ -13086,6 +13159,13 @@ components:
       - title
       - summary
       - objective
+      - problem
+      - methodology
+      - target_audience
+      - location
+      - advisor_name
+      - advisor_email
+      - reference_url
       - status
       - courses
       - created_at
@@ -13128,6 +13208,43 @@ components:
           type: string
           examples:
           - Reduzir em 20% o desperdício de água no campus.
+        problem:
+          type: string
+          maxLength: 1000
+          examples:
+          - Vazamentos passam semanas sem ser percebidos.
+        methodology:
+          type: string
+          maxLength: 1000
+          examples:
+          - Protótipo dos sensores e piloto em um bloco.
+        target_audience:
+          type: string
+          maxLength: 200
+          examples:
+          - Alunos e equipe de manutenção
+        location:
+          type: string
+          maxLength: 200
+          examples:
+          - Campus sede
+        advisor_name:
+          type: string
+          maxLength: 150
+          examples:
+          - Carla Mendes
+        advisor_email:
+          type: string
+          description: E-mail válido ou em branco.
+          maxLength: 254
+          examples:
+          - carla.mendes@catolica-to.edu.br
+        reference_url:
+          type: string
+          description: Link http ou https, ou em branco.
+          maxLength: 1000
+          examples:
+          - https://example.com/repositorio
       required:
       - title
       - summary

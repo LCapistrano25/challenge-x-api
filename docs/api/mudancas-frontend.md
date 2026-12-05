@@ -583,6 +583,21 @@ Resposta ao pedido sobre campos que o contrato não tinha. Nada foi removido.
 | Situação da equipe no painel do professor | `TeacherProjectRow.team_status`; `pending_only=true` não lista equipe desclassificada nem desfeita. Dispensa a consulta por equipe. |
 | Busca de equipes pelo código | Já funciona: `GET /api/teams?search=` procura nome e código. Equipe sem vaga não aparece; o convite dela fica sem cursos e vagas. |
 
+## 16. Campos descritivos do projeto (#417)
+
+| Campo | Limite |
+|---|---|
+| `problem`, `methodology` | 1.000 |
+| `target_audience`, `location` | 200 |
+| `advisor_name` | 150 |
+| `advisor_email` | e-mail válido |
+| `reference_url` | 1.000, só `http` ou `https` |
+
+- `PUT /api/teams/{team_id}/project/details` aceita os 7, todos opcionais. **Campo omitido fica em branco**: envie sempre os 7, com o que veio do `GET`.
+- `Project` (também no painel do aluno) devolve os 7 sempre como texto, `""` quando vazio.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -601,6 +616,7 @@ Resposta ao pedido sobre campos que o contrato não tinha. Nada foi removido.
 - [ ] Entrega: tipos `CANVAS` e `SWOT`, item com `content`, limites de 5000 caracteres e 20 itens, texto puro
 - [ ] Trocar os nomes de campo das entregas e do comprovante (item 11)
 - [ ] Usar `leader`, `expires_at`, `min_members` e `max_members` e tirar das telas o que não entra (item 14)
+- [ ] Enviar, recarregar e mostrar os campos descritivos do projeto (item 16)
 
 ## Pontos em aberto (confirmar com o backend)
 

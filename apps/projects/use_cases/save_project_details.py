@@ -23,10 +23,18 @@ def save_project_details(
     title: str,
     summary: str,
     objective: str = "",
+    problem: str = "",
+    methodology: str = "",
+    target_audience: str = "",
+    location: str = "",
+    advisor_name: str = "",
+    advisor_email: str = "",
+    reference_url: str = "",
 ) -> Project:
-    """Grava título, resumo e objetivo; serve para cadastrar e para atualizar.
+    """Grava os dados do projeto; serve para cadastrar e para atualizar.
 
     Não mexe no desafio nem na categoria. O título sai sem espaços extras.
+    Campo opcional omitido fica vazio.
 
     Levanta NotTeamLeader se o actor não for o líder ativo, FormationClosed fora
     do prazo de formação, ChallengeNotSelected se a equipe ainda não escolheu o
@@ -55,13 +63,24 @@ def save_project_details(
         raise ValidationError(blank)
     ensure_project_title_is_free(project, title)
 
-    project.title = title
-    project.summary = summary
-    project.objective = objective.strip()
+    details = {
+        "title": title,
+        "summary": summary,
+        "objective": objective.strip(),
+        "problem": problem.strip(),
+        "methodology": methodology.strip(),
+        "target_audience": target_audience.strip(),
+        "location": location.strip(),
+        "advisor_name": advisor_name.strip(),
+        "advisor_email": advisor_email.strip(),
+        "reference_url": reference_url.strip(),
+    }
+    for field, value in details.items():
+        setattr(project, field, value)
     try:
         # Savepoint próprio: o IntegrityError não deixa a transação inutilizável.
         with transaction.atomic():
-            project.save(update_fields=["title", "summary", "objective", "updated_at"])
+            project.save(update_fields=[*details, "updated_at"])
     except IntegrityError:
         # Duas requisições passam pela checagem acima; o banco desempata.
         if (

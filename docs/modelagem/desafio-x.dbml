@@ -408,6 +408,13 @@ Table projects_project [headercolor: #7a1f2b] {
 	title varchar(200) [ not null ]
 	summary text [ not null ]
 	objective text [ not null ]
+	problem text [ not null, note: 'problema identificado' ]
+	methodology text [ not null, note: 'metodologia e plano de desenvolvimento' ]
+	target_audience varchar(200) [ not null, note: 'público beneficiado' ]
+	location varchar(200) [ not null, note: 'local de aplicação' ]
+	advisor_name varchar(150) [ not null, note: 'docente orientadora' ]
+	advisor_email varchar(254) [ not null, note: 'e-mail da orientadora' ]
+	reference_url varchar(1000) [ not null, note: 'link de referência' ]
 	challenge_id bigint
 	category_id bigint
 	status projects_project_status [ not null, default: 'IN_PROGRESS' ]

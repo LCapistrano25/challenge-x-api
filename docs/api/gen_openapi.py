@@ -598,16 +598,31 @@ SC["Project"] = obj({
     "id": INT(ex=40), "team_id": INT(ex=12), "edition_id": INT(ex=3), "challenge": nul(ref("ChallengeSummary")), "category": nul(ref("CategoryRef")),
     "title": STR("Em branco até o líder cadastrar os dados do projeto (RF30).", ex="Monitoramento inteligente do consumo de água"),
     "summary": TXT("Em branco até o líder cadastrar os dados do projeto (RF30).", ex="Sensores de baixo custo e um painel web para identificar vazamentos no campus."),
-    "objective": TXT(ex="Reduzir em 20% o desperdício de água no campus."), "status": ref("ProjectStatus"),
+    "objective": TXT(ex="Reduzir em 20% o desperdício de água no campus."),
+    "problem": TXT(ex="Vazamentos passam semanas sem ser percebidos."),
+    "methodology": TXT(ex="Protótipo dos sensores e piloto em um bloco."),
+    "target_audience": STR(ex="Alunos e equipe de manutenção"), "location": STR(ex="Campus sede"),
+    "advisor_name": STR(ex="Carla Mendes"),
+    "advisor_email": STR("E-mail da orientação; em branco se não informado.", ex="carla.mendes@catolica-to.edu.br"),
+    "reference_url": STR("Link http ou https; em branco se não informado.", ex="https://example.com/repositorio"),
+    "status": ref("ProjectStatus"),
     "courses": arr(ref("CourseSummary"), description="Cursos participantes (derivados dos integrantes ativos)."),
     "created_at": DT(), "updated_at": DT(),
-}, ["id", "team_id", "edition_id", "challenge", "category", "title", "summary", "objective", "status", "courses", "created_at", "updated_at"])
+}, ["id", "team_id", "edition_id", "challenge", "category", "title", "summary", "objective", "problem", "methodology",
+    "target_audience", "location", "advisor_name", "advisor_email", "reference_url", "status", "courses", "created_at", "updated_at"])
 SC["ChallengeSelection"] = obj({"challenge_id": INT(ex=15)}, ["challenge_id"], strict=True)
 SC["CategorySelection"] = obj({"category_id": INT(ex=2)}, ["category_id"], strict=True)
 SC["ProjectDetailsWrite"] = obj({
     "title": STR(ex="Monitoramento inteligente do consumo de água", maxLength=200, minLength=1),
     "summary": TXT(ex="Sensores de baixo custo e um painel web para identificar vazamentos no campus.", minLength=1),
     "objective": TXT(ex="Reduzir em 20% o desperdício de água no campus."),
+    "problem": TXT(ex="Vazamentos passam semanas sem ser percebidos.", maxLength=1000),
+    "methodology": TXT(ex="Protótipo dos sensores e piloto em um bloco.", maxLength=1000),
+    "target_audience": STR(ex="Alunos e equipe de manutenção", maxLength=200),
+    "location": STR(ex="Campus sede", maxLength=200),
+    "advisor_name": STR(ex="Carla Mendes", maxLength=150),
+    "advisor_email": STR("E-mail válido ou em branco.", ex="carla.mendes@catolica-to.edu.br", maxLength=254),
+    "reference_url": STR("Link http ou https, ou em branco.", ex="https://example.com/repositorio", maxLength=1000),
 }, ["title", "summary"], strict=True)
 SC["ProjectOptions"] = obj({"challenges": arr(ref("PublicChallenge"), description="Desafios ativos dos cursos dos integrantes ativos."),
                             "categories": arr(obj({"id": INT(ex=2), "name": STR(ex="Protótipos e Artefatos"), "description": nul(TXT(ex="Categoria A do Art. 2."))},
@@ -1317,11 +1332,12 @@ op("put", "/api/teams/{team_id}/project/category", "projectsSelectCategory", "pr
           "Pode trocar de categoria até o fim da formação; não é possível limpá-la."],
    conflicts=[FORM_CLOSED, ("project_not_found", "A equipe ainda não tem projeto. Escolha o desafio primeiro.")])
 op("put", "/api/teams/{team_id}/project/details", "projectsSaveProjectDetails", "projects", "Cadastrar ou atualizar os dados do projeto", ["RF30"], ["STUDENT"],
-   "Grava título, resumo e objetivo do projeto; serve para cadastrar e para atualizar. Exige desafio já escolhido.",
+   "Grava título, resumo, objetivo e os dados descritivos do projeto; serve para cadastrar e para atualizar. Exige desafio já escolhido.",
    params=["TeamId"], body=ref("ProjectDetailsWrite"), ok=ref("Project"), errs=["404"], authz=LEADER + " Erro 403: not_team_leader.",
    rules=["Somente durante a formação; depois os dados ficam congelados (409 formation_closed).",
           "O desafio deve ter sido escolhido antes (409 challenge_not_selected).",
-          "Título único na edição, ignorando maiúsculas/minúsculas e espaços extras."],
+          "Título único na edição, ignorando maiúsculas/minúsculas e espaços extras.",
+          "Campo opcional omitido fica em branco."],
    conflicts=[FORM_CLOSED, ("challenge_not_selected", "Escolha o desafio antes de cadastrar os dados do projeto."),
               ("project_title_taken", "Já existe projeto com título equivalente nesta edição.")])
 op("get", "/api/projects/{project_id}/deliverables", "projectsListDeliverables", "projects", "Consultar entregas do projeto por etapa", ["RF31", "RF38"],

@@ -343,6 +343,59 @@ def test_lider_atualiza_os_dados(team, leader, project):
     assert response.data["objective"] == ""
 
 
+EXTRAS = {
+    "problem": "Falta de água.\nEm dois blocos.",
+    "methodology": "Protótipo e piloto.",
+    "target_audience": "Alunos",
+    "location": "Campus sede",
+    "advisor_name": "Carla Mendes",
+    "advisor_email": "carla@example.com",
+    "reference_url": "https://example.com/repo",
+}
+
+
+def test_lider_grava_os_campos_descritivos(team, leader, project):
+    response = client_for(leader).put(
+        url(team, "/details"), {**DETAILS, **EXTRAS}, format="json"
+    )
+    assert response.status_code == 200
+    assert {key: response.data[key] for key in EXTRAS} == EXTRAS
+    assert mismatches(response.json(), schema("Project")) == []
+    project.refresh_from_db()
+    assert {key: getattr(project, key) for key in EXTRAS} == EXTRAS
+
+
+def test_campo_omitido_ou_so_com_espacos_fica_vazio(team, leader, project):
+    client = client_for(leader)
+    client.put(url(team, "/details"), {**DETAILS, **EXTRAS}, format="json")
+    response = client.put(
+        url(team, "/details"), {**DETAILS, "location": "   "}, format="json"
+    )
+    assert {response.data[key] for key in EXTRAS} == {""}
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("problem", "x" * 1001),
+        ("methodology", "x" * 1001),
+        ("target_audience", "x" * 201),
+        ("location", "x" * 201),
+        ("advisor_name", "x" * 151),
+        ("advisor_email", "sem-arroba"),
+        ("reference_url", "javascript:alert(1)"),
+        ("reference_url", "ftp://example.com/a"),
+        ("reference_url", "https://example.com/" + "x" * 1000),
+    ],
+)
+def test_campo_descritivo_invalido(team, leader, project, field, value):
+    response = client_for(leader).put(
+        url(team, "/details"), {**DETAILS, field: value}, format="json"
+    )
+    assert response.status_code == 400
+    assert field in response.data["error"]["details"]
+
+
 @pytest.mark.parametrize(
     "body",
     [
