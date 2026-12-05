@@ -620,6 +620,12 @@ Resposta ao pedido sobre campos que o contrato não tinha. Nada foi removido.
 
 ---
 
+## 19. As 17 ODS
+
+Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3, 9 e 16): confira telas e mocks que supõem cinco. O admin continua escolhendo as de cada edição; o regulamento de 2026 aceita 1, 2, 3, 9 e 16.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
