@@ -100,6 +100,41 @@ def ensure_teacher_in_challenge_course(teacher, project) -> None:
         raise TeacherNotInCourse()
 
 
+def is_formation_closed(team, formation_stage) -> bool:
+    """A formação já começou e terminou para a equipe, com a janela extra (RF23).
+
+    shortcut: repete teams.rules.get_formation_deadline com a etapa já lida, para
+    não consultar uma vez por equipe.
+    """
+    now = timezone.now()
+    if formation_stage is None or formation_stage.starts_at > now:
+        return False
+    extended = team.formation_extended_until or formation_stage.ends_at
+    return max(formation_stage.ends_at, extended) < now
+
+
+def get_formation_stage(edition):
+    stages = apps.get_model("editions", "Stage").objects
+    return stages.filter(edition=edition, kind=StageKind.FORMATION).first()
+
+
+def ensure_project_can_be_drawn(project, edition) -> None:
+    """Só tem avaliadores o projeto de equipe ativa, com desafio e formação encerrada.
+
+    Quem já tem avaliador continua podendo (janela extra concedida depois).
+    """
+    if edition.status != EditionStatus.PUBLISHED:
+        raise ValidationError({"project": "A edição não está publicada."})
+    if project.challenge_id is None:
+        raise ValidationError({"project": "O projeto não tem desafio."})
+    ensure_team_is_active(project)
+    if not (
+        project.evaluators.filter(removed_at__isnull=True).exists()
+        or is_formation_closed(project.team, get_formation_stage(edition))
+    ):
+        raise ValidationError({"project": "A formação da equipe ainda não terminou."})
+
+
 def ensure_stage_is_evaluable(stage) -> None:
     """Só etapas pontuadas de entrega têm avaliação do professor (RF38)."""
     if stage.kind != StageKind.SUBMISSION or not stage.scored:

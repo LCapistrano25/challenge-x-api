@@ -512,6 +512,23 @@ Table projects_submissionreceipt [headercolor: #7a1f2b] {
 	Note: 'comprovante de entrega (projects.SubmissionReceipt)'
 }
 
+Table evaluations_projectevaluator [headercolor: #2b4a8a] {
+	id bigint [ pk, increment, note: 'ID' ]
+	created_at timestamptz [ not null ]
+	updated_at timestamptz [ not null ]
+	project_id bigint [ not null, note: 'projeto' ]
+	teacher_id bigint [ not null, note: 'professor' ]
+	course_id bigint [ not null, note: 'curso' ]
+	assigned_at timestamptz [ not null, note: 'atribuído em (padrão: now)' ]
+	removed_at timestamptz [ note: 'removido em' ]
+
+	indexes {
+		(project_id, teacher_id) [ unique, name: 'unique_active_project_evaluator', note: 'onde removed_at is null' ]
+	}
+
+	Note: 'avaliador do projeto (evaluations.ProjectEvaluator)'
+}
+
 Table evaluations_evaluation [headercolor: #2b4a8a] {
 	id bigint [ pk, increment, note: 'ID' ]
 	created_at timestamptz [ not null ]
@@ -928,6 +945,9 @@ Ref: projects_submissionversion.submitted_by_id > accounts_student.user_id [ del
 Ref: projects_submissionitem.version_id > projects_submissionversion.id [ delete: cascade ]
 Ref: projects_submissionitem.field_id > editions_stagesubmissionfield.id [ delete: restrict ]
 Ref: projects_submissionreceipt.version_id - projects_submissionversion.id [ delete: restrict ]
+Ref: evaluations_projectevaluator.project_id > projects_project.id [ delete: restrict ]
+Ref: evaluations_projectevaluator.teacher_id > accounts_teacher.user_id [ delete: restrict ]
+Ref: evaluations_projectevaluator.course_id > core_course.id [ delete: restrict ]
 Ref: evaluations_evaluation.project_id > projects_project.id [ delete: restrict ]
 Ref: evaluations_evaluation.stage_id > editions_stage.id [ delete: restrict ]
 Ref: evaluations_evaluation.teacher_id > accounts_teacher.user_id [ delete: restrict ]

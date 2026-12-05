@@ -20,6 +20,7 @@ from apps.evaluations.models import (
     FinalEvaluation,
     FinalForm,
     FinalQuestion,
+    ProjectEvaluator,
     StageScore,
 )
 from apps.projects.factories import ProjectFactory
@@ -41,6 +42,18 @@ class EvaluationFactory(DjangoModelFactory):
             status=EvaluationStatus.FINALIZED,
             finalized_at=factory.LazyFunction(timezone.now),
         )
+
+
+class ProjectEvaluatorFactory(DjangoModelFactory):
+    """Não cria o vínculo professor-curso: passe um professor que já o tenha."""
+
+    class Meta:
+        model = ProjectEvaluator
+
+    project = factory.SubFactory(ProjectFactory)
+    teacher = factory.SubFactory(TeacherFactory)
+    # Curso sempre o do desafio do projeto.
+    course = factory.SelfAttribute("project.challenge.course")
 
 
 class EvaluationItemFactory(DjangoModelFactory):
