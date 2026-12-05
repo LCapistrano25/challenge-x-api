@@ -53,6 +53,7 @@ from apps.evaluations.models import (
 from apps.evaluations.use_cases.apply_zero_for_missing_submission import (
     apply_zero_for_missing_submission,
 )
+from apps.evaluations.use_cases.draw_evaluators import draw_evaluators
 from apps.evaluations.use_cases.recalculate_stage_score import (
     recalculate_stage_score,
 )
@@ -749,6 +750,11 @@ class Seeder:
         )
         return evaluation
 
+    def _assign_evaluators(self, edition) -> None:
+        """Atribui quem avaliou e sorteia o resto, como o comando faria."""
+        # Sorteio com semente própria: não muda o restante da carga.
+        draw_evaluators(edition=edition, rng=random.Random(edition.pk))
+
     def _course_teachers(self, entry: Entry) -> list[Teacher]:
         return self.teachers_by_course[entry.project.challenge.course_id]
 
@@ -796,6 +802,7 @@ class Seeder:
                 )
         compute_awards(actor=self.admin, edition=edition)
         approve_finalists(actor=self.admin, edition=edition)
+        self._assign_evaluators(edition)  # o sorteio só vale em edição publicada
         edition.status = EditionStatus.CLOSED
         edition.closed_at = base + 160 * DAY
         edition.save(update_fields=["status", "closed_at", "updated_at"])
@@ -938,6 +945,7 @@ class Seeder:
         reviewers = self._reviewer_links(edition, 8, scoped=2)
         self._final_form(edition, published=False)
         self._team_activity(edition, base, entries, regular, incomplete)
+        self._assign_evaluators(edition)
 
         leader, member = regular[5].leader, regular[5].members[1]
         self.accounts["Aluno líder de equipe completa"] = leader.user.email
