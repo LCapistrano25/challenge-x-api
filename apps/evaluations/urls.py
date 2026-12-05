@@ -54,6 +54,11 @@ urlpatterns = [
         name="project-scores",
     ),
     path(
+        "projects/<int:project_id>/final-feedback",
+        views.ProjectFinalFeedbackView.as_view(),
+        name="project-final-feedback",
+    ),
+    path(
         "teacher/projects",
         views.TeacherProjectListView.as_view(),
         name="teacher-projects",

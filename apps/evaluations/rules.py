@@ -256,6 +256,12 @@ def ensure_final_evaluation_is_draft(evaluation) -> None:
         raise FinalEvaluationAlreadyFinalized
 
 
+def ensure_final_comment_filled(evaluation) -> None:
+    """Finalizar exige o parecer, que a equipe lê depois da homologação (RF43)."""
+    if not evaluation.comment.strip():
+        raise ValidationError({"comment": "Escreva o parecer final para finalizar."})
+
+
 def ensure_all_questions_answered(evaluation) -> None:
     """Finalizar exige resposta para todas as perguntas do formulário (RF43)."""
     answered = set(evaluation.answers.values_list("question_id", flat=True))

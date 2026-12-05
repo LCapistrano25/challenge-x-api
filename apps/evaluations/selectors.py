@@ -219,6 +219,32 @@ def get_project_scores(project: Project) -> list[dict]:
     return result
 
 
+def list_final_feedback(project: Project, *, with_names: bool) -> list[dict]:
+    """Pareceres finalizados do projeto; o rascunho nunca sai (RF43, RF32).
+
+    Sem nomes é a leitura da equipe, que só vê depois do resultado homologado.
+    """
+    result = getattr(project, "result", None)
+    if not with_names and (result is None or result.approved_at is None):
+        return []
+    evaluations = (
+        FinalEvaluation.objects.filter(
+            project=project, status=FinalEvaluationStatus.EVALUATED
+        )
+        .exclude(comment="")
+        .select_related("reviewer__user")
+        .order_by("finalized_at", "pk")
+    )
+    return [
+        {
+            "comment": e.comment,
+            "finalized_at": e.finalized_at,
+            "reviewer_name": e.reviewer.user.name if with_names else None,
+        }
+        for e in evaluations
+    ]
+
+
 def list_finalists(
     *,
     reviewer: ExternalReviewer,

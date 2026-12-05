@@ -702,6 +702,15 @@ Admin (rotas novas; edição encerrada responde 409 `edition_closed`, inclusive 
 
 ---
 
+## 27. Parecer final obrigatório e visível à equipe
+
+- `PUT /api/evaluator/finalists/{project_id}/final-evaluation` com `status: "EVALUATED"` e `comment` vazio, só com espaços ou nulo: 400 `validation_error` em `comment`. O rascunho (`PENDING`) continua salvando sem parecer. Rótulo "Parecer final *" e envio bloqueado vazio.
+- Rota nova `GET /api/projects/{project_id}/final-feedback` (lista de `FinalFeedback`, sem paginação): `comment`, `finalized_at` e `reviewer_name`.
+- Aluno integrante ativo: lista vazia até a homologação; depois, os pareceres com `reviewer_name` nulo. Admin: sempre, com o nome. Professor, outro aluno e avaliador externo: 403. Não há versão pública.
+- Tela de notas: "Parecer final da banca", sem nome, e nada quando a lista vier vazia. Avaliações antigas sem parecer não aparecem.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -730,6 +739,7 @@ Admin (rotas novas; edição encerrada responde 409 `edition_closed`, inclusive 
 - [ ] Opção "Coordenador" por curso no cadastro do professor (item 24)
 - [ ] Botões de decidir só com `can_decide`, aviso do coordenador e `not_course_coordinator` (item 25)
 - [ ] Lista do professor só com os atribuídos, tratar `teacher_not_assigned` e criar a tela "Avaliadores dos projetos" no admin (item 26)
+- [ ] Parecer final obrigatório ao finalizar e visível nas notas da equipe e no admin (item 27)
 
 ## Pontos em aberto (confirmar com o backend)
 

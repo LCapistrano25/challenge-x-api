@@ -6192,7 +6192,7 @@ paths:
 
         **Regras de negócio:**
         - SCORE exige value entre 0 e max_score; CONCEPT e TEXT exigem text.
-        - EVALUATED exige resposta para todas as perguntas e torna a avaliação imutável.
+        - EVALUATED exige resposta para todas as perguntas e o parecer (comment) preenchido, e torna a avaliação imutável.
         - Notas alimentam apenas a premiação; não alteram a nota acadêmica.
 
         **Pendências relacionadas (api-pendencias.md):** P-30
@@ -7113,6 +7113,55 @@ paths:
                     verification_code: 3f2b8c1e9a7d4f60b5c2e1d0a9f8b7c6
                     file_url: null
                     generated_at: '2026-10-22T16:00:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/projects/{project_id}/final-feedback:
+    get:
+      tags:
+      - evaluations
+      operationId: evaluationsListFinalFeedback
+      summary: Pareceres finais do projeto
+      description: |-
+        Pareceres das avaliações finais já finalizadas, da mais antiga para a mais nova.
+
+        **Requisitos:** RF32, RF43
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** STUDENT, ADMIN
+
+        **Autorização adicional:** STUDENT: integrante ativo da equipe. ADMIN: qualquer.
+
+        **Regras de negócio:**
+        - A equipe recebe a lista vazia até o resultado ser homologado; depois, os pareceres com reviewer_name nulo.
+        - O ADMIN lê a qualquer momento depois de finalizada, com o nome do avaliador.
+        - Rascunho e avaliação antiga sem parecer não aparecem. Nunca é público.
+      x-status: confirmed
+      x-requirements:
+      - RF32
+      - RF43
+      x-roles:
+      - STUDENT
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FinalFeedback'
+              example:
+              - comment: Projeto consistente e bem apresentado.
+                finalized_at: '2026-10-22T16:00:00Z'
+                reviewer_name: Ana Ribeiro
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -15297,6 +15346,31 @@ components:
       - project
       - form
       - evaluation
+    FinalFeedback:
+      type: object
+      description: Parecer final de um avaliador externo (RF43).
+      properties:
+        comment:
+          type: string
+          minLength: 1
+          examples:
+          - Projeto consistente e bem apresentado.
+        finalized_at:
+          type: string
+          format: date-time
+          examples:
+          - '2026-10-22T16:00:00Z'
+        reviewer_name:
+          type:
+          - string
+          - 'null'
+          description: 'Nome do avaliador externo: só para o ADMIN; sempre nulo para a equipe.'
+          examples:
+          - Ana Ribeiro
+      required:
+      - comment
+      - finalized_at
+      - reviewer_name
     FinalAnswerWrite:
       type: object
       properties:
@@ -15337,6 +15411,7 @@ components:
           type:
           - string
           - 'null'
+          description: 'Parecer final: obrigatório para EVALUATED; o rascunho pode ficar sem.'
           examples:
           - Apresentação objetiva.
         answers:
