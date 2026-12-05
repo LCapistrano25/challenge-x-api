@@ -209,6 +209,28 @@ CANVAS_TEXTS = {
         "Sensores, conectividade e suporte técnico.",
         "Divulgação e produção de conteúdo.",
     ),
+    # Canvas de 6 blocos.
+    "target_audience": (
+        "Moradores atendidos pelo projeto {p} que têm pouco acesso a serviços.",
+        "Pequenos produtores e cooperativas da região que hoje não usam tecnologia.",
+        "Escolas públicas e famílias de baixa renda do município.",
+        "Idosos e cuidadores que dependem de atendimento contínuo.",
+    ),
+    "channels_relationships": (
+        "Aplicativo para celular, com suporte por mensagem às comunidades.",
+        "Oficinas nas escolas e visitas periódicas para ouvir sugestões.",
+        "Site responsivo e comunidade de usuários que compartilha resultados.",
+    ),
+    "key_activities_resources": (
+        "Manter a plataforma com a equipe dos cursos e mentoria dos professores.",
+        "Coletar dados em campo com sensores de baixo custo e voluntários.",
+        "Capacitar usuários usando o aplicativo desenvolvido pela equipe.",
+    ),
+    "costs_sustainability": (
+        "Hospedagem e deslocamento, pagos por convênio com a prefeitura.",
+        "Material das oficinas, coberto por patrocínio de empresas locais.",
+        "Suporte técnico, mantido por assinatura de instituições.",
+    ),
 }  # fmt: skip
 SWOT_TEXTS = {
     "strengths": (
