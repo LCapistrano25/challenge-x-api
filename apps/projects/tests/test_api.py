@@ -33,6 +33,7 @@ from apps.projects.factories import (
 from apps.projects.files import get_delivery_storage
 from apps.projects.models import DeadlineExtension
 from apps.projects.tests.conftest import stored_keys, valid_canvas
+from apps.projects.use_cases.invalidate_challenge import invalidate_challenge
 from apps.teams.enums import MemberRole
 from apps.teams.factories import TeamFactory, TeamMemberFactory
 
@@ -386,6 +387,11 @@ def test_campo_omitido_ou_so_com_espacos_fica_vazio(team, leader, project):
         ("reference_url", "javascript:alert(1)"),
         ("reference_url", "ftp://example.com/a"),
         ("reference_url", "https://example.com/" + "x" * 1000),
+        ("reference_url", "ftps://example.com/a"),
+        ("reference_url", "data:text/html,oi"),
+        ("reference_url", "example.com/repo"),
+        ("advisor_email", "a" * 64 + "@" + "b" * 63 + ("." + "c" * 63) * 2 + ".com"),
+        ("problem", None),
     ],
 )
 def test_campo_descritivo_invalido(team, leader, project, field, value):
@@ -394,6 +400,68 @@ def test_campo_descritivo_invalido(team, leader, project, field, value):
     )
     assert response.status_code == 400
     assert field in response.data["error"]["details"]
+
+
+def test_campos_descritivos_no_limite_sem_contar_os_espacos(team, leader, project):
+    url_no_limite = "https://example.com/".ljust(1000, "x")
+    limits = {
+        "problem": "á" * 1000,
+        "methodology": "x" * 1000,
+        "target_audience": "x" * 200,
+        "location": "x" * 200,
+        "advisor_name": "x" * 150,
+        "reference_url": url_no_limite,
+    }
+    body = {key: f"  {value}  " for key, value in limits.items()}
+
+    response = client_for(leader).put(
+        url(team, "/details"), {**DETAILS, **body}, format="json"
+    )
+
+    assert response.status_code == 200
+    project.refresh_from_db()
+    assert {key: getattr(project, key) for key in limits} == limits
+
+
+def test_envio_recusado_nao_apaga_o_que_estava_salvo(team, leader, project):
+    client = client_for(leader)
+    client.put(url(team, "/details"), {**DETAILS, **EXTRAS}, format="json")
+
+    response = client.put(
+        url(team, "/details"),
+        {**DETAILS, "reference_url": "javascript:alert(1)"},
+        format="json",
+    )
+
+    assert response.status_code == 400
+    project.refresh_from_db()
+    assert {key: getattr(project, key) for key in EXTRAS} == EXTRAS
+
+
+def test_lider_de_outra_equipe_nao_grava_os_campos(team, project):
+    outro = TeamFactory(edition=team.edition).members.get(role=MemberRole.LEADER)
+
+    response = client_for(outro.student.user).put(
+        url(team, "/details"), {**DETAILS, **EXTRAS}, format="json"
+    )
+
+    assert response.status_code == 403
+    project.refresh_from_db()
+    assert {getattr(project, key) for key in EXTRAS} == {""}
+
+
+def test_integrante_consulta_os_campos_e_perder_o_desafio_nao_apaga(
+    team, leader, member, project
+):
+    client_for(leader).put(url(team, "/details"), {**DETAILS, **EXTRAS}, format="json")
+    project.refresh_from_db()
+
+    invalidate_challenge(project=project)
+    response = client_for(member).get(url(team))
+
+    assert response.status_code == 200
+    assert response.data["challenge"] is None
+    assert {key: response.data[key] for key in EXTRAS} == EXTRAS
 
 
 @pytest.mark.parametrize(

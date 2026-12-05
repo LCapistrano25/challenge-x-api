@@ -314,3 +314,35 @@ def test_detalhe_publico_traz_os_campos_sem_o_email(api_client):
     assert "carla@example.com" not in str(detail)
     assert mismatches(listed, schema("PublicProject")) == []
     assert "problem" not in listed
+
+
+@pytest.mark.parametrize("status", [EditionStatus.SETUP, EditionStatus.CLOSED])
+def test_detalhe_com_os_campos_fica_fechado_sem_publicacao(api_client, status):
+    # Em configuração, ou encerrada sem resultado homologado (P-28).
+    edition = (
+        closed_edition()
+        if status == EditionStatus.CLOSED
+        else EditionFactory(status=status)
+    )
+    project = ProjectFactory(team__edition=edition, problem="Falta de água.")
+
+    response = api_client.get(f"/api/public/projects/{project.id}")
+
+    assert response.status_code == 404
+    assert "Falta de água" not in response.content.decode()
+
+
+def test_detalhe_de_edicao_encerrada_homologada_traz_os_campos(api_client):
+    result = ProjectResultFactory(
+        project__team__edition=closed_edition(),
+        project__problem="Falta de água.",
+        project__advisor_email="carla@example.com",
+        approved_at=timezone.now(),
+    )
+
+    response = api_client.get(f"/api/public/projects/{result.project_id}")
+
+    assert response.status_code == 200
+    assert mismatches(response.json(), schema("PublicProjectDetail")) == []
+    assert response.json()["problem"] == "Falta de água."
+    assert "carla@example.com" not in response.content.decode()
