@@ -591,6 +591,17 @@ def test_declaracao_registrada_nao_muda_com_outro_lider(team, leader, member, pr
         assert project.declaration_accepted_by == leader
 
 
+def test_envio_recusado_depois_da_declaracao_nao_registra(team, leader, project):
+    ProjectFactory(team=TeamFactory(edition=team.edition), title="Água limpa")
+
+    response = client_for(leader).put(url(team, "/details"), DETAILS, format="json")
+
+    assert response.status_code == 409
+    project.refresh_from_db()
+    assert project.declaration_accepted_at is None
+    assert project.declaration_accepted_by is None
+
+
 def test_quem_nao_e_lider_nao_registra_a_declaracao(team, member, project):
     response = client_for(member).put(url(team, "/details"), DETAILS, format="json")
 
