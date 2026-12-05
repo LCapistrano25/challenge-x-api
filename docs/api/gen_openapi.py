@@ -630,11 +630,12 @@ SC["Project"] = obj({
     "advisor_email": STR("E-mail da orientação; em branco se não informado.", ex="carla.mendes@catolica-to.edu.br"),
     "reference_url": STR("Link http ou https; em branco se não informado.", ex="https://example.com/repositorio"),
     "declaration_accepted_at": nul(DT("Quando a liderança aceitou a declaração do projeto; nulo enquanto não houver registro (#418).")),
+    "details_editable_until": nul(DT("Até quando a liderança pode editar título, resumo, objetivo e dados descritivos; nulo quando fechado. Desafio e categoria seguem o prazo de formação.")),
     "status": ref("ProjectStatus"),
     "courses": arr(ref("CourseSummary"), description="Cursos participantes (derivados dos integrantes ativos)."),
     "created_at": DT(), "updated_at": DT(),
 }, ["id", "team_id", "edition_id", "challenge", "category", "title", "summary", "objective", "problem", "methodology",
-    "target_audience", "location", "advisor_name", "advisor_email", "reference_url", "declaration_accepted_at", "status", "courses",
+    "target_audience", "location", "advisor_name", "advisor_email", "reference_url", "declaration_accepted_at", "details_editable_until", "status", "courses",
     "created_at", "updated_at"])
 SC["ChallengeSelection"] = obj({"challenge_id": INT(ex=15)}, ["challenge_id"], strict=True)
 SC["CategorySelection"] = obj({"category_id": INT(ex=2)}, ["category_id"], strict=True)
@@ -1376,13 +1377,15 @@ op("put", "/api/teams/{team_id}/project/category", "projectsSelectCategory", "pr
 op("put", "/api/teams/{team_id}/project/details", "projectsSaveProjectDetails", "projects", "Cadastrar ou atualizar os dados do projeto", ["RF30"], ["STUDENT"],
    "Grava título, resumo, objetivo e os dados descritivos do projeto; serve para cadastrar e para atualizar. Exige desafio já escolhido.",
    params=["TeamId"], body=ref("ProjectDetailsWrite"), ok=ref("Project"), errs=["404"], authz=LEADER + " Erro 403: not_team_leader.",
-   rules=["Somente durante a formação; depois os dados ficam congelados (409 formation_closed).",
+   rules=["Com a formação aberta e, depois dela, até o último prazo de entrega da equipe (com prorrogação), só em edição publicada; antes da formação ou depois desse prazo: 409 project_editing_closed. Desafio e categoria seguem presos à formação.",
+          "Equipe desclassificada não edita (409 team_disqualified).",
           "O desafio deve ter sido escolhido antes (409 challenge_not_selected).",
           "Título único na edição, ignorando maiúsculas/minúsculas e espaços extras.",
           "Campo opcional omitido fica em branco.",
           "Enquanto declaration_accepted_at for nulo, exige accept_declaration=true (400 validation_error em accept_declaration, sem gravar nada); grava data, hora e quem marcou.",
           "Com a declaração registrada, accept_declaration é ignorado e o registro não muda, mesmo com outra liderança."],
-   conflicts=[FORM_CLOSED, ("challenge_not_selected", "Escolha o desafio antes de cadastrar os dados do projeto."),
+   conflicts=[("project_editing_closed", "O prazo para editar o projeto está encerrado."), ("team_disqualified", "A equipe está desclassificada."),
+              ("challenge_not_selected", "Escolha o desafio antes de cadastrar os dados do projeto."),
               ("project_title_taken", "Já existe projeto com título equivalente nesta edição.")])
 op("get", "/api/projects/{project_id}/deliverables", "projectsListDeliverables", "projects", "Consultar entregas do projeto por etapa", ["RF31", "RF38"],
    ["STUDENT", "TEACHER", "ADMIN"], "Retorna, por etapa com campos de entrega, os campos exigidos, o status e o histórico de versões.",

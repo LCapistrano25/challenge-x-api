@@ -10,9 +10,10 @@ from apps.projects.models import Project
 from apps.projects.rules import (
     ensure_actor_is_team_leader,
     ensure_declaration_is_accepted,
-    ensure_formation_period_is_open,
+    ensure_project_details_editable,
     ensure_project_has_challenge,
     ensure_project_title_is_free,
+    ensure_team_not_disqualified,
 )
 from apps.teams.models import Team
 
@@ -40,8 +41,9 @@ def save_project_details(
     Campo opcional omitido fica vazio. A declaração é registrada no primeiro envio
     com accept_declaration; depois disso o registro não muda (#418).
 
-    Levanta NotTeamLeader se o actor não for o líder ativo, FormationClosed fora
-    do prazo de formação, ChallengeNotSelected se a equipe ainda não escolheu o
+    Levanta NotTeamLeader se o actor não for o líder ativo, TeamDisqualified se a
+    equipe estiver desclassificada, ProjectEditingClosed antes da formação ou depois
+    do último prazo de entrega, ChallengeNotSelected se a equipe ainda não escolheu o
     desafio, ValidationError se título ou resumo ficarem em branco ou se faltar a
     declaração e ProjectTitleTaken se outro projeto da edição já tem o título.
     """
@@ -49,11 +51,12 @@ def save_project_details(
     team = Team.objects.select_for_update().select_related("edition").get(pk=team.pk)
 
     ensure_actor_is_team_leader(team, actor)
-    ensure_formation_period_is_open(team)
+    ensure_team_not_disqualified(team)
 
     project = Project.objects.filter(team=team).first()
     if project is None:
         raise ChallengeNotSelected()
+    ensure_project_details_editable(project)
     ensure_project_has_challenge(project)
 
     title = " ".join(title.split())

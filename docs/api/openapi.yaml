@@ -6452,6 +6452,7 @@ paths:
                   advisor_email: carla.mendes@catolica-to.edu.br
                   reference_url: https://example.com/repositorio
                   declaration_accepted_at: '2026-10-22T16:00:00Z'
+                  details_editable_until: '2026-10-22T16:00:00Z'
                   status: IN_PROGRESS
                   courses:
                   - id: 1
@@ -9231,6 +9232,7 @@ paths:
                 advisor_email: carla.mendes@catolica-to.edu.br
                 reference_url: https://example.com/repositorio
                 declaration_accepted_at: '2026-10-22T16:00:00Z'
+                details_editable_until: '2026-10-22T16:00:00Z'
                 status: IN_PROGRESS
                 courses:
                 - id: 1
@@ -9316,6 +9318,7 @@ paths:
                 advisor_email: carla.mendes@catolica-to.edu.br
                 reference_url: https://example.com/repositorio
                 declaration_accepted_at: '2026-10-22T16:00:00Z'
+                details_editable_until: '2026-10-22T16:00:00Z'
                 status: IN_PROGRESS
                 courses:
                 - id: 1
@@ -9422,6 +9425,7 @@ paths:
                 advisor_email: carla.mendes@catolica-to.edu.br
                 reference_url: https://example.com/repositorio
                 declaration_accepted_at: '2026-10-22T16:00:00Z'
+                details_editable_until: '2026-10-22T16:00:00Z'
                 status: IN_PROGRESS
                 courses:
                 - id: 1
@@ -9468,7 +9472,8 @@ paths:
         **Autorização adicional:** O usuário deve ser o LEADER ativo da equipe. Erro 403: not_team_leader.
 
         **Regras de negócio:**
-        - Somente durante a formação; depois os dados ficam congelados (409 formation_closed).
+        - Com a formação aberta e, depois dela, até o último prazo de entrega da equipe (com prorrogação), só em edição publicada; antes da formação ou depois desse prazo: 409 project_editing_closed. Desafio e categoria seguem presos à formação.
+        - Equipe desclassificada não edita (409 team_disqualified).
         - O desafio deve ter sido escolhido antes (409 challenge_not_selected).
         - Título único na edição, ignorando maiúsculas/minúsculas e espaços extras.
         - Campo opcional omitido fica em branco.
@@ -9534,6 +9539,7 @@ paths:
                 advisor_email: carla.mendes@catolica-to.edu.br
                 reference_url: https://example.com/repositorio
                 declaration_accepted_at: '2026-10-22T16:00:00Z'
+                details_editable_until: '2026-10-22T16:00:00Z'
                 status: IN_PROGRESS
                 courses:
                 - id: 1
@@ -9555,12 +9561,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
               examples:
-                formation_closed:
-                  summary: O prazo de formação de equipes está encerrado.
+                project_editing_closed:
+                  summary: O prazo para editar o projeto está encerrado.
                   value:
                     error:
-                      code: formation_closed
-                      message: O prazo de formação de equipes está encerrado.
+                      code: project_editing_closed
+                      message: O prazo para editar o projeto está encerrado.
+                      details: null
+                team_disqualified:
+                  summary: A equipe está desclassificada.
+                  value:
+                    error:
+                      code: team_disqualified
+                      message: A equipe está desclassificada.
                       details: null
                 challenge_not_selected:
                   summary: Escolha o desafio antes de cadastrar os dados do projeto.
@@ -13505,6 +13518,15 @@ components:
           format: date-time
           examples:
           - '2026-10-22T16:00:00Z'
+        details_editable_until:
+          type:
+          - string
+          - 'null'
+          description: Até quando a liderança pode editar título, resumo, objetivo e dados descritivos; nulo quando fechado.
+            Desafio e categoria seguem o prazo de formação.
+          format: date-time
+          examples:
+          - '2026-10-22T16:00:00Z'
         status:
           $ref: '#/components/schemas/ProjectStatus'
         courses:
@@ -13539,6 +13561,7 @@ components:
       - advisor_email
       - reference_url
       - declaration_accepted_at
+      - details_editable_until
       - status
       - courses
       - created_at

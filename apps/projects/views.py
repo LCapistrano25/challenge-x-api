@@ -71,7 +71,7 @@ class TeamProjectView(APIView):
         ensure_actor_can_view_project(team, request.user)
         project = (
             Project.objects.select_related(
-                "team", "challenge__course", "challenge__sdg", "category"
+                "team__edition", "challenge__course", "challenge__sdg", "category"
             )
             .filter(team=team)
             .first()
