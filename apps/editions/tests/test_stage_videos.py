@@ -81,6 +81,14 @@ INVALID = [
     [{**VIDEO, "title": 5}],
     [{**VIDEO, "url": "javascript:alert(1)"}],
     [{**VIDEO, "url": "ftp://x"}],
+    [{**VIDEO, "url": "JavaScript:alert(1)"}],
+    [{**VIDEO, "url": "data:text/html,<script>alert(1)</script>"}],
+    [{**VIDEO, "url": "//exemplo.com/video"}],
+    [{**VIDEO, "url": "https://exemplo.com/a b"}],
+    [{**VIDEO, "url": ""}],
+    [{**VIDEO, "url": None}],
+    [{**VIDEO, "title": None}],
+    [VIDEO, {**VIDEO, "url": "javascript:alert(1)"}],
     [{**VIDEO, "url": "https://exemplo.com/" + "a" * 481}],
     [{**VIDEO, "extra": "x"}],
     [{"title": "Sem link"}],
@@ -103,7 +111,7 @@ def test_entrada_invalida_da_400_e_nada_muda(admin_client, videos):
     assert stage.videos == [VIDEO]
 
 
-@pytest.mark.parametrize("body", [{}, {"videos": [], "name": "x"}])
+@pytest.mark.parametrize("body", [{}, {"videos": [], "name": "x"}, [VIDEO], "x"])
 def test_corpo_sem_lista_ou_com_campo_extra_da_400(admin_client, body):
     stage = StageFactory()
     assert admin_client.put(url(stage), body, format="json").status_code == 400
