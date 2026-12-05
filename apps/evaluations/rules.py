@@ -11,6 +11,7 @@ from apps.evaluations.exceptions import (
     FinalFormHasAnswers,
     FinalFormNotPublished,
     FinalistNotFound,
+    PointsOutOfRange,
     TeacherNotInCourse,
 )
 from apps.teams.enums import TeamStatus
@@ -29,10 +30,25 @@ def ensure_item_within_criterion(item) -> None:
     """Critério da etapa avaliada e pontos entre 0 e o máximo do critério (RF38)."""
     if item.stage_criterion.stage_id != item.evaluation.stage_id:
         raise ValidationError({"stage_criterion": "O critério é de outra etapa."})
-    if item.points is not None and item.points > item.stage_criterion.max_score:
+    if is_above_criterion_max(item):
         raise ValidationError(
             {"points": f"Máximo do critério: {item.stage_criterion.max_score}."}
         )
+
+
+def is_above_criterion_max(item) -> bool:
+    """Os pontos do item passam do máximo do critério (RF38)."""
+    return item.points is not None and item.points > item.stage_criterion.max_score
+
+
+def ensure_points_within_range(item) -> None:
+    """Na avaliação do professor, nota alta tem o código do contrato (RF38).
+
+    Critério de outra etapa fica com ensure_item_within_criterion, no clean().
+    """
+    same_stage = item.stage_criterion.stage_id == item.evaluation.stage_id
+    if same_stage and is_above_criterion_max(item):
+        raise PointsOutOfRange(item.stage_criterion.max_score)
 
 
 def ensure_rectification_within_criterion(rectification) -> None:

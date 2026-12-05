@@ -16,7 +16,7 @@ from apps.accounts.factories import (
 from apps.editions.enums import EditionStatus
 from apps.editions.factories import StageCriterionFactory, StageFactory
 from apps.evaluations.enums import EvaluationStatus
-from apps.evaluations.models import Evaluation
+from apps.evaluations.models import Evaluation, StageScore
 from apps.projects.factories import (
     DeadlineExtensionFactory,
     ProjectFactory,
@@ -177,11 +177,37 @@ def test_put_de_professor_de_outro_curso_e_403(ctx):
     assert not Evaluation.objects.exists()
 
 
-def test_put_com_pontos_acima_do_maximo_e_400(ctx):
-    response = client_for(ctx.user).put(ctx.url, corpo(ctx, p1="1.51"), format="json")
+@pytest.mark.parametrize("status", ["DRAFT", "FINALIZED"])
+def test_put_com_pontos_acima_do_maximo_e_400(ctx, status):
+    client = client_for(ctx.user)
+    client.put(ctx.url, corpo(ctx), format="json")
+    body = corpo(ctx, status=status, p1="1.00", p2="1.51")
+    body["comment"] = "Não pode ser gravado."
+
+    response = client.put(ctx.url, body, format="json")
+
+    assert response.status_code == 400
+    assert response.json()["error"] == {
+        "code": "points_out_of_range",
+        "message": "Máximo do critério: 1.50.",
+        "details": {"points": ["Máximo do critério: 1.50."]},
+    }
+    # O rascunho anterior fica como estava, e nada é finalizado.
+    evaluation = Evaluation.objects.get()
+    assert evaluation.status == EvaluationStatus.DRAFT
+    assert evaluation.comment == "Detalhar custos."
+    assert list(
+        evaluation.items.order_by("stage_criterion_id").values_list("points", flat=True)
+    ) == [Decimal("1.25"), Decimal("1.50")]
+    assert not StageScore.objects.exists()
+
+
+def test_put_com_pontos_negativos_continua_validation_error(ctx):
+    response = client_for(ctx.user).put(ctx.url, corpo(ctx, p1="-0.10"), format="json")
 
     assert response.status_code == 400
     assert error_code(response) == "validation_error"
+    assert not Evaluation.objects.exists()
 
 
 def test_put_sem_status_e_400(ctx):

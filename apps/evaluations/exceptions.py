@@ -9,6 +9,18 @@ class TeacherNotInCourse(BusinessRuleViolation):
     http_status = HTTPStatus.FORBIDDEN
 
 
+class PointsOutOfRange(BusinessRuleViolation):
+    """Nota acima do máximo do critério, com o limite no campo (RF38)."""
+
+    code = "points_out_of_range"
+    http_status = HTTPStatus.BAD_REQUEST
+
+    def __init__(self, max_score):
+        message = f"Máximo do critério: {max_score}."
+        super().__init__(message)
+        self.details = {"points": [message]}
+
+
 class FinalFormHasAnswers(BusinessRuleViolation):
     code = "final_form_has_answers"
     default_message = "O formulário já possui respostas e não pode ser alterado."
