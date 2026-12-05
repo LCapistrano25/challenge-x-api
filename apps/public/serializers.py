@@ -36,6 +36,7 @@ class StageScheduleSerializer(serializers.Serializer):
         max_digits=4, decimal_places=2, allow_null=True
     )
     phase_status = serializers.SerializerMethodField()
+    videos = serializers.JSONField()
 
     def get_phase_status(self, stage):
         return get_phase_status(stage)

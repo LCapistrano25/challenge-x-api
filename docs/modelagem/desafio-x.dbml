@@ -226,6 +226,7 @@ Table editions_stage [headercolor: #8a5a00] {
 	scored boolean [ not null, default: true ]
 	max_score numeric(4,2)
 	min_evaluations smallint [ not null, default: 1 ]
+	videos jsonb [ not null, note: 'vídeos de orientação (padrão: list)' ]
 
 	indexes {
 		(edition_id, "order") [ unique, name: 'unique_stage_order_per_edition' ]

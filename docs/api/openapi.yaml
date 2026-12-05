@@ -2656,6 +2656,9 @@ paths:
                   required: true
                   formats: pdf
                   max_size_mb: 10
+                videos:
+                - title: Como montar o pitch
+                  url: https://www.youtube.com/watch?v=exemplo
                 created_at: '2026-10-22T16:00:00Z'
                 updated_at: '2026-10-22T16:00:00Z'
         '401':
@@ -2749,6 +2752,9 @@ paths:
                   required: true
                   formats: pdf
                   max_size_mb: 10
+                videos:
+                - title: Como montar o pitch
+                  url: https://www.youtube.com/watch?v=exemplo
                 created_at: '2026-10-22T16:00:00Z'
                 updated_at: '2026-10-22T16:00:00Z'
         '400':
@@ -3650,6 +3656,9 @@ paths:
                   required: true
                   formats: pdf
                   max_size_mb: 10
+                videos:
+                - title: Como montar o pitch
+                  url: https://www.youtube.com/watch?v=exemplo
                 created_at: '2026-10-22T16:00:00Z'
                 updated_at: '2026-10-22T16:00:00Z'
         '401':
@@ -3737,6 +3746,9 @@ paths:
                   required: true
                   formats: pdf
                   max_size_mb: 10
+                videos:
+                - title: Como montar o pitch
+                  url: https://www.youtube.com/watch?v=exemplo
                 created_at: '2026-10-22T16:00:00Z'
                 updated_at: '2026-10-22T16:00:00Z'
         '400':
@@ -4039,6 +4051,96 @@ paths:
                     error:
                       code: stage_deadline_closed
                       message: O prazo da etapa já venceu e não pode ser adiado.
+                      details: null
+  /api/admin/stages/{stage_id}/videos:
+    put:
+      tags:
+      - editions
+      operationId: editionsSetStageVideos
+      summary: Definir os vídeos de orientação da etapa
+      description: |-
+        Substitui a lista de vídeos de orientação que o aluno vê na etapa.
+
+        **Requisitos:** RF07
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Vale em edição em configuração ou publicada; encerrada recusa (409 edition_closed).
+        - Até 10 vídeos; título obrigatório (150) e link http ou https (500).
+        - A lista enviada substitui a anterior; [] remove todos. O PATCH da etapa não altera nem aceita videos.
+      x-status: confirmed
+      x-requirements:
+      - RF07
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/StageId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StageVideosUpdate'
+            example:
+              videos:
+              - title: Como montar o pitch
+                url: https://www.youtube.com/watch?v=exemplo
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stage'
+              example:
+                id: 7
+                edition_id: 3
+                order: 3
+                name: Entrega Preliminar
+                description: Vídeo de 2 a 5 minutos mostrando o protótipo.
+                kind: FORMATION
+                starts_at: '2026-04-01T00:00:00Z'
+                ends_at: '2026-04-20T23:59:00Z'
+                evaluation_ends_at: '2026-04-27T23:59:00Z'
+                scored: true
+                max_score: '3.00'
+                min_evaluations: 2
+                submission_fields:
+                - id: 31
+                  kind: LINK
+                  label: Relatório técnico (PDF)
+                  required: true
+                  formats: pdf
+                  max_size_mb: 10
+                videos:
+                - title: Como montar o pitch
+                  url: https://www.youtube.com/watch?v=exemplo
+                created_at: '2026-10-22T16:00:00Z'
+                updated_at: '2026-10-22T16:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito com uma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                edition_closed:
+                  summary: A edição está encerrada e não pode ser alterada.
+                  value:
+                    error:
+                      code: edition_closed
+                      message: A edição está encerrada e não pode ser alterada.
                       details: null
   /api/admin/students:
     get:
@@ -6369,6 +6471,9 @@ paths:
                     scored: true
                     max_score: '3.00'
                     phase_status: UPCOMING
+                    videos:
+                    - title: Como montar o pitch
+                      url: https://www.youtube.com/watch?v=exemplo
                   deliverable_status: NOT_SUBMITTED
                   team_ends_at: '2026-04-22T23:59:00Z'
                   score:
@@ -6733,6 +6838,9 @@ paths:
                   scored: true
                   max_score: '3.00'
                   phase_status: UPCOMING
+                  videos:
+                  - title: Como montar o pitch
+                    url: https://www.youtube.com/watch?v=exemplo
                 fields:
                 - id: 31
                   kind: LINK
@@ -7270,6 +7378,9 @@ paths:
                   scored: true
                   max_score: '3.00'
                   phase_status: UPCOMING
+                  videos:
+                  - title: Como montar o pitch
+                    url: https://www.youtube.com/watch?v=exemplo
                 sdgs:
                 - id: 9
                   number: 9
@@ -11760,6 +11871,38 @@ components:
       required:
       - kind
       additionalProperties: false
+    StageVideo:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 150
+          examples:
+          - Como montar o pitch
+        url:
+          type: string
+          description: Link http ou https.
+          format: uri
+          maxLength: 500
+          examples:
+          - https://www.youtube.com/watch?v=exemplo
+      required:
+      - title
+      - url
+      additionalProperties: false
+    StageVideosUpdate:
+      type: object
+      properties:
+        videos:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageVideo'
+          maxItems: 10
+          description: Lista completa; vazia remove todos.
+      required:
+      - videos
+      additionalProperties: false
     Stage:
       type: object
       properties:
@@ -11825,6 +11968,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DeliverableField'
+        videos:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageVideo'
+          description: Orientações em vídeo; vazia quando não há.
         created_at:
           type: string
           format: date-time
@@ -11849,6 +11997,7 @@ components:
       - max_score
       - min_evaluations
       - submission_fields
+      - videos
       - created_at
       - updated_at
     StageCreate:
@@ -12401,6 +12550,11 @@ components:
           - '3.00'
         phase_status:
           $ref: '#/components/schemas/PhaseStatus'
+        videos:
+          type: array
+          items:
+            $ref: '#/components/schemas/StageVideo'
+          description: Orientações em vídeo; vazia quando não há.
       required:
       - id
       - order
@@ -12413,6 +12567,7 @@ components:
       - scored
       - max_score
       - phase_status
+      - videos
     PublicChallenge:
       type: object
       properties:

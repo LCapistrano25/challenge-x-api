@@ -626,6 +626,16 @@ Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3
 
 ---
 
+## 20. Vídeos de orientação por etapa
+
+- `Stage` (admin) e `StageSchedule` (cronograma público, entregas do projeto e painel do aluno) ganham `videos`: lista de `{title, url}`, vazia quando não há. Campo obrigatório no schema: atualize tipos e mocks.
+- Nova rota `PUT /api/admin/stages/{stage_id}/videos` com `{"videos": [{title, url}]}` → 200 `Stage`. Substitui a lista inteira; `[]` limpa. Só admin; vale em configuração e publicada; encerrada: 409 `edition_closed`.
+- Até 10 itens; `title` obrigatório (150); `url` `http`/`https` (500). Erro: 400 `validation_error` em `details.videos`. Mais de 10, título longo e link inválido vêm como lista de mensagens; título em branco, campo ausente ou extra vêm por item (`details.videos["0"].title`).
+- `POST` e `PATCH` da etapa recusam `videos` (400): o formulário da etapa não deve enviá-lo.
+- No front, só renderize link `http`/`https`.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -647,6 +657,7 @@ Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3
 - [ ] Enviar, recarregar e mostrar os campos descritivos do projeto (item 16)
 - [ ] Enviar `accepted_terms_version` no cadastro e criar a tela de aceite para `terms_pending` (item 17)
 - [ ] Enviar `accept_declaration` enquanto `declaration_accepted_at` for nulo (item 18)
+- [ ] Mostrar os vídeos da etapa e criar o bloco de cadastro no admin (item 20)
 
 ## Pontos em aberto (confirmar com o backend)
 

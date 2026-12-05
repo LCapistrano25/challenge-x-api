@@ -349,6 +349,7 @@ class StageSerializer(serializers.ModelSerializer):
             "max_score",
             "min_evaluations",
             "submission_fields",
+            "videos",
             "created_at",
             "updated_at",
         ]
@@ -447,6 +448,18 @@ class StageWriteSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
         if self.partial and not attrs:
             raise serializers.ValidationError("Informe ao menos um campo.")
         return attrs
+
+
+class StageVideoSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    # Tamanho, quantidade e esquema do link ficam na regra, que o admin também usa.
+    title = StrictCharField()
+    url = StrictCharField()
+
+
+class StageVideosUpdateSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    """Lista completa de vídeos da etapa (StageVideosUpdate)."""
+
+    videos = StageVideoSerializer(many=True)
 
 
 class StageDeadlineExtensionWriteSerializer(

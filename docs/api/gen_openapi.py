@@ -381,14 +381,20 @@ SC["DeliverableFieldWrite"] = obj({
     "kind": ref("FieldType"), "label": STR(ex="Relatório técnico (PDF)", maxLength=150), "required": BOOL(ex=True, default=True),
     "formats": nul(STR(ex="pdf", maxLength=200)), "max_size_mb": nul(INT(ex=10, minimum=1)),
 }, ["kind"], strict=True)
+SC["StageVideo"] = obj({
+    "title": STR(ex="Como montar o pitch", minLength=1, maxLength=150),
+    "url": URL("Link http ou https.", "https://www.youtube.com/watch?v=exemplo", maxLength=500),
+}, ["title", "url"], strict=True)
+SC["StageVideosUpdate"] = obj({"videos": arr(ref("StageVideo"), maxItems=10, description="Lista completa; vazia remove todos.")}, ["videos"], strict=True)
 SC["Stage"] = obj({
     "id": INT(ex=7), "edition_id": INT(ex=3), "order": INT(ex=3), "name": STR(ex="Entrega Preliminar"), "description": TXT("O que a etapa pede na entrega, para o aluno (#399).", "Vídeo de 2 a 5 minutos mostrando o protótipo."), "kind": ref("StageType"),
     "starts_at": DT(ex="2026-04-01T00:00:00Z"), "ends_at": DT(ex="2026-04-20T23:59:00Z"),
     "evaluation_ends_at": nul(DT("Prazo limite para avaliação dos professores; obrigatório em etapa pontuada (P-19).", "2026-04-27T23:59:00Z")),
     "scored": BOOL(ex=True),
     "max_score": nul(DEC(ex="3.00")), "min_evaluations": INT(ex=2, minimum=1),
-    "submission_fields": arr(ref("DeliverableField")), "created_at": DT(), "updated_at": DT(),
-}, ["id", "edition_id", "order", "name", "description", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "min_evaluations", "submission_fields", "created_at", "updated_at"])
+    "submission_fields": arr(ref("DeliverableField")),
+    "videos": arr(ref("StageVideo"), description="Orientações em vídeo; vazia quando não há."), "created_at": DT(), "updated_at": DT(),
+}, ["id", "edition_id", "order", "name", "description", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "min_evaluations", "submission_fields", "videos", "created_at", "updated_at"])
 SC["StageCreate"] = obj({
     "order": INT(ex=3, minimum=1), "name": STR(ex="Entrega Preliminar", maxLength=100), "description": TXT("Opcional; vazio por padrão. Espaços nas pontas são removidos.", "Vídeo de 2 a 5 minutos mostrando o protótipo.", maxLength=2000), "kind": ref("StageType"),
     "starts_at": DT(ex="2026-04-01T00:00:00Z"), "ends_at": DT(ex="2026-04-20T23:59:00Z"),
@@ -448,7 +454,8 @@ SC["StageSchedule"] = obj({
     "starts_at": DT(ex="2026-04-01T00:00:00Z"), "ends_at": DT(ex="2026-04-20T23:59:00Z"),
     "evaluation_ends_at": nul(DT(ex="2026-04-27T23:59:00Z")),
     "scored": BOOL(ex=True), "max_score": nul(DEC(ex="3.00")), "phase_status": ref("PhaseStatus"),
-}, ["id", "order", "name", "description", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "phase_status"])
+    "videos": arr(ref("StageVideo"), description="Orientações em vídeo; vazia quando não há."),
+}, ["id", "order", "name", "description", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "phase_status", "videos"])
 SC["PublicChallenge"] = obj({"id": INT(ex=15),
                              "description": TXT(ex="Propor uma solução para reduzir o desperdício de água nas instalações da universidade."),
                              "course": ref("CourseSummary"), "sdg": ref("SdgSummary")}, ["id", "description", "course", "sdg"])
@@ -1133,6 +1140,12 @@ op("patch", "/api/admin/stages/{stage_id}", "editionsUpdateStage", "editions", "
    "Atualiza a etapa e, opcionalmente, substitui seus campos de entrega.", params=["StageId"], body=ref("StageUpdate"), ok=ref("Stage"), errs=["404"],
    rules=["Mesmas validações do cadastro.", "Congelada após a publicação; o prazo é adiado por POST /api/admin/stages/{stage_id}/deadline-extensions e a prorrogação individual é escopo do RF14 (P-21)."],
    conflicts=[("stage_position_taken", "Já existe etapa nesta posição."), FROZEN, CLOSED], pend=["P-21"])
+op("put", "/api/admin/stages/{stage_id}/videos", "editionsSetStageVideos", "editions", "Definir os vídeos de orientação da etapa", ["RF07"], ["ADMIN"],
+   "Substitui a lista de vídeos de orientação que o aluno vê na etapa.", params=["StageId"], body=ref("StageVideosUpdate"), ok=ref("Stage"), errs=["404"],
+   rules=["Vale em edição em configuração ou publicada; encerrada recusa (409 edition_closed).",
+          "Até 10 vídeos; título obrigatório (150) e link http ou https (500).",
+          "A lista enviada substitui a anterior; [] remove todos. O PATCH da etapa não altera nem aceita videos."],
+   conflicts=[CLOSED])
 op("get", "/api/admin/stages/{stage_id}/deadline-extensions", "editionsListStageDeadlineExtensions", "editions", "Histórico de adiamentos da etapa", ["RF14", "RF16"], ["ADMIN"],
    "Lista os adiamentos de prazo da etapa, do mais antigo para o mais novo.",
    params=["StageId"], ok=arr(ref("StageDeadlineExtension")), errs=["404"],
