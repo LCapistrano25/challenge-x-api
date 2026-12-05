@@ -2866,6 +2866,147 @@ paths:
                       code: edition_closed
                       message: A edição está encerrada e não pode ser alterada.
                       details: null
+  /api/admin/editions/{edition_id}/tiebreak:
+    get:
+      tags:
+      - editions
+      operationId: editionsGetTiebreak
+      summary: Consultar o desempate
+      description: |-
+        Critérios da edição com a ordem de desempate e o histórico das mudanças.
+
+        **Requisitos:** RF06, RF15
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+      x-status: confirmed
+      x-requirements:
+      - RF06
+      - RF15
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/EditionId'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tiebreak'
+              example:
+                criteria:
+                - id: 21
+                  name: Inovação
+                  tiebreak_order: 1
+                history:
+                - changed_by:
+                    user_id: 42
+                    name: Maria Souza
+                  created_at: '2026-10-22T16:00:00Z'
+                  previous:
+                  - id: 21
+                    name: Inovação
+                  current:
+                  - id: 21
+                    name: Inovação
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - editions
+      operationId: editionsSetTiebreak
+      summary: Definir o desempate
+      description: |-
+        Substitui a ordem inteira do desempate.
+
+        **Requisitos:** RF06, RF15
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Vale com a edição publicada e com avaliações existentes, até a homologação do resultado.
+        - Critério fora da lista fica sem ordem. Id repetido ou de outra edição: 400 validation_error em criterion_ids.
+        - Ranking já calculado (e o pódio, se calculado) é refeito; os finalistas escolhidos não mudam.
+        - Cada mudança grava quem, quando, a ordem anterior e a nova; salvar a mesma ordem não grava nada.
+        - O regulamento (Art. 24) define o Critério 1 e depois o Critério 4.
+      x-status: confirmed
+      x-requirements:
+      - RF06
+      - RF15
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/EditionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TiebreakWrite'
+            example:
+              criterion_ids:
+              - 21
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TiebreakResult'
+              example:
+                criteria:
+                - id: 21
+                  name: Inovação
+                  tiebreak_order: 1
+                history:
+                - changed_by:
+                    user_id: 42
+                    name: Maria Souza
+                  created_at: '2026-10-22T16:00:00Z'
+                  previous:
+                  - id: 21
+                    name: Inovação
+                  current:
+                  - id: 21
+                    name: Inovação
+                ranking_recalculated: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito com uma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                results_already_approved:
+                  summary: O resultado da edição já foi homologado.
+                  value:
+                    error:
+                      code: results_already_approved
+                      message: O resultado da edição já foi homologado.
+                      details: null
+                edition_closed:
+                  summary: A edição está encerrada e não pode ser alterada.
+                  value:
+                    error:
+                      code: edition_closed
+                      message: A edição está encerrada e não pode ser alterada.
+                      details: null
   /api/admin/email-domains:
     get:
       tags:
@@ -12176,6 +12317,107 @@ components:
           - null
       additionalProperties: false
       minProperties: 1
+    TiebreakCriterion:
+      type: object
+      properties:
+        id:
+          type: integer
+          examples:
+          - 21
+        name:
+          type: string
+          examples:
+          - Inovação
+        tiebreak_order:
+          type:
+          - integer
+          - 'null'
+          description: Posição no desempate; nulo quando não desempata.
+          minimum: 1
+          examples:
+          - 1
+      required:
+      - id
+      - name
+      - tiebreak_order
+    TiebreakChange:
+      type: object
+      properties:
+        changed_by:
+          $ref: '#/components/schemas/UserSummary'
+        created_at:
+          type: string
+          format: date-time
+          examples:
+          - '2026-10-22T16:00:00Z'
+        previous:
+          type: array
+          items:
+            $ref: '#/components/schemas/CriterionRef'
+          description: Ordem anterior, com os nomes da época.
+        current:
+          type: array
+          items:
+            $ref: '#/components/schemas/CriterionRef'
+          description: Ordem nova.
+      required:
+      - changed_by
+      - created_at
+      - previous
+      - current
+    Tiebreak:
+      type: object
+      properties:
+        criteria:
+          type: array
+          items:
+            $ref: '#/components/schemas/TiebreakCriterion'
+          description: Todos os critérios da edição; os que desempatam vêm primeiro, na ordem.
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/TiebreakChange'
+          description: Da mudança mais recente para a mais antiga.
+      required:
+      - criteria
+      - history
+    TiebreakResult:
+      type: object
+      properties:
+        criteria:
+          type: array
+          items:
+            $ref: '#/components/schemas/TiebreakCriterion'
+          description: Todos os critérios da edição; os que desempatam vêm primeiro, na ordem.
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/TiebreakChange'
+          description: Da mudança mais recente para a mais antiga.
+        ranking_recalculated:
+          type: boolean
+          description: true quando havia ranking gravado e ele foi recalculado; os finalistas não mudam.
+          examples:
+          - true
+      required:
+      - criteria
+      - history
+      - ranking_recalculated
+    TiebreakWrite:
+      type: object
+      properties:
+        criterion_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            examples:
+            - 21
+          uniqueItems: true
+          description: Critérios na ordem do desempate; lista vazia limpa.
+      required:
+      - criterion_ids
+      additionalProperties: false
     DeliverableField:
       type: object
       properties:

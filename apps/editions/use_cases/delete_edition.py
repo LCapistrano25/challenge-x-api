@@ -26,6 +26,7 @@ def delete_edition(*, actor: User, edition: Edition) -> None:
         edition.sdg_links.all().delete()
         edition.categories.all().delete()
         edition.stages.all().delete()
+        edition.tiebreak_changes.all().delete()
         edition.criteria.all().delete()
         edition.delete()
     except ProtectedError as error:

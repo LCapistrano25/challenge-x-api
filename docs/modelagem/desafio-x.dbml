@@ -293,6 +293,18 @@ CHECK stage_extension_postpones_end: ends_at > previous_ends_at
 CHECK stage_extension_has_reason: NOT reason = '''''
 }
 
+Table editions_tiebreakchange [headercolor: #8a5a00] {
+	id bigint [ pk, increment, note: 'ID' ]
+	created_at timestamptz [ not null ]
+	updated_at timestamptz [ not null ]
+	edition_id bigint [ not null, note: 'edição' ]
+	changed_by_id bigint [ not null, note: 'alterado por' ]
+	previous jsonb [ not null, note: 'ordem anterior (padrão: list)' ]
+	current jsonb [ not null, note: 'ordem nova (padrão: list)' ]
+
+	Note: 'mudança do desempate (editions.TiebreakChange)'
+}
+
 Table teams_membernote [headercolor: #6b2d7a] {
 	id bigint [ pk, increment, note: 'ID' ]
 	created_at timestamptz [ not null ]
@@ -914,6 +926,8 @@ Ref: editions_stagecriterion.stage_id > editions_stage.id [ delete: cascade ]
 Ref: editions_stagecriterion.criterion_id > editions_criterion.id [ delete: restrict ]
 Ref: editions_stagedeadlineextension.stage_id > editions_stage.id [ delete: restrict ]
 Ref: editions_stagedeadlineextension.granted_by_id > accounts_user.id [ delete: restrict ]
+Ref: editions_tiebreakchange.edition_id > editions_edition.id [ delete: restrict ]
+Ref: editions_tiebreakchange.changed_by_id > accounts_user.id [ delete: restrict ]
 Ref: teams_membernote.member_id > teams_teammember.id [ delete: restrict ]
 Ref: teams_membernote.author_id > accounts_student.user_id [ delete: restrict ]
 Ref: teams_invitation.team_id > teams_team.id [ delete: restrict ]
