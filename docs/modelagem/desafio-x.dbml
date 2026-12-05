@@ -438,6 +438,16 @@ Table projects_project [headercolor: #7a1f2b] {
 	Note: 'projeto (projects.Project)'
 }
 
+Table projects_projectrevision [headercolor: #7a1f2b] {
+	id bigint [ pk, increment, note: 'ID' ]
+	project_id bigint [ not null, note: 'projeto' ]
+	edited_by_id bigint [ not null, note: 'alterado por' ]
+	changes jsonb [ not null, note: 'alterações' ]
+	created_at timestamptz [ not null, note: 'alterado em' ]
+
+	Note: 'alteração do projeto (projects.ProjectRevision)'
+}
+
 Table projects_submission [headercolor: #7a1f2b] {
 	id bigint [ pk, increment, note: 'ID' ]
 	created_at timestamptz [ not null ]
@@ -906,6 +916,8 @@ Ref: projects_project.edition_id > editions_edition.id [ delete: restrict ]
 Ref: projects_project.declaration_accepted_by_id > accounts_user.id [ delete: restrict ]
 Ref: projects_project.challenge_id > editions_challenge.id [ delete: restrict ]
 Ref: projects_project.category_id > editions_category.id [ delete: restrict ]
+Ref: projects_projectrevision.project_id > projects_project.id [ delete: restrict ]
+Ref: projects_projectrevision.edited_by_id > accounts_student.user_id [ delete: restrict ]
 Ref: projects_submission.project_id > projects_project.id [ delete: restrict ]
 Ref: projects_submission.stage_id > editions_stage.id [ delete: restrict ]
 Ref: projects_submissionversion.submission_id > projects_submission.id [ delete: restrict ]

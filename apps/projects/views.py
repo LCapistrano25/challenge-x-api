@@ -20,6 +20,7 @@ from apps.projects.selectors import (
     get_eligible_challenges,
     get_project_deliverables,
     get_receipt_by_version,
+    list_project_revisions,
 )
 from apps.projects.serializers import (
     CategorySelectionSerializer,
@@ -30,6 +31,7 @@ from apps.projects.serializers import (
     DeliverableVersionSerializer,
     ProjectDetailsSerializer,
     ProjectOptionsSerializer,
+    ProjectRevisionSerializer,
     ProjectSerializer,
     ReceiptDetailSerializer,
     StageDeliverableSerializer,
@@ -185,6 +187,16 @@ class ProjectDeliverablesView(APIView):
             stages, many=True, context={"project": project}
         )
         return Response(serializer.data)
+
+
+class ProjectRevisionsView(APIView):
+    permission_classes = [IsStudent | IsTeacher | IsAdmin]
+
+    def get(self, request, project_id):
+        project = get_project(project_id)
+        ensure_actor_can_view_project(project.team, request.user)
+        revisions = list_project_revisions(project)
+        return Response(ProjectRevisionSerializer(revisions, many=True).data)
 
 
 class ProjectStageVersionsView(APIView):

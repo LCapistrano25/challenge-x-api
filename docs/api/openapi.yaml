@@ -6889,6 +6889,60 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/projects/{project_id}/revisions:
+    get:
+      tags:
+      - projects
+      operationId: projectsListRevisions
+      summary: Histórico de alterações do projeto
+      description: |-
+        Lista as alterações dos textos do projeto, a mais recente primeiro, sem paginação.
+
+        **Requisitos:** RF30
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** STUDENT, TEACHER, ADMIN
+
+        **Autorização adicional:** STUDENT: integrante ativo da equipe. TEACHER: vínculo ativo com o curso do desafio. ADMIN: qualquer. Erro 403: project_access_denied.
+
+        **Regras de negócio:**
+        - Cada salvamento que muda algum texto gera um registro; o primeiro cadastro e salvar sem mudança (ou só com espaços nas pontas) não geram.
+        - As alterações não são editadas, apagadas nem aparecem em rota pública.
+      x-status: confirmed
+      x-requirements:
+      - RF30
+      x-roles:
+      - STUDENT
+      - TEACHER
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProjectRevision'
+              example:
+              - id: 5
+                edited_by:
+                  user_id: 42
+                  name: Maria Souza
+                created_at: '2026-10-22T16:00:00Z'
+                changes:
+                - field: title
+                  previous: Reduzir o desperdício.
+                  current: Reduzir em 20% o desperdício.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/projects/{project_id}/scores:
     get:
       tags:
@@ -10049,6 +10103,20 @@ components:
       - LEADER
       - MEMBER
       description: Papel do integrante na equipe (enum MemberRole).
+    ProjectTextField:
+      type: string
+      enum:
+      - title
+      - summary
+      - objective
+      - problem
+      - methodology
+      - target_audience
+      - location
+      - advisor_name
+      - advisor_email
+      - reference_url
+      description: Texto do projeto que entra no histórico de alterações.
     ProjectStatus:
       type: string
       enum:
@@ -13566,6 +13634,49 @@ components:
       - courses
       - created_at
       - updated_at
+    ProjectRevisionChange:
+      type: object
+      properties:
+        field:
+          $ref: '#/components/schemas/ProjectTextField'
+        previous:
+          type: string
+          description: Texto antes da alteração; pode ser vazio.
+          examples:
+          - Reduzir o desperdício.
+        current:
+          type: string
+          description: Texto gravado; pode ser vazio.
+          examples:
+          - Reduzir em 20% o desperdício.
+      required:
+      - field
+      - previous
+      - current
+    ProjectRevision:
+      type: object
+      properties:
+        id:
+          type: integer
+          examples:
+          - 5
+        edited_by:
+          $ref: '#/components/schemas/UserSummary'
+        created_at:
+          type: string
+          format: date-time
+          examples:
+          - '2026-10-22T16:00:00Z'
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectRevisionChange'
+          description: Um item por texto alterado.
+      required:
+      - id
+      - edited_by
+      - created_at
+      - changes
     ChallengeSelection:
       type: object
       properties:

@@ -70,6 +70,13 @@ def get_details_editable_until(project) -> datetime | None:
     return until if now <= until else None
 
 
+def list_project_revisions(project):
+    """Alterações dos textos do projeto, a mais recente primeiro (RF30)."""
+    return project.revisions.select_related("edited_by__user").order_by(
+        "-created_at", "-pk"
+    )
+
+
 def get_valid_version(submission: Submission) -> SubmissionVersion | None:
     """Versão que vale: a de maior número enviada até o prazo da equipe na etapa.
 

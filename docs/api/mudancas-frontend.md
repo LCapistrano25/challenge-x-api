@@ -657,6 +657,15 @@ Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3
 
 ---
 
+## 23. Histórico de alterações do projeto
+
+- Nova rota `GET /api/projects/{project_id}/revisions` → lista (sem paginação), a mais recente primeiro: `{id, edited_by: {user_id, name}, created_at, changes: [{field, previous, current}]}`; `[]` quando nada mudou.
+- `field` é o nome do campo em `Project` (schema `ProjectTextField`): traduza para o rótulo da tela. `previous` e `current` podem ser vazios; é texto puro.
+- Leem: integrantes ativos, professores do curso do desafio e admin (403 `project_access_denied` para os demais alunos e professores). Nunca em tela pública.
+- O primeiro cadastro e salvar sem mudança não geram registro.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -681,6 +690,7 @@ Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3
 - [ ] Mostrar os vídeos da etapa e criar o bloco de cadastro no admin (item 20)
 - [ ] Níveis e faixas do Quadro 1 na tela de rubricas; edição nova já vem preenchida (item 21)
 - [ ] Liberar os textos do projeto por `details_editable_until` e tratar `project_editing_closed` (item 22)
+- [ ] "Histórico de alterações" no projeto da equipe, na avaliação do professor e no detalhe da equipe no admin (item 23)
 
 ## Pontos em aberto (confirmar com o backend)
 

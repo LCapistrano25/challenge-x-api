@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.projects.exceptions import ChallengeNotSelected, ProjectTitleTaken
-from apps.projects.models import Project
+from apps.projects.models import Project, ProjectRevision
 from apps.projects.rules import (
     ensure_actor_is_team_leader,
     ensure_declaration_is_accepted,
@@ -39,7 +39,8 @@ def save_project_details(
 
     Não mexe no desafio nem na categoria. O título sai sem espaços extras.
     Campo opcional omitido fica vazio. A declaração é registrada no primeiro envio
-    com accept_declaration; depois disso o registro não muda (#418).
+    com accept_declaration; depois disso o registro não muda (#418). Texto alterado
+    depois do primeiro cadastro gera uma revisão com o anterior e o novo.
 
     Levanta NotTeamLeader se o actor não for o líder ativo, TeamDisqualified se a
     equipe estiver desclassificada, ProjectEditingClosed antes da formação ou depois
@@ -83,6 +84,13 @@ def save_project_details(
         "advisor_email": advisor_email.strip(),
         "reference_url": reference_url.strip(),
     }
+    # O primeiro cadastro (título e resumo em branco) não entra no histórico.
+    changes = [
+        {"field": field, "previous": getattr(project, field), "current": value}
+        for field, value in details.items()
+        if (project.title or project.summary)
+        and getattr(project, field).strip() != value
+    ]
     if project.declaration_accepted_at is None:
         details["declaration_accepted_at"] = timezone.now()
         details["declaration_accepted_by"] = actor
@@ -101,4 +109,8 @@ def save_project_details(
         ):
             raise ProjectTitleTaken() from None
         raise
+    if changes:
+        ProjectRevision.objects.create(
+            project=project, edited_by_id=actor.pk, changes=changes
+        )
     return project

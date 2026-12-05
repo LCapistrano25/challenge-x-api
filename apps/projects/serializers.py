@@ -232,6 +232,13 @@ class UserSummarySerializer(serializers.Serializer):
     name = serializers.CharField()
 
 
+class ProjectRevisionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    edited_by = UserSummarySerializer(source="edited_by.user")
+    created_at = serializers.DateTimeField()
+    changes = serializers.JSONField()
+
+
 class DeliverableItemSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     field_id = serializers.IntegerField(allow_null=True)

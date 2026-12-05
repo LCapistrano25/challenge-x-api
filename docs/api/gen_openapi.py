@@ -151,6 +151,7 @@ enum("EditionStatus", ["SETUP", "PUBLISHED", "CLOSED"], "Situação da edição 
 enum("TeamStatus", ["ACTIVE", "DISQUALIFIED", "DISBANDED"], "Situação disciplinar da equipe (enum TeamStatus). DISBANDED: o líder saiu sozinho e a equipe foi desfeita.")
 enum("TeamSituation", ["COMPLETE", "INCOMPLETE", "REQUIREMENTS_NOT_MET"], "Situação da equipe apurada no encerramento da formação (enum TeamSituation, RF51, P-23).")
 enum("MemberRole", ["LEADER", "MEMBER"], "Papel do integrante na equipe (enum MemberRole).")
+enum("ProjectTextField", ["title", "summary", "objective", "problem", "methodology", "target_audience", "location", "advisor_name", "advisor_email", "reference_url"], "Texto do projeto que entra no histórico de alterações.")
 enum("ProjectStatus", ["IN_PROGRESS", "COMPLETED", "DISQUALIFIED"], "Situação do projeto (enum ProjectStatus).")
 enum("StageType", ["FORMATION", "SUBMISSION", "FINAL"], "Tipo da etapa (enum StageKind).")
 enum("FieldType", ["LINK", "FILE", "CANVAS", "SWOT", "TEXT"], "Tipo do campo de entrega (enum FieldKind). CANVAS (Business Model Canvas) e SWOT (matriz SWOT) são preenchidos no sistema, com modelo fixo (P-47). TEXT é texto livre digitado no sistema, até 5000 caracteres (#399); formats e max_size_mb não se aplicam.")
@@ -637,6 +638,10 @@ SC["Project"] = obj({
 }, ["id", "team_id", "edition_id", "challenge", "category", "title", "summary", "objective", "problem", "methodology",
     "target_audience", "location", "advisor_name", "advisor_email", "reference_url", "declaration_accepted_at", "details_editable_until", "status", "courses",
     "created_at", "updated_at"])
+SC["ProjectRevisionChange"] = obj({"field": ref("ProjectTextField"), "previous": TXT("Texto antes da alteração; pode ser vazio.", "Reduzir o desperdício."),
+                                  "current": TXT("Texto gravado; pode ser vazio.", "Reduzir em 20% o desperdício.")}, ["field", "previous", "current"])
+SC["ProjectRevision"] = obj({"id": INT(ex=5), "edited_by": ref("UserSummary"), "created_at": DT(),
+                            "changes": arr(ref("ProjectRevisionChange"), description="Um item por texto alterado.")}, ["id", "edited_by", "created_at", "changes"])
 SC["ChallengeSelection"] = obj({"challenge_id": INT(ex=15)}, ["challenge_id"], strict=True)
 SC["CategorySelection"] = obj({"category_id": INT(ex=2)}, ["category_id"], strict=True)
 SC["ProjectDetailsWrite"] = obj({
@@ -1387,6 +1392,12 @@ op("put", "/api/teams/{team_id}/project/details", "projectsSaveProjectDetails", 
    conflicts=[("project_editing_closed", "O prazo para editar o projeto está encerrado."), ("team_disqualified", "A equipe está desclassificada."),
               ("challenge_not_selected", "Escolha o desafio antes de cadastrar os dados do projeto."),
               ("project_title_taken", "Já existe projeto com título equivalente nesta edição.")])
+op("get", "/api/projects/{project_id}/revisions", "projectsListRevisions", "projects", "Histórico de alterações do projeto", ["RF30"],
+   ["STUDENT", "TEACHER", "ADMIN"], "Lista as alterações dos textos do projeto, a mais recente primeiro, sem paginação.",
+   params=["ProjectId"], ok=arr(ref("ProjectRevision")), errs=["404"],
+   authz="STUDENT: integrante ativo da equipe. TEACHER: vínculo ativo com o curso do desafio. ADMIN: qualquer. Erro 403: project_access_denied.",
+   rules=["Cada salvamento que muda algum texto gera um registro; o primeiro cadastro e salvar sem mudança (ou só com espaços nas pontas) não geram.",
+          "As alterações não são editadas, apagadas nem aparecem em rota pública."])
 op("get", "/api/projects/{project_id}/deliverables", "projectsListDeliverables", "projects", "Consultar entregas do projeto por etapa", ["RF31", "RF38"],
    ["STUDENT", "TEACHER", "ADMIN"], "Retorna, por etapa com campos de entrega, os campos exigidos, o status e o histórico de versões.",
    params=["ProjectId"], ok=arr(ref("StageDeliverable")), errs=["404"],
