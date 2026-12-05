@@ -7042,9 +7042,10 @@ paths:
 
         **Perfis permitidos:** TEACHER
 
-        **Autorização adicional:** Vínculo ativo com o curso do desafio do projeto.
+        **Autorização adicional:** Vínculo ativo com o curso do desafio e atribuição ativa no projeto.
 
         **Regras de negócio:**
+        - Professor sem vínculo com o curso volta 403 teacher_not_in_course; do curso, mas não sorteado para o projeto, 403 teacher_not_assigned.
         - Etapa sem avaliação do professor (não pontuada ou que não é SUBMISSION) responde 404: não há formulário.
       x-status: confirmed
       x-requirements:
@@ -7109,7 +7110,7 @@ paths:
 
         **Perfis permitidos:** TEACHER
 
-        **Autorização adicional:** Vínculo ativo com o curso do desafio do projeto.
+        **Autorização adicional:** Vínculo ativo com o curso do desafio e atribuição ativa no projeto.
 
         **Regras de negócio:**
         - Somente etapas pontuadas do tipo SUBMISSION.
@@ -7122,7 +7123,7 @@ paths:
         - Ao finalizar, recalcula stage_score (média simples; DEFINITIVE quando evaluation_count ≥ min_evaluations). A retificação do admin (RF14) também recalcula.
         - Quando a nota da etapa passa a DEFINITIVE, notifica os integrantes ativos (EVALUATION), uma vez por etapa (#399).
         - Respeita o prazo de avaliação (P-19).
-        - Violações de regra (avaliação finalizada, prazo, entrega inválida, equipe não ativa, critério repetido) voltam como 400 validation_error; professor sem vínculo com o curso volta 403 teacher_not_in_course.
+        - Violações de regra (avaliação finalizada, prazo, entrega inválida, equipe não ativa, critério repetido) voltam como 400 validation_error; professor sem vínculo com o curso volta 403 teacher_not_in_course e o não sorteado para o projeto, 403 teacher_not_assigned.
 
         **Pendências relacionadas (api-pendencias.md):** P-19, P-21, P-33
       x-status: confirmed
@@ -8003,9 +8004,10 @@ paths:
 
         **Perfis permitidos:** TEACHER
 
-        **Autorização adicional:** Somente projetos cujo desafio pertence a curso com vínculo ativo do professor. Não há atribuição individual de projetos.
+        **Autorização adicional:** Somente os projetos atribuídos ao professor no sorteio, cujo desafio pertence a curso com vínculo ativo dele.
 
         **Regras de negócio:**
+        - Antes do sorteio, que acontece depois do fim da formação, a lista vem vazia.
         - Uma linha por projeto e etapa pontuada de entrega, só de edição publicada.
         - deliverable_status é derivado (P-27): versão no prazo da equipe = SUBMITTED; sem versão e prazo aberto = NOT_SUBMITTED; sem versão e prazo encerrado = NOT_DELIVERED.
         - pending_only devolve só entregas SUBMITTED, de equipe ativa, que o professor autenticado ainda não finalizou.

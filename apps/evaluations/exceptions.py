@@ -9,6 +9,12 @@ class TeacherNotInCourse(BusinessRuleViolation):
     http_status = HTTPStatus.FORBIDDEN
 
 
+class TeacherNotAssigned(BusinessRuleViolation):
+    code = "teacher_not_assigned"
+    default_message = "Este projeto não está atribuído a você."
+    http_status = HTTPStatus.FORBIDDEN
+
+
 class FinalFormHasAnswers(BusinessRuleViolation):
     code = "final_form_has_answers"
     default_message = "O formulário já possui respostas e não pode ser alterado."

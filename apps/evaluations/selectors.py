@@ -1,7 +1,7 @@
 from collections import Counter, defaultdict
 from decimal import Decimal
 
-from django.db.models import Prefetch, Q
+from django.db.models import F, Prefetch, Q
 from django.utils import timezone
 
 from apps.accounts.models import ExternalReviewer, Teacher, TeacherCourse
@@ -35,11 +35,11 @@ def list_teacher_rows(
 ) -> list[dict]:
     """Painel do professor: uma linha por projeto e etapa avaliável (RF37).
 
-    Vale para projetos de edição publicada cujo desafio é de curso com vínculo
-    ativo do professor. O status da entrega é derivado (P-27): versão no prazo
-    da equipe = enviada; sem versão, prazo aberto = não enviada e prazo
-    encerrado = não entregue. Equipe inativa aparece na lista, mas nunca como
-    pendência: o professor não pode avaliá-la.
+    Vale para os projetos atribuídos ao professor (sorteio), de edição publicada
+    e com desafio de curso em que o vínculo dele está ativo. O status da entrega
+    é derivado (P-27): versão no prazo da equipe = enviada; sem versão, prazo
+    aberto = não enviada e prazo encerrado = não entregue. Equipe inativa aparece
+    na lista, mas nunca como pendência: o professor não pode avaliá-la.
 
     shortcut: monta as linhas em memória, em poucas consultas; trocar por
     paginação no banco se a edição passar de alguns milhares de projetos. A regra
@@ -55,6 +55,10 @@ def list_teacher_rows(
         Project.objects.filter(
             challenge__course_id__in=course_ids,
             edition__status=EditionStatus.PUBLISHED,
+            # Num só filter: as três condições valem para o mesmo vínculo.
+            evaluators__teacher=teacher,
+            evaluators__removed_at__isnull=True,
+            evaluators__course_id=F("challenge__course_id"),
         )
         .select_related("team", "challenge__course")
         .order_by("pk")

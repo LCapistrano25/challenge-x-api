@@ -11,6 +11,7 @@ from apps.evaluations.exceptions import (
     FinalFormHasAnswers,
     FinalFormNotPublished,
     FinalistNotFound,
+    TeacherNotAssigned,
     TeacherNotInCourse,
 )
 from apps.teams.enums import TeamStatus
@@ -98,6 +99,16 @@ def ensure_teacher_in_challenge_course(teacher, project) -> None:
     course_id = project.challenge.course_id if project.challenge_id else None
     if not teacher.course_links.filter(course_id=course_id, active=True).exists():
         raise TeacherNotInCourse()
+
+
+def ensure_teacher_assigned(teacher, project) -> None:
+    """Só avalia o professor sorteado para o projeto, no curso do desafio (RF38)."""
+    if not project.evaluators.filter(
+        teacher=teacher,
+        course_id=project.challenge.course_id,
+        removed_at__isnull=True,
+    ).exists():
+        raise TeacherNotAssigned()
 
 
 def is_formation_closed(team, formation_stage) -> bool:
