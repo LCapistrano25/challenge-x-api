@@ -34,6 +34,21 @@ urlpatterns = [
         name="admin-project-evaluations",
     ),
     path(
+        "admin/editions/<int:edition_id>/evaluator-assignments",
+        views.EvaluatorAssignmentListView.as_view(),
+        name="evaluator-assignments",
+    ),
+    path(
+        "admin/projects/<int:project_id>/evaluators/draw",
+        views.DrawProjectEvaluatorsView.as_view(),
+        name="project-evaluators-draw",
+    ),
+    path(
+        "admin/projects/<int:project_id>/evaluators/<int:user_id>/replace",
+        views.ReplaceEvaluatorView.as_view(),
+        name="project-evaluator-replace",
+    ),
+    path(
         "projects/<int:project_id>/scores",
         views.ProjectScoresView.as_view(),
         name="project-scores",

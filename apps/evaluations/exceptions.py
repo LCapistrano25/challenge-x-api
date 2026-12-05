@@ -15,6 +15,14 @@ class TeacherNotAssigned(BusinessRuleViolation):
     http_status = HTTPStatus.FORBIDDEN
 
 
+class EvaluatorNotAssigned(BusinessRuleViolation):
+    """Troca de quem não está atribuído: o vínculo "não existe"."""
+
+    code = "not_found"
+    default_message = "O professor não está atribuído a este projeto."
+    http_status = HTTPStatus.NOT_FOUND
+
+
 class FinalFormHasAnswers(BusinessRuleViolation):
     code = "final_form_has_answers"
     default_message = "O formulário já possui respostas e não pode ser alterado."

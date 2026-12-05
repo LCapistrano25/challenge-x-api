@@ -1506,6 +1506,79 @@ paths:
                       code: edition_closed
                       message: A edição está encerrada e não pode ser alterada.
                       details: null
+  /api/admin/editions/{edition_id}/evaluator-assignments:
+    get:
+      tags:
+      - evaluations
+      operationId: evaluationsListEvaluatorAssignments
+      summary: Avaliadores dos projetos da edição
+      description: |-
+        Lista os projetos com seus avaliadores sorteados e a carga de cada professor.
+
+        **Requisitos:** RF37
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Entram os projetos de equipe ativa, com desafio, com a formação encerrada para a equipe ou já com avaliador; edição em configuração devolve projects vazio.
+        - teachers traz os professores disponíveis nos cursos dos desafios ativos e quem já tem projeto; sem paginação.
+      x-status: confirmed
+      x-requirements:
+      - RF37
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/EditionId'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvaluatorAssignments'
+              example:
+                needed: 2
+                projects:
+                - project_id: 40
+                  title: Monitoramento inteligente do consumo de água
+                  team:
+                    id: 12
+                    name: Equipe Aurora
+                    code: DXA7K2
+                  course:
+                    id: 1
+                    name: Engenharia de Software
+                  evaluators:
+                  - user_id: 42
+                    name: Maria Souza
+                    available: true
+                  missing: 0
+                teachers:
+                - user_id: 42
+                  name: Maria Souza
+                  project_count: 3
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito com uma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                edition_closed:
+                  summary: A edição está encerrada e não pode ser alterada.
+                  value:
+                    error:
+                      code: edition_closed
+                      message: A edição está encerrada e não pode ser alterada.
+                      details: null
   /api/admin/editions/{edition_id}/evaluators:
     get:
       tags:
@@ -3374,6 +3447,156 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/admin/projects/{project_id}/evaluators/draw:
+    post:
+      tags:
+      - evaluations
+      operationId: evaluationsDrawProjectEvaluators
+      summary: Sortear as vagas de um projeto
+      description: |-
+        Encerra as atribuições indisponíveis e sorteia professores para as vagas do projeto. Sem corpo.
+
+        **Requisitos:** RF37
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - Escolhe quem tem menos projetos na edição; empate é sorteado. Quem já avaliou o projeto e nunca foi atribuído entra antes.
+        - Sem professor disponível suficiente: 200 com missing maior que zero.
+        - Projeto sem desafio, de equipe inativa, de edição não publicada ou ainda em formação: 400 em project.
+      x-status: confirmed
+      x-requirements:
+      - RF37
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectEvaluators'
+              example:
+                project_id: 40
+                title: Monitoramento inteligente do consumo de água
+                team:
+                  id: 12
+                  name: Equipe Aurora
+                  code: DXA7K2
+                course:
+                  id: 1
+                  name: Engenharia de Software
+                evaluators:
+                - user_id: 42
+                  name: Maria Souza
+                  available: true
+                missing: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito com uma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                edition_closed:
+                  summary: A edição está encerrada e não pode ser alterada.
+                  value:
+                    error:
+                      code: edition_closed
+                      message: A edição está encerrada e não pode ser alterada.
+                      details: null
+  /api/admin/projects/{project_id}/evaluators/{user_id}/replace:
+    post:
+      tags:
+      - evaluations
+      operationId: evaluationsReplaceEvaluator
+      summary: Trocar um avaliador do projeto
+      description: |-
+        Encerra a atribuição do professor user_id e atribui o substituto.
+
+        **Requisitos:** RF37
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** ADMIN
+
+        **Regras de negócio:**
+        - O substituto precisa ser professor disponível do curso do desafio e ainda não atribuído ao projeto (400 em teacher_id).
+        - Professor user_id sem atribuição ativa no projeto: 404.
+        - Projeto sem desafio, de equipe inativa ou de edição não publicada: 400 em project.
+        - Quem sai deixa de ver e avaliar o projeto, mesmo com rascunho; as avaliações finalizadas continuam na nota.
+      x-status: confirmed
+      x-requirements:
+      - RF37
+      x-roles:
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluatorReplace'
+            example:
+              teacher_id: 43
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectEvaluators'
+              example:
+                project_id: 40
+                title: Monitoramento inteligente do consumo de água
+                team:
+                  id: 12
+                  name: Equipe Aurora
+                  code: DXA7K2
+                course:
+                  id: 1
+                  name: Engenharia de Software
+                evaluators:
+                - user_id: 42
+                  name: Maria Souza
+                  available: true
+                missing: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito com uma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                edition_closed:
+                  summary: A edição está encerrada e não pode ser alterada.
+                  value:
+                    error:
+                      code: edition_closed
+                      message: A edição está encerrada e não pode ser alterada.
+                      details: null
   /api/admin/sdgs:
     get:
       tags:
@@ -15430,6 +15653,111 @@ components:
       - link
       - read_at
       - created_at
+    ProjectEvaluators:
+      type: object
+      description: Projeto e seus avaliadores atribuídos.
+      properties:
+        project_id:
+          type: integer
+          examples:
+          - 40
+        title:
+          type: string
+          description: Vazio quando a equipe ainda não deu título ao projeto.
+          examples:
+          - Monitoramento inteligente do consumo de água
+        team:
+          $ref: '#/components/schemas/TeamRef'
+        course:
+          $ref: '#/components/schemas/CourseSummary'
+        evaluators:
+          type: array
+          items:
+            type: object
+            properties:
+              user_id:
+                type: integer
+                minimum: 1
+                examples:
+                - 42
+              name:
+                type: string
+                examples:
+                - Maria Souza
+              available:
+                type: boolean
+                description: false com a conta ou o vínculo com o curso inativo.
+                examples:
+                - true
+            required:
+            - user_id
+            - name
+            - available
+        missing:
+          type: integer
+          description: Vagas sem avaliador disponível.
+          minimum: 0
+          examples:
+          - 0
+      required:
+      - project_id
+      - title
+      - team
+      - course
+      - evaluators
+      - missing
+    EvaluatorAssignments:
+      type: object
+      properties:
+        needed:
+          type: integer
+          description: 'Avaliadores por projeto: o maior min_evaluations das etapas pontuadas.'
+          minimum: 0
+          examples:
+          - 2
+        projects:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectEvaluators'
+        teachers:
+          type: array
+          items:
+            type: object
+            properties:
+              user_id:
+                type: integer
+                minimum: 1
+                examples:
+                - 42
+              name:
+                type: string
+                examples:
+                - Maria Souza
+              project_count:
+                type: integer
+                description: Projetos da lista atribuídos ao professor.
+                minimum: 0
+                examples:
+                - 3
+            required:
+            - user_id
+            - name
+            - project_count
+      required:
+      - needed
+      - projects
+      - teachers
+    EvaluatorReplace:
+      type: object
+      properties:
+        teacher_id:
+          type: integer
+          description: user_id do professor substituto.
+          minimum: 1
+          examples:
+          - 43
+      required:
+      - teacher_id
     PaginatedStudentAdmin:
       type: object
       description: Página de resultados de StudentAdmin.

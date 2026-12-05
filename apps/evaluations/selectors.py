@@ -348,3 +348,35 @@ def list_assignment_rows(edition) -> list[dict]:
         if p.active_evaluators or is_formation_closed(p.team, formation)
     ]
     return _assignment_rows(projects, teachers_needed(edition))
+
+
+def get_project_assignment(project: Project) -> dict:
+    """A linha de um projeto, para a resposta da troca e do sorteio."""
+    projects = list(_assignable_projects(pk=project.pk))
+    return _assignment_rows(projects, teachers_needed(project.edition))[0]
+
+
+def get_edition_assignments(edition) -> dict:
+    """Projetos com seus avaliadores e a carga de cada professor (RF37).
+
+    Entram na carga os professores disponíveis nos cursos dos desafios ativos e
+    quem já tem projeto, mesmo indisponível.
+    """
+    rows = list_assignment_rows(edition)
+    load = Counter(e["user_id"] for row in rows for e in row["evaluators"])
+    available = list_available_links(
+        edition.challenges.filter(active=True).values("course_id")
+    ).values("teacher_id")
+    teachers = (
+        Teacher.objects.filter(Q(pk__in=available) | Q(pk__in=list(load)))
+        .select_related("user")
+        .order_by("user__name", "pk")
+    )
+    return {
+        "needed": teachers_needed(edition),
+        "projects": rows,
+        "teachers": [
+            {"user_id": t.pk, "name": t.user.name, "project_count": load[t.pk]}
+            for t in teachers
+        ],
+    }

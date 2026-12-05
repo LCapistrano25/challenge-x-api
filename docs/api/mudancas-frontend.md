@@ -684,6 +684,24 @@ Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3
 
 ---
 
+## 26. Sorteio de avaliadores
+
+**Publicar o front junto ou logo depois da API** e rodar `draw_evaluators` no servidor após o deploy.
+
+Professor:
+
+- `GET /api/teacher/projects` traz só os projetos atribuídos a ele. Antes do sorteio vem vazio: "Seus projetos aparecem aqui depois do sorteio, ao fim da formação das equipes."
+- `GET` e `PUT .../stages/{stage_id}/evaluation` de projeto não atribuído: 403 `teacher_not_assigned` ("Este projeto não está atribuído a você."). Pode acontecer com a tela aberta, depois de uma troca: o rascunho não é mais salvo. `teacher_not_in_course` continua valendo.
+- Pedido de liderança e consulta de equipe não mudam.
+
+Admin (rotas novas; edição encerrada responde 409 `edition_closed`, inclusive na listagem):
+
+- `GET /api/admin/editions/{edition_id}/evaluator-assignments` (schema `EvaluatorAssignments`): `needed`, `projects` (sem paginação) e `teachers` com `project_count`. `available: false` é conta ou vínculo com o curso inativo; `missing` conta as vagas sem avaliador disponível. `title` pode vir vazio. Só entram projetos de equipe ativa, com desafio, com a formação encerrada ou já com avaliador.
+- `POST /api/admin/projects/{project_id}/evaluators/{user_id}/replace` com `{"teacher_id"}`: devolve a linha do projeto (`ProjectEvaluators`). 404 se `user_id` não está atribuído; 400 em `teacher_id` para professor de outro curso, inativo ou já atribuído. Substitutos: `GET /api/admin/teachers?course_id=&active=true`, tirando quem já está no projeto (já vem só quem tem vínculo ativo no curso).
+- `POST /api/admin/projects/{project_id}/evaluators/draw`, sem corpo: preenche as vagas, tirando antes os indisponíveis; devolve a linha. Sem professor suficiente é 200 com `missing > 0`. Mostre o botão só com `missing > 0` ou avaliador indisponível. 400 em `project` quando o projeto não pode ser sorteado (recarregue a lista).
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -711,6 +729,7 @@ Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3
 - [ ] "Histórico de alterações" no projeto da equipe, na avaliação do professor e no detalhe da equipe no admin (item 23)
 - [ ] Opção "Coordenador" por curso no cadastro do professor (item 24)
 - [ ] Botões de decidir só com `can_decide`, aviso do coordenador e `not_course_coordinator` (item 25)
+- [ ] Lista do professor só com os atribuídos, tratar `teacher_not_assigned` e criar a tela "Avaliadores dos projetos" no admin (item 26)
 
 ## Pontos em aberto (confirmar com o backend)
 

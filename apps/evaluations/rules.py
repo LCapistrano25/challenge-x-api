@@ -146,6 +146,24 @@ def ensure_project_can_be_drawn(project, edition) -> None:
         raise ValidationError({"project": "A formação da equipe ainda não terminou."})
 
 
+def ensure_substitute_is_available(project, teacher_id: int) -> None:
+    """O substituto é professor disponível do curso e ainda não está no projeto."""
+    links = apps.get_model("accounts", "TeacherCourse").objects
+    if not links.filter(
+        teacher_id=teacher_id,
+        course_id=project.challenge.course_id,
+        active=True,
+        teacher__user__is_active=True,
+    ).exists():
+        raise ValidationError(
+            {"teacher_id": "Escolha um professor ativo do curso do desafio."}
+        )
+    if project.evaluators.filter(
+        teacher_id=teacher_id, removed_at__isnull=True
+    ).exists():
+        raise ValidationError({"teacher_id": "O professor já avalia este projeto."})
+
+
 def ensure_stage_is_evaluable(stage) -> None:
     """Só etapas pontuadas de entrega têm avaliação do professor (RF38)."""
     if stage.kind != StageKind.SUBMISSION or not stage.scored:
