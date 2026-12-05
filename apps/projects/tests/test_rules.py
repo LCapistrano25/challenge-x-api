@@ -50,7 +50,7 @@ from apps.projects.rules import (
     ensure_team_not_disqualified,
     ensure_team_not_incomplete,
 )
-from apps.projects.tests.conftest import valid_canvas, valid_swot
+from apps.projects.tests.conftest import legacy_canvas, valid_canvas, valid_swot
 from apps.teams.enums import MemberRole, TeamSituation
 from apps.teams.factories import TeamFactory, TeamMemberFactory
 
@@ -589,12 +589,13 @@ def with_block(**changes):
 @pytest.mark.parametrize(
     "content",
     [
-        {k: v for k, v in valid_canvas().items() if k != "channels"},
+        {k: v for k, v in valid_canvas().items() if k != "channels_relationships"},
         with_block(extra="x"),
-        with_block(channels="   "),
-        with_block(channels=["lista"]),
-        with_block(channels="x" * (CONTENT_TEXT_MAX_LENGTH + 1)),
+        with_block(channels_relationships="   "),
+        with_block(channels_relationships=["lista"]),
+        with_block(channels_relationships="x" * (CONTENT_TEXT_MAX_LENGTH + 1)),
         ["não é objeto"],
+        legacy_canvas(),
     ],
     ids=[
         "bloco-faltando",
@@ -603,6 +604,7 @@ def with_block(**changes):
         "bloco-lista",
         "bloco-longo",
         "lista",
+        "nove-blocos",
     ],
 )
 def test_canvas_incompleto_ou_fora_do_formato_e_recusado(stage, canvas_field, content):
@@ -657,7 +659,7 @@ def test_canvas_obrigatorio_nao_respondido_e_recusado(stage, canvas_field):
 def test_canvas_e_swot_no_limite_de_tamanho_sao_aceitos(
     stage, canvas_field, swot_field
 ):
-    canvas = with_block(channels="x" * CONTENT_TEXT_MAX_LENGTH)
+    canvas = with_block(channels_relationships="x" * CONTENT_TEXT_MAX_LENGTH)
     swot = {
         **valid_swot(),
         "threats": ["x" * CONTENT_TEXT_MAX_LENGTH] * SWOT_QUADRANT_MAX_ITEMS,
