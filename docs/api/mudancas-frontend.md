@@ -666,6 +666,14 @@ Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3
 
 ---
 
+## 24. Professor coordenador do curso (cadastro)
+
+- `TeacherAdmin.courses[]` (`TeacherCourseLink`) ganha `is_coordinator` (booleano, obrigatório no schema: atualize tipos e mocks).
+- `PATCH /api/admin/teachers/{user_id}`: `courses[].is_coordinator` é opcional; omitido mantém. Um coordenador por curso: marcar `true` tira a marca do anterior sem aviso na resposta (avise na tela antes). `active: false` tira a marca; `active: false` com `is_coordinator: true` é 400 `validation_error` em `details.courses`.
+- A marca de um curso não mexe nos outros cursos do professor. Conta desativada guarda a marca, mas não conta como coordenador.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -691,6 +699,7 @@ Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3
 - [ ] Níveis e faixas do Quadro 1 na tela de rubricas; edição nova já vem preenchida (item 21)
 - [ ] Liberar os textos do projeto por `details_editable_until` e tratar `project_editing_closed` (item 22)
 - [ ] "Histórico de alterações" no projeto da equipe, na avaliação do professor e no detalhe da equipe no admin (item 23)
+- [ ] Opção "Coordenador" por curso no cadastro do professor (item 24)
 
 ## Pontos em aberto (confirmar com o backend)
 

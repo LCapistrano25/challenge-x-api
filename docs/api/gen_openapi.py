@@ -244,12 +244,14 @@ SC["StudentAdminUpdate"] = obj({
     "registration_number": STR(ex="202600124", minLength=1, maxLength=30),
     "course_id": INT(ex=1), "term": INT(ex=5, minimum=1),
 }, desc="Ao menos um campo deve ser informado.", strict=True, minProperties=1)
-SC["TeacherCourseLink"] = obj({"course": ref("CourseSummary"), "active": BOOL(ex=True)}, ["course", "active"])
+SC["TeacherCourseLink"] = obj({"course": ref("CourseSummary"), "active": BOOL(ex=True),
+                               "is_coordinator": BOOL("Coordenador do curso.", False)}, ["course", "active", "is_coordinator"])
 SC["TeacherAdmin"] = obj({
     "user_id": USER_ID(), "name": STR(ex="João Pereira"), "email": EMAIL(ex="joao.pereira@p.catolica-to.edu.br"),
     "active": BOOL(ex=True), "courses": arr(ref("TeacherCourseLink")), "created_at": DT(), "updated_at": DT(),
 }, ["user_id", "name", "email", "active", "courses", "created_at", "updated_at"])
-SC["TeacherCourseLinkWrite"] = obj({"course_id": INT(ex=1), "active": BOOL(ex=True)}, ["course_id", "active"], strict=True)
+SC["TeacherCourseLinkWrite"] = obj({"course_id": INT(ex=1), "active": BOOL(ex=True),
+                                    "is_coordinator": BOOL("Coordenador do curso. Omitido mantém a marca atual; true só com active=true.", False)}, ["course_id", "active"], strict=True)
 SC["TeacherAdminUpdate"] = obj({
     "name": STR(ex="João Pereira", minLength=1, maxLength=150),
     "courses": arr(ref("TeacherCourseLinkWrite"), description="Vínculos a criar ou atualizar. Vínculos não listados permanecem inalterados (inativação explícita com active=false)."),
@@ -994,7 +996,8 @@ for kind, plural, sch, upd, ptype, rfname, extra_rules in [
     ("aluno", "students", "StudentAdmin", "StudentAdminUpdate", PStudent, "RF53 — Atualizar cadastro de aluno",
      ["registration_number continua única.", "term entre 1 e term_count do curso informado ou atual.", "Preserva vínculos com equipes, projetos, entregas e avaliações.", "Não troca o curso de aluno em equipe ativa de edição não encerrada (400 em details.course_id, #322); o Django admin continua permitindo, para corrigir cadastro errado."]),
     ("professor", "teachers", "TeacherAdmin", "TeacherAdminUpdate", PTeacher, "RF54 — Atualizar cadastro de professor",
-     ["Cursos devem existir; o mesmo course_id repetido na lista responde 400 validation_error.", "Inativar um vínculo (active=false) remove o escopo de avaliação naquele curso, preservando o histórico."]),
+     ["Cursos devem existir; o mesmo course_id repetido na lista responde 400 validation_error.", "Inativar um vínculo (active=false) remove o escopo de avaliação naquele curso, preservando o histórico, e tira a marca de coordenador.",
+      "No máximo um coordenador por curso: marcar is_coordinator=true tira a marca de quem a tinha; omitido mantém; true com active=false responde 400 validation_error em courses."]),
     ("avaliador externo", "external-evaluators", "ExternalEvaluatorAdmin", "ExternalEvaluatorAdminUpdate", PEval, "RF55 — Atualizar cadastro de avaliador externo",
      ["Preserva avaliações já realizadas.", "Não existe exclusão física de avaliador; usa-se a desativação."]),
 ]:
