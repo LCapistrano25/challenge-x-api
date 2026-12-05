@@ -595,6 +595,8 @@ Resposta ao pedido sobre campos que o contrato não tinha. Nada foi removido.
 
 - `PUT /api/teams/{team_id}/project/details` aceita os 7, todos opcionais. **Campo omitido fica em branco**: envie sempre os 7, com o que veio do `GET`.
 - `Project` (também no painel do aluno) devolve os 7 sempre como texto, `""` quando vazio.
+- `GET /api/public/projects/{project_id}` passa a responder `PublicProjectDetail`: o `PublicProject` mais `objective`, `problem`, `methodology`, `target_audience`, `location`, `advisor_name` (no lugar do `advisor` proposto) e `reference_url`. **`advisor_email` não sai em rota pública.** Listagem, vencedores e finalistas não mudam.
+- Avise no formulário que, menos o e-mail, esses dados aparecem na vitrine pública.
 
 ---
 

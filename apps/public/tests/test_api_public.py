@@ -217,7 +217,7 @@ def test_detalhe_projeto_segue_contrato_e_desclassificado_da_404(api_client):
     # Testa sucesso (formato do contrato)
     response_sucesso = api_client.get(f"/api/public/projects/{p_valido.id}")
     assert response_sucesso.status_code == 200
-    assert mismatches(response_sucesso.json(), schema("PublicProject")) == []
+    assert mismatches(response_sucesso.json(), schema("PublicProjectDetail")) == []
 
     # Testa falha (404)
     response_falha = api_client.get(f"/api/public/projects/{p_desclassificado.id}")
@@ -288,3 +288,29 @@ def test_vitrine_filtra_por_curso_com_nome_do_contrato(api_client):
     )
 
     assert [p["id"] for p in response.json()["results"]] == [alvo.id]
+
+
+def test_detalhe_publico_traz_os_campos_sem_o_email(api_client):
+    edition = EditionFactory(status=EditionStatus.PUBLISHED)
+    project = ProjectFactory(
+        team__edition=edition,
+        objective="Reduzir 20%.",
+        problem="Falta de água.",
+        advisor_name="Carla Mendes",
+        advisor_email="carla@example.com",
+        reference_url="https://example.com/repo",
+    )
+
+    detail = api_client.get(f"/api/public/projects/{project.id}").json()
+    listed = api_client.get("/api/public/projects").json()["results"][0]
+
+    assert mismatches(detail, schema("PublicProjectDetail")) == []
+    assert detail["objective"] == "Reduzir 20%."
+    assert detail["problem"] == "Falta de água."
+    assert detail["advisor_name"] == "Carla Mendes"
+    assert detail["reference_url"] == "https://example.com/repo"
+    assert detail["location"] == ""
+    assert "advisor_email" not in detail
+    assert "carla@example.com" not in str(detail)
+    assert mismatches(listed, schema("PublicProject")) == []
+    assert "problem" not in listed

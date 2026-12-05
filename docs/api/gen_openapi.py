@@ -456,6 +456,15 @@ SC["PublicProject"] = obj({
     "members": arr(obj({"name": STR(ex="Maria Souza")}, ["name"])),
 }, ["id", "edition", "title", "summary", "course", "sdg", "category", "members"],
     desc="Identidade pública do projeto. course é o curso do desafio. Nunca inclui entregas, notas, feedbacks ou observações.")
+SC["PublicProjectDetail"] = obj({
+    **SC["PublicProject"]["properties"],
+    "objective": TXT(ex="Reduzir em 20% o desperdício de água no campus."),
+    "problem": TXT(ex="Vazamentos passam semanas sem ser percebidos."),
+    "methodology": TXT(ex="Protótipo dos sensores e piloto em um bloco."),
+    "target_audience": STR(ex="Alunos e equipe de manutenção"), "location": STR(ex="Campus sede"),
+    "advisor_name": STR(ex="Carla Mendes"), "reference_url": STR("Link http ou https; em branco se não informado.", ex="https://example.com/repositorio"),
+}, SC["PublicProject"]["required"] + ["objective", "problem", "methodology", "target_audience", "location", "advisor_name", "reference_url"],
+    desc="PublicProject com os dados descritivos; campo não preenchido vem em branco. O e-mail da orientação nunca sai em rota pública.")
 SC["Winner"] = obj({"award": INT(ex=1, enum=[1, 2, 3]), "course": ref("CourseSummary"), "category": ref("CategoryRef"), "project": ref("PublicProject")},
                    ["award", "course", "category", "project"])
 
@@ -1162,7 +1171,8 @@ op("get", "/api/public/projects", "publicListProjects", "public", "Vitrine e ace
    rules=["Exclui equipes desclassificadas.", "Nunca retorna entregas, notas, feedbacks ou observações.",
           "Para edições encerradas, retorna apenas projetos considerados públicos (P-28)."], pend=["P-28"])
 op("get", "/api/public/projects/{project_id}", "publicGetProject", "public", "Detalhe público do projeto", ["RF34", "RF45"], [],
-   "Retorna a identidade pública de um projeto.", public=True, params=["ProjectId"], ok=ref("PublicProject"), errs=["404"],
+   "Retorna a identidade pública de um projeto e os dados descritivos dele. O e-mail da orientação nunca sai.",
+   public=True, params=["ProjectId"], ok=ref("PublicProjectDetail"), errs=["404"],
    rules=["Projeto de equipe desclassificada retorna 404."])
 op("get", "/api/public/editions/{edition_id}/regulation/{token}", "publicDownloadRegulation", "public", "Baixar o edital da edição", ["RF09"], [],
    "Devolve o PDF do edital publicado. É o endereço do regulation_url da edição.", public=True, params=["EditionId", "RegulationToken"],

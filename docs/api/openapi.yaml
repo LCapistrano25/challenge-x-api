@@ -7439,7 +7439,7 @@ paths:
       operationId: publicGetProject
       summary: Detalhe público do projeto
       description: |-
-        Retorna a identidade pública de um projeto.
+        Retorna a identidade pública de um projeto e os dados descritivos dele. O e-mail da orientação nunca sai.
 
         **Requisitos:** RF34, RF45
 
@@ -7463,7 +7463,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PublicProject'
+                $ref: '#/components/schemas/PublicProjectDetail'
               example:
                 id: 40
                 edition:
@@ -7486,6 +7486,13 @@ paths:
                   name: Protótipos e Artefatos
                 members:
                 - name: Maria Souza
+                objective: Reduzir em 20% o desperdício de água no campus.
+                problem: Vazamentos passam semanas sem ser percebidos.
+                methodology: Protótipo dos sensores e piloto em um bloco.
+                target_audience: Alunos e equipe de manutenção
+                location: Campus sede
+                advisor_name: Carla Mendes
+                reference_url: https://example.com/repositorio
         '404':
           $ref: '#/components/responses/NotFound'
   /api/sdgs:
@@ -12399,6 +12406,89 @@ components:
       - sdg
       - category
       - members
+    PublicProjectDetail:
+      type: object
+      description: PublicProject com os dados descritivos; campo não preenchido vem em branco. O e-mail da orientação nunca
+        sai em rota pública.
+      properties:
+        id:
+          type: integer
+          examples:
+          - 40
+        edition:
+          $ref: '#/components/schemas/EditionSummary'
+        title:
+          type: string
+          examples:
+          - Monitoramento inteligente do consumo de água
+        summary:
+          type: string
+          examples:
+          - Sensores de baixo custo e um painel web para identificar vazamentos no campus.
+        course:
+          $ref: '#/components/schemas/CourseSummary'
+        sdg:
+          $ref: '#/components/schemas/SdgSummary'
+        category:
+          oneOf:
+          - $ref: '#/components/schemas/CategoryRef'
+          - type: 'null'
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+                examples:
+                - Maria Souza
+            required:
+            - name
+        objective:
+          type: string
+          examples:
+          - Reduzir em 20% o desperdício de água no campus.
+        problem:
+          type: string
+          examples:
+          - Vazamentos passam semanas sem ser percebidos.
+        methodology:
+          type: string
+          examples:
+          - Protótipo dos sensores e piloto em um bloco.
+        target_audience:
+          type: string
+          examples:
+          - Alunos e equipe de manutenção
+        location:
+          type: string
+          examples:
+          - Campus sede
+        advisor_name:
+          type: string
+          examples:
+          - Carla Mendes
+        reference_url:
+          type: string
+          description: Link http ou https; em branco se não informado.
+          examples:
+          - https://example.com/repositorio
+      required:
+      - id
+      - edition
+      - title
+      - summary
+      - course
+      - sdg
+      - category
+      - members
+      - objective
+      - problem
+      - methodology
+      - target_audience
+      - location
+      - advisor_name
+      - reference_url
     Winner:
       type: object
       properties:
