@@ -14,8 +14,63 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
-| API | `d8d0cb1` | 04/12/2026 | [2026-12-04](#2026-12-04--api--rodada-de-sugestões-da-homologação-parte-2-399) |
-| Front | `7461089` | 04/12/2026 | [2026-12-04](#2026-12-04--front--telas-da-rodada-de-sugestões-399) |
+| API | `052d039` | 06/12/2026 | [2026-12-06](#2026-12-06--api--planos-1-a-7-da-lista-de-0512) |
+| Front | `6e66d7d` | 06/12/2026 | [2026-12-06](#2026-12-06--front--telas-dos-planos-1-a-7-da-lista-de-0512) |
+
+---
+
+## 2026-12-06 — Front — Telas dos planos 1 a 7 da lista de 05/12
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** #417 (campos do projeto), #418 (aceites); os planos 3 a 7 não têm issue, por decisão do dono
+- **PRs:** challenge-x-frontend#101 a challenge-x-frontend#107 (branches → `main`, mescladas na ordem)
+- **Commit na `main`:** `6e66d7d`
+- **O que mudou:**
+  - campos descritivos do projeto e aceite dos termos e da declaração (com "Sair" em `/aceite` e `/cadastro`);
+  - selo de último dia, próximo prazo e vídeos de orientação por etapa;
+  - níveis e faixas do Quadro 1 nas rubricas;
+  - edição do projeto ao longo do desafio, com histórico, e coordenador do curso nos pedidos de liderança;
+  - distribuição dos avaliadores (só consulta em edição encerrada);
+  - parecer final, desempate, canvas de seis blocos e sino de avisos para todos os perfis.
+- **Contrato:** a cópia do front foi sincronizada com as branches da API em cada plano
+- **Migração:** não
+- **Deploy na homologação:** automático, 06/12/2026
+- **Verificação:** CI verde em cada PR e na `main` em `6e66d7d`, com o deploy. No topo da pilha, 804 testes, typecheck, lint e build. Implementação, testes, segurança e QA aprovados por plano.
+- **Como desfazer:** PR de reversão das #101 a #107
+- **Pendências:**
+  - textos de `/termos` e `/privacidade` (as páginas ainda são provisórias);
+  - defeitos baixos: Esc do sino, desempate homologado editável até o primeiro 409, tabela de avaliadores a 375 px, botão "Editar projeto" e projeto sem eixo com a edição encerrada.
+
+---
+
+## 2026-12-06 — API — Planos 1 a 7 da lista de 05/12
+
+- **Repositório:** API
+- **Tipo:** feat
+- **Issue:** #417 (campos do projeto), #418 (aceites); os planos 3 a 7 não têm issue, por decisão do dono
+- **PRs:** #424 a #447 (branches → `developer`, mescladas na ordem), #448 (fix), #449 (`developer` → `main`)
+- **Commit na `main`:** `052d039`
+- **O que mudou:**
+  - campos descritivos do projeto, aceite dos termos e declaração do projeto;
+  - as 17 ODS e vídeos de orientação por etapa;
+  - pré-carga do Quadro 1 e das categorias na edição nova;
+  - edição do projeto ao longo do desafio, com histórico, e professor coordenador que decide os pedidos de liderança;
+  - sorteio dos avaliadores (só o sorteado avalia) e distribuição pelo admin;
+  - parecer final, desempate ajustável, canvas de seis blocos, avisos e lembretes de prazo.
+- **Também foi junto na #449:** `filelock` 4.3.3 (#423), critérios da etapa na ordem de cadastro (#448) e o registro da entrega anterior neste arquivo (#416).
+- **Contrato:** mudou (decisões #417 e #418 e os planos da lista de 05/12; rotas e campos em `docs/api/mudancas-frontend.md`)
+- **Migração:** sim. `accounts/0006_terms_acceptance`, `accounts/0007_teacher_course_coordinator`, `core/0005_seed_remaining_sdgs`, `editions/0009_stage_videos`, `editions/0010_tiebreak_change`, `evaluations/0004_project_evaluator`, `notifications/0002_notification_dedupe_key`, `projects/0008_project_detail_fields`, `projects/0009_project_declaration` e `projects/0010_project_revision`. A carga das ODS ativa 12 ODS em bancos existentes.
+- **Deploy na homologação:** automático (job `deploy`), 06/12/2026
+- **Verificação:**
+  - CI verde em cada PR, na `developer` e na `main` em `052d039`, com o deploy;
+  - no topo do plano 7, 3031 testes; depois da #448, 3032;
+  - contrato regenerado igual ao YAML, validação com 0 erros e nenhuma migração pendente.
+- **Como desfazer:** PR de reversão da #449 e as migrações de volta, app por app, na ordem inversa
+- **Pendências:**
+  - rodar `draw_evaluators` no servidor e agendar `draw_evaluators` e `send_reminders` de hora em hora (o cron documentado usa `~/challenge-x-api`; a homologação roda em `/srv/desafiox/homolog/api`);
+  - quando os textos dos termos entrarem, trocar `TERMS_VERSION` para `"2"`;
+  - plano 8 (perfil e equipes) ainda não publicado.
 
 ---
 
