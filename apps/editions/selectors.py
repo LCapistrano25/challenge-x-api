@@ -1,3 +1,4 @@
+from django.apps import apps
 from django.db.models import F, Prefetch, QuerySet
 
 from apps.core.models import Sdg
@@ -120,3 +121,12 @@ def get_edition_tiebreak(edition) -> dict:
         .select_related("changed_by")
         .order_by("-created_at", "-pk"),
     }
+
+
+def list_active_team_members(edition_id: int):
+    """Integrantes ativos das equipes ativas da edição, para os avisos."""
+    # teams está acima de editions: o model vem pelo registro do Django.
+    members = apps.get_model("teams", "TeamMember").objects
+    return members.filter(
+        edition_id=edition_id, active=True, team__status="ACTIVE"
+    ).select_related("student__user")
