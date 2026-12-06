@@ -7,6 +7,7 @@ from apps.accounts.models import User
 from apps.accounts.rules import ensure_actor_is_admin
 from apps.editions.models import Edition
 from apps.editions.rules import ensure_edition_not_closed
+from apps.evaluations.selectors import with_final_feedback
 from apps.notifications.models import NotificationType
 from apps.notifications.services import create_notification
 from apps.results.models import ProjectResult
@@ -81,9 +82,7 @@ def _notify_results_approved(*, edition: Edition) -> None:
 
         has_feedback = (
             result.finalist
-            and project.final_evaluations.filter(status="EVALUATED")
-            .exclude(comment="")
-            .exists()
+            and with_final_feedback(project.final_evaluations.all()).exists()
         )
         members = project.team.members.filter(active=True).select_related(
             "student__user"

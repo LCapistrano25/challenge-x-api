@@ -1654,8 +1654,8 @@ op("get", "/api/admin/editions/{edition_id}/evaluator-assignments", "evaluations
    ["RF37"], ["ADMIN"], "Lista os projetos com seus avaliadores sorteados e a carga de cada professor.",
    params=["EditionId"], ok=ref("EvaluatorAssignments"), errs=["404"],
    rules=["Entram os projetos de equipe ativa, com desafio, com a formação encerrada para a equipe ou já com avaliador; edição em configuração devolve projects vazio.",
-          "teachers traz os professores disponíveis nos cursos dos desafios ativos e quem já tem projeto; sem paginação."],
-   conflicts=[CLOSED])
+          "teachers traz os professores disponíveis nos cursos dos desafios ativos e quem já tem projeto; sem paginação.",
+          "Edição encerrada também é listada (só leitura); a troca e o sorteio continuam recusados."])
 op("post", "/api/admin/projects/{project_id}/evaluators/{user_id}/replace", "evaluationsReplaceEvaluator", "evaluations", "Trocar um avaliador do projeto",
    ["RF37"], ["ADMIN"], "Encerra a atribuição do professor user_id e atribui o substituto.",
    params=["ProjectId", "UserId"], body=ref("EvaluatorReplace"), ok=ref("ProjectEvaluators"), errs=["404"],

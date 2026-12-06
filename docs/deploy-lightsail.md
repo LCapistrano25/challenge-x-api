@@ -110,14 +110,17 @@ Restaurar: `gunzip -c backup-Seg.sql.gz | docker compose -f docker-compose.prod.
 
 ## 6. Tarefas de hora em hora
 
-Três comandos precisam de agendamento (`crontab -e`, ajustando a pasta à do repositório no
+Quatro comandos precisam de agendamento (`crontab -e`, ajustando a pasta à do repositório no
 servidor; confira antes com `crontab -l` o que já está lá). Repetir não muda o que já foi feito.
 
 ```cron
 5 * * * * cd ~/challenge-x-api && docker compose -f docker-compose.prod.yaml exec -T api python manage.py classify_team_status >> ~/rotinas.log 2>&1
 10 * * * * cd ~/challenge-x-api && docker compose -f docker-compose.prod.yaml exec -T api python manage.py apply_zero_scores >> ~/rotinas.log 2>&1
 15 * * * * cd ~/challenge-x-api && docker compose -f docker-compose.prod.yaml exec -T api python manage.py draw_evaluators >> ~/rotinas.log 2>&1
+20 * * * * cd ~/challenge-x-api && docker compose -f docker-compose.prod.yaml exec -T api python manage.py send_reminders >> ~/rotinas.log 2>&1
 ```
+
+`send_reminders` cria os lembretes de prazo no sistema (sino). A mesma pessoa nunca recebe o mesmo aviso duas vezes; prazo prorrogado gera aviso novo. Agende só depois de o sino estar no ar, senão os avisos se acumulam sem ninguém ver.
 
 **Rode o sorteio logo depois do deploy que o traz:** só o professor sorteado vê e avalia o
 projeto, e até a primeira execução a lista dele fica vazia. Quem já tinha avaliação continua

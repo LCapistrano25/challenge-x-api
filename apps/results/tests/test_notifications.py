@@ -39,3 +39,15 @@ def test_finalista_sem_parecer_nao_recebe_o_aviso(admin, edition, calculated):
     approve_finalists(actor=admin, edition=edition)
 
     assert not parecer_avisos().exists()
+
+
+def test_finalista_com_parecer_so_de_espacos_nao_recebe_o_aviso(
+    admin, edition, calculated
+):
+    first, *_ = calculated
+    homologable(admin, edition, calculated, [first])
+    FinalEvaluation.objects.update(comment="   \n ")
+
+    approve_finalists(actor=admin, edition=edition)
+
+    assert not parecer_avisos().exists()

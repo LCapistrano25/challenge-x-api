@@ -15,6 +15,7 @@ from apps.editions.enums import EditionStatus
 from apps.editions.factories import ChallengeFactory, EditionFactory, StageFactory
 from apps.evaluations.factories import EvaluationFactory, ProjectEvaluatorFactory
 from apps.evaluations.models import ProjectEvaluator
+from apps.evaluations.selectors import list_assignment_rows
 from apps.evaluations.use_cases.draw_evaluators import (
     draw_evaluators,
     fill_project_evaluators,
@@ -164,6 +165,54 @@ def test_ignora_edicao_nao_publicada(edition, challenge):
     edition.__class__.objects.filter(pk=edition.pk).update(status=EditionStatus.SETUP)
 
     assert draw(edition) == 0
+
+
+def close(edition):
+    edition.__class__.objects.filter(pk=edition.pk).update(
+        status=EditionStatus.CLOSED, closed_at=timezone.now()
+    )
+
+
+def test_ignora_edicao_encerrada_mesmo_listada(edition, challenge):
+    (project,) = projects(challenge)
+    teachers(challenge.course, 2)
+    close(edition)
+    edition.refresh_from_db()
+    # A listagem mostra a edição encerrada; o sorteio não pode usá-la para atribuir.
+    assert [row["project"] for row in list_assignment_rows(edition)] == [project]
+
+    assert draw(edition) == 0
+
+    assert not ProjectEvaluator.objects.exists()
+
+
+def test_edicao_encerrada_nao_encerra_vinculo_de_outro_curso(edition, challenge):
+    (project,) = projects(challenge)
+    old = {t.pk for t in teachers(challenge.course, 2)}
+    draw(edition)
+    new_challenge = ChallengeFactory(edition=edition)
+    teachers(new_challenge.course, 2)
+    project.challenge = new_challenge
+    project.save(update_fields=["challenge"])
+    close(edition)
+
+    assert draw(edition) == 0
+
+    assert active(project) == old
+    assert not ProjectEvaluator.objects.filter(removed_at__isnull=False).exists()
+
+
+def test_comando_nao_toca_edicao_encerrada(edition, challenge):
+    (project,) = projects(challenge)
+    teachers(challenge.course, 1)
+    close(edition)
+    out = StringIO()
+
+    call_command("draw_evaluators", stdout=out)
+
+    assert "Avaliadores sorteados: 0." in out.getvalue()
+    assert f"Projeto {project.pk} " not in out.getvalue()
+    assert not ProjectEvaluator.objects.exists()
 
 
 def test_so_escolhe_professor_ativo_do_curso_do_desafio(edition, challenge):

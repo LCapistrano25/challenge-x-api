@@ -219,6 +219,13 @@ def get_project_scores(project: Project) -> list[dict]:
     return result
 
 
+def with_final_feedback(evaluations):
+    """Avaliações finalizadas com parecer; vazio ou só espaços não conta (RF43)."""
+    return evaluations.filter(status=FinalEvaluationStatus.EVALUATED).exclude(
+        comment__regex=r"^\s*$"
+    )
+
+
 def list_final_feedback(project: Project, *, with_names: bool) -> list[dict]:
     """Pareceres finalizados do projeto; o rascunho nunca sai (RF43, RF32).
 
@@ -228,10 +235,7 @@ def list_final_feedback(project: Project, *, with_names: bool) -> list[dict]:
     if not with_names and (result is None or result.approved_at is None):
         return []
     evaluations = (
-        FinalEvaluation.objects.filter(
-            project=project, status=FinalEvaluationStatus.EVALUATED
-        )
-        .exclude(comment="")
+        with_final_feedback(FinalEvaluation.objects.filter(project=project))
         .select_related("reviewer__user")
         .order_by("finalized_at", "pk")
     )
@@ -365,7 +369,7 @@ def list_assignment_rows(edition) -> list[dict]:
     shortcut: sem paginação, em poucas consultas; paginar se a edição passar de
     algumas centenas de projetos.
     """
-    if edition.status != EditionStatus.PUBLISHED:
+    if edition.status == EditionStatus.SETUP:
         return []
     formation = get_formation_stage(edition)
     projects = [
