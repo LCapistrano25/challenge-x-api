@@ -12,6 +12,7 @@ from apps.evaluations.rules import (
     ensure_project_can_be_drawn,
     ensure_substitute_is_available,
 )
+from apps.evaluations.use_cases.draw_evaluators import notify_assigned_teachers
 from apps.projects.models import Project
 
 
@@ -41,6 +42,8 @@ def replace_evaluator(
 
     link.removed_at = timezone.now()
     link.save(update_fields=["removed_at", "updated_at"])
-    return ProjectEvaluator.objects.create(
+    substitute = ProjectEvaluator.objects.create(
         project=project, teacher_id=substitute_id, course_id=project.challenge.course_id
     )
+    notify_assigned_teachers([substitute])
+    return substitute

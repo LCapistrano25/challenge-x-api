@@ -7,12 +7,15 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
+from apps.accounts.models import User
 from apps.editions.enums import EditionStatus
 from apps.editions.models import Edition
 from apps.editions.rules import ensure_edition_not_closed, teachers_needed
 from apps.evaluations.models import Evaluation, ProjectEvaluator
 from apps.evaluations.rules import ensure_project_can_be_drawn
 from apps.evaluations.selectors import list_assignment_rows, list_available_links
+from apps.notifications.models import NotificationType
+from apps.notifications.services import create_notification
 from apps.projects.models import Project
 from apps.teams.enums import TeamStatus
 
@@ -155,4 +158,19 @@ def _assign(edition: Edition, projects: list, rng: random.Random) -> int:
         for teacher_id in candidates[: max(needed - len(active[project.pk]), 0)]:
             add(project, teacher_id)
     ProjectEvaluator.objects.bulk_create(new)
+    notify_assigned_teachers(new)
     return len(new)
+
+
+def notify_assigned_teachers(links: list[ProjectEvaluator]) -> None:
+    """Avisa cada professor do projeto que passou a ser dele (RF37)."""
+    # A PK de Teacher é o próprio usuário.
+    users = User.objects.in_bulk([link.teacher_id for link in links])
+    for link in links:
+        create_notification(
+            user=users[link.teacher_id],
+            notification_type=NotificationType.EVALUATION,
+            title="Projeto atribuído a você",
+            message=f"Você vai avaliar o projeto da equipe {link.project.team.name}.",
+            link="/teacher/projects",
+        )
