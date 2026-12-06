@@ -159,3 +159,56 @@ def test_projeto_inexistente_e_404():
     response = client_for(admin).get("/api/projects/999999/final-feedback")
 
     assert response.status_code == 404
+
+
+def test_parecer_finalizado_depois_da_homologacao_aparece_para_a_equipe(
+    project, reviewer, form
+):
+    approve(project)
+    assert client_for(leader_of(project)).get(feedback_url(project)).json() == []
+
+    evaluate_finalist(
+        actor=reviewer.user,
+        project=project,
+        answers=respostas(form),
+        comment="  Muito bom.  ",
+        finalize=True,
+    )
+
+    [item] = client_for(leader_of(project)).get(feedback_url(project)).json()
+    assert item["comment"].strip() == "Muito bom."
+    assert item["reviewer_name"] is None
+
+
+def test_varios_avaliadores_listam_so_os_finalizados_em_ordem(project, form):
+    first = FinalEvaluationFactory(
+        project=project, form=form, evaluated=True, comment="Primeiro."
+    )
+    FinalEvaluationFactory(project=project, form=form, comment="Rascunho.")
+    second = FinalEvaluationFactory(
+        project=project, form=form, evaluated=True, comment="Segundo."
+    )
+    approve(project)
+
+    for user, named in (
+        (leader_of(project), False),
+        (UserFactory(role=UserRole.ADMIN), True),
+    ):
+        items = client_for(user).get(feedback_url(project)).json()
+        assert [i["comment"] for i in items] == ["Primeiro.", "Segundo."]
+        assert (items[0]["reviewer_name"] is not None) is named
+    assert first.pk != second.pk
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="DEFEITO: list_final_feedback só exclui comment='', e '   ' chega à equipe",
+)
+def test_parecer_antigo_so_com_espacos_nao_vira_parecer_vazio_para_a_equipe(
+    project, form
+):
+    # Avaliação finalizada antes da regra, com o campo "preenchido" só de espaços.
+    FinalEvaluationFactory(project=project, form=form, evaluated=True, comment="   ")
+    approve(project)
+
+    assert client_for(leader_of(project)).get(feedback_url(project)).json() == []

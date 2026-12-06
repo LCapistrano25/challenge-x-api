@@ -281,3 +281,71 @@ def test_edicao_em_configuracao_com_historico_ainda_pode_ser_excluida(admin):
 
     assert response.status_code == 204
     assert not TiebreakChange.objects.exists()
+
+
+def test_falha_no_recalculo_desfaz_a_troca_e_o_historico(
+    admin, edition, ranked, monkeypatch
+):
+    import importlib
+
+    from apps.editions.use_cases.set_tiebreak_order import set_tiebreak_order
+
+    module = importlib.import_module("apps.results.use_cases.calculate_results")
+
+    def broken(**kwargs):
+        raise RuntimeError("falha no cálculo")
+
+    monkeypatch.setattr(module, "calculate_results", broken)
+    before = orders(edition)
+
+    with pytest.raises(RuntimeError):
+        set_tiebreak_order(actor=admin, edition=edition, criterion_ids=[ranked.b.pk])
+
+    assert orders(edition) == before
+    assert not TiebreakChange.objects.exists()
+    assert result_of(ranked.projects[0]).course_rank == 1
+
+
+def test_homologado_recusa_sem_gravar_nada_e_a_leitura_continua(admin, edition, ranked):
+    ProjectResult.objects.filter(project=ranked.projects[0]).update(
+        approved_at=timezone.now()
+    )
+    before = orders(edition)
+
+    response = put(admin, edition, [ranked.b.pk])
+
+    assert response.status_code == 409
+    assert orders(edition) == before
+    assert not TiebreakChange.objects.exists()
+    assert result_of(ranked.projects[0]).course_rank == 1
+    assert client_for(admin).get(url(edition)).status_code == 200
+
+
+def test_homologacao_de_outra_edicao_nao_trava(admin, edition, criteria):
+    other = EditionFactory(status=EditionStatus.PUBLISHED)
+    ProjectResult.objects.create(
+        project=ProjectFactory(team__edition=other), approved_at=timezone.now()
+    )
+
+    assert put(admin, edition, [criteria[1].pk]).status_code == 200
+
+
+def test_repetir_o_mesmo_pedido_grava_o_historico_uma_vez(admin, edition, criteria):
+    ids = [criteria[1].pk, criteria[0].pk]
+
+    assert put(admin, edition, ids).status_code == 200
+    again = put(admin, edition, ids)
+
+    assert again.status_code == 200
+    assert again.json()["ranking_recalculated"] is False
+    assert TiebreakChange.objects.count() == 1
+
+
+def test_ids_de_outra_edicao_nao_alteram_nada(admin, edition, criteria):
+    foreign = CriterionFactory(edition=EditionFactory())
+
+    response = put(admin, edition, [criteria[1].pk, foreign.pk])
+
+    assert response.status_code == 400
+    assert orders(edition) == {"A": 1, "B": 2, "C": None}
+    assert not TiebreakChange.objects.exists()
