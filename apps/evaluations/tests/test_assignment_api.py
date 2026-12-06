@@ -8,7 +8,12 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.enums import UserRole
-from apps.accounts.factories import TeacherCourseFactory, UserFactory
+from apps.accounts.factories import (
+    ExternalReviewerFactory,
+    StudentFactory,
+    TeacherCourseFactory,
+    UserFactory,
+)
 from apps.core.tests.contract import mismatches, schema
 from apps.editions.enums import EditionStatus
 from apps.editions.factories import (
@@ -275,6 +280,61 @@ def test_edicao_encerrada_ainda_lista(edition, project):
     assert mismatches(response.data, schema("EvaluatorAssignments")) == []
     (row,) = response.data["projects"]
     assert [e["user_id"] for e in row["evaluators"]] == [ok.teacher_id]
+
+
+def test_edicao_em_configuracao_lista_vazio(edition, project):
+    assigned(project)
+    edition.__class__.objects.filter(pk=edition.pk).update(status=EditionStatus.SETUP)
+
+    response = admin_client().get(list_url(edition))
+
+    assert response.status_code == 200
+    assert response.data["projects"] == []
+
+
+def test_edicao_encerrada_lista_avaliadores_vagas_e_carga(edition, project):
+    ok = assigned(project)
+    off = assigned(project, active=False)
+    free = link(project).teacher
+    empty = ProjectFactory(team__edition=edition, challenge=project.challenge)
+    close(edition)
+
+    response = admin_client().get(list_url(edition))
+
+    assert response.status_code == 200
+    assert response.data["needed"] == 2
+    rows = {p["project_id"]: p for p in response.data["projects"]}
+    assert set(rows) == {project.pk, empty.pk}
+    assert rows[project.pk]["missing"] == 1
+    assert {e["user_id"]: e["available"] for e in rows[project.pk]["evaluators"]} == {
+        ok.teacher_id: True,
+        off.teacher_id: False,
+    }
+    assert rows[empty.pk]["missing"] == 2
+    assert rows[empty.pk]["evaluators"] == []
+    assert {t["user_id"]: t["project_count"] for t in response.data["teachers"]} == {
+        ok.teacher_id: 1,
+        off.teacher_id: 1,
+        free.pk: 0,
+    }
+    # Ler não sorteia: o projeto sem avaliador continua sem.
+    assert active(empty) == set()
+
+
+@pytest.mark.parametrize("who", ["professor", "aluno", "avaliador externo"])
+def test_edicao_encerrada_lista_so_para_o_admin(edition, project, who):
+    assigned(project)
+    close(edition)
+    user = {
+        "professor": lambda: link(project).teacher.user,
+        "aluno": lambda: StudentFactory().user,
+        "avaliador externo": lambda: ExternalReviewerFactory().user,
+    }[who]()
+    client = APIClient()
+    client.force_login(user)
+
+    assert APIClient().get(list_url(edition)).status_code == 401
+    assert client.get(list_url(edition)).status_code == 403
 
 
 def test_edicao_encerrada_recusa_escrita_com_409(edition, project):
