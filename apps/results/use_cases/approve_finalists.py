@@ -79,6 +79,12 @@ def _notify_results_approved(*, edition: Edition) -> None:
                 f"({result.course_rank}º lugar no curso)."
             )
 
+        has_feedback = (
+            result.finalist
+            and project.final_evaluations.filter(status="EVALUATED")
+            .exclude(comment="")
+            .exists()
+        )
         members = project.team.members.filter(active=True).select_related(
             "student__user"
         )
@@ -90,3 +96,13 @@ def _notify_results_approved(*, edition: Edition) -> None:
                 message=message,
                 link=f"/projects/{project.id}/scores",
             )
+            if has_feedback:
+                create_notification(
+                    user=member.student.user,
+                    notification_type=NotificationType.EVALUATION,
+                    title="Parecer final disponível",
+                    message=(
+                        f"A banca deixou o parecer final do projeto {project.title}."
+                    ),
+                    link=f"/projects/{project.id}/scores",
+                )
