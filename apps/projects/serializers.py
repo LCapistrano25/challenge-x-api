@@ -392,7 +392,7 @@ class StageDeliverableSerializer(serializers.Serializer):
         return DeliverableVersionSerializer(versions, many=True).data
 
 
-class DeadlineExtensionWriteSerializer(serializers.Serializer):
+class DeadlineExtensionWriteSerializer(StrictSerializer):
     stage_id = serializers.IntegerField()
     ends_at = serializers.DateTimeField()
     reason = serializers.CharField()
