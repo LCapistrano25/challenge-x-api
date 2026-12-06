@@ -17,6 +17,7 @@ from apps.public.selectors import (
 from apps.public.serializers import (
     PublicEditionListItemSerializer,
     PublicEditionSerializer,
+    PublicProjectDetailSerializer,
     PublicProjectSerializer,
     WinnerSerializer,
 )
@@ -88,4 +89,4 @@ class PublicProjectDetailView(APIView):
         project = get_public_project(project_id)
         if not project:
             raise Http404("Projeto não encontrado ou não disponível para o público.")
-        return Response(PublicProjectSerializer(project).data)
+        return Response(PublicProjectDetailSerializer(project).data)

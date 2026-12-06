@@ -105,6 +105,18 @@ class PublicProjectSerializer(serializers.Serializer):
     members = MemberNameSerializer(source="team.active_members", many=True)
 
 
+class PublicProjectDetailSerializer(PublicProjectSerializer):
+    """Só o detalhe (#417); advisor_email é dado de terceiro e nunca entra aqui."""
+
+    objective = serializers.CharField()
+    problem = serializers.CharField()
+    methodology = serializers.CharField()
+    target_audience = serializers.CharField()
+    location = serializers.CharField()
+    advisor_name = serializers.CharField()
+    reference_url = serializers.CharField()
+
+
 class WinnerSerializer(serializers.Serializer):
     award = serializers.IntegerField()
     course = CourseSummarySerializer(source="project.challenge.course")

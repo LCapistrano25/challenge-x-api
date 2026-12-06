@@ -294,3 +294,11 @@ def test_item_canvas_ou_swot_exige_conteudo(kind):
 @pytest.mark.parametrize("kind", [FieldKind.CANVAS, FieldKind.SWOT])
 def test_item_canvas_ou_swot_com_conteudo_e_valido(kind):
     SubmissionItemFactory(kind=kind, link="", content=valid_canvas()).full_clean()
+
+
+@pytest.mark.parametrize("url", ["ftp://example.com/a", "ftps://example.com/a"])
+def test_link_de_referencia_so_aceita_http_e_https(url):
+    projeto = ProjectFactory(reference_url=url)
+    with pytest.raises(ValidationError) as erro:
+        projeto.full_clean()
+    assert "reference_url" in erro.value.message_dict

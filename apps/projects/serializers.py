@@ -1,5 +1,6 @@
 import json
 
+from django.core.validators import URLValidator
 from django.urls import reverse
 from rest_framework import serializers
 
@@ -46,6 +47,32 @@ class ProjectDetailsSerializer(StrictSerializer):
     title = serializers.CharField(max_length=200)
     summary = serializers.CharField()
     objective = serializers.CharField(required=False, allow_blank=True, default="")
+    problem = serializers.CharField(
+        max_length=1000, required=False, allow_blank=True, default=""
+    )
+    methodology = serializers.CharField(
+        max_length=1000, required=False, allow_blank=True, default=""
+    )
+    target_audience = serializers.CharField(
+        max_length=200, required=False, allow_blank=True, default=""
+    )
+    location = serializers.CharField(
+        max_length=200, required=False, allow_blank=True, default=""
+    )
+    advisor_name = serializers.CharField(
+        max_length=150, required=False, allow_blank=True, default=""
+    )
+    advisor_email = serializers.EmailField(
+        max_length=254, required=False, allow_blank=True, default=""
+    )
+    # O URLField sozinho aceita ftp; o link público é só http e https.
+    reference_url = serializers.URLField(
+        max_length=1000,
+        required=False,
+        allow_blank=True,
+        default="",
+        validators=[URLValidator(schemes=["http", "https"])],
+    )
 
 
 class CourseSerializer(serializers.Serializer):
@@ -89,6 +116,13 @@ class ProjectSerializer(serializers.Serializer):
     title = serializers.CharField()
     summary = serializers.CharField()
     objective = serializers.CharField()
+    problem = serializers.CharField()
+    methodology = serializers.CharField()
+    target_audience = serializers.CharField()
+    location = serializers.CharField()
+    advisor_name = serializers.CharField()
+    advisor_email = serializers.CharField()
+    reference_url = serializers.CharField()
     status = serializers.CharField()
     courses = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField()
