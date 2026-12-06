@@ -17,7 +17,7 @@ Coluna **Resultado**: `ok`, `falhou #N` ou `bloqueado`.
 | # | Perfil | Chamada | Corpo | Esperado | Resultado |
 |---|---|---|---|---|---|
 | 1 | sem login | `GET /api/courses` | — | **200**, lista `{id, name}` só de cursos ativos. Anote o id de Engenharia de Software como `{CURSO_ES}`. | |
-| 2 | sem login | `GET /api/sdgs` | — | **200**, as ODS ativas com `id, number, title, description, icon` (a base local traz só algumas: 1, 2, 3, 9 e 16) | |
+| 2 | sem login | `GET /api/sdgs` | — | **200**, as ODS ativas com `id, number, title, description, icon` (a base migrada traz as 17) | |
 | 3 | sem login | `GET /api/admin/courses` | — | **401** `not_authenticated` | |
 | 4 | aluno | `GET /api/admin/courses` | — | **403** `permission_denied` | |
 | 5 | admin | `GET /api/admin/courses?search=engenharia&active=true` | — | **200**, lista com `term_count`, `active`, `created_at` | |
