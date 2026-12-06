@@ -259,16 +259,39 @@ def test_so_o_admin_acessa(edition, project):
         assert getattr(client, method)(url, data).status_code == 403
 
 
-def test_edicao_encerrada_responde_409(edition, project):
+def close(edition):
     edition.__class__.objects.filter(pk=edition.pk).update(
         status=EditionStatus.CLOSED, closed_at=timezone.now()
     )
+
+
+def test_edicao_encerrada_ainda_lista(edition, project):
+    ok = assigned(project)
+    close(edition)
+
+    response = admin_client().get(list_url(edition))
+
+    assert response.status_code == 200
+    assert mismatches(response.data, schema("EvaluatorAssignments")) == []
+    (row,) = response.data["projects"]
+    assert [e["user_id"] for e in row["evaluators"]] == [ok.teacher_id]
+
+
+def test_edicao_encerrada_recusa_escrita_com_409(edition, project):
+    old = assigned(project)
+    new = link(project).teacher
+    close(edition)
     client = admin_client()
 
-    for method, url, data in routes(edition, project):
-        response = getattr(client, method)(url, data, format="json")
+    writes = [
+        (replace_url(project, old.teacher_id), {"teacher_id": new.pk}),
+        (draw_url(project), None),
+    ]
+    for url, data in writes:
+        response = client.post(url, data, format="json")
         assert response.status_code == 409, url
         assert code(response) == "edition_closed"
+    assert active(project) == {old.teacher_id}
 
 
 def test_inexistentes_sao_404():

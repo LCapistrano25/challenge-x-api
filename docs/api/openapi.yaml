@@ -1524,6 +1524,7 @@ paths:
         **Regras de negócio:**
         - Entram os projetos de equipe ativa, com desafio, com a formação encerrada para a equipe ou já com avaliador; edição em configuração devolve projects vazio.
         - teachers traz os professores disponíveis nos cursos dos desafios ativos e quem já tem projeto; sem paginação.
+        - Edição encerrada também é listada (só leitura); a troca e o sorteio continuam recusados.
       x-status: confirmed
       x-requirements:
       - RF37
@@ -1565,20 +1566,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '409':
-          description: Conflito com uma regra de negócio.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-              examples:
-                edition_closed:
-                  summary: A edição está encerrada e não pode ser alterada.
-                  value:
-                    error:
-                      code: edition_closed
-                      message: A edição está encerrada e não pode ser alterada.
-                      details: null
   /api/admin/editions/{edition_id}/evaluators:
     get:
       tags:

@@ -694,7 +694,7 @@ Professor:
 - `GET` e `PUT .../stages/{stage_id}/evaluation` de projeto não atribuído: 403 `teacher_not_assigned` ("Este projeto não está atribuído a você."). Pode acontecer com a tela aberta, depois de uma troca: o rascunho não é mais salvo. `teacher_not_in_course` continua valendo.
 - Pedido de liderança e consulta de equipe não mudam.
 
-Admin (rotas novas; edição encerrada responde 409 `edition_closed`, inclusive na listagem):
+Admin (rotas novas; em edição encerrada a listagem responde 200 normalmente, só leitura, e a troca e o sorteio respondem 409 `edition_closed`: esconda ou desabilite esses botões):
 
 - `GET /api/admin/editions/{edition_id}/evaluator-assignments` (schema `EvaluatorAssignments`): `needed`, `projects` (sem paginação) e `teachers` com `project_count`. `available: false` é conta ou vínculo com o curso inativo; `missing` conta as vagas sem avaliador disponível. `title` pode vir vazio. Só entram projetos de equipe ativa, com desafio, com a formação encerrada ou já com avaliador.
 - `POST /api/admin/projects/{project_id}/evaluators/{user_id}/replace` com `{"teacher_id"}`: devolve a linha do projeto (`ProjectEvaluators`). 404 se `user_id` não está atribuído; 400 em `teacher_id` para professor de outro curso, inativo ou já atribuído. Substitutos: `GET /api/admin/teachers?course_id=&active=true`, tirando quem já está no projeto (já vem só quem tem vínculo ativo no curso).

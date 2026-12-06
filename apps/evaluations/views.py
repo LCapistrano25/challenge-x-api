@@ -7,7 +7,6 @@ from rest_framework.views import APIView
 from apps.accounts.enums import UserRole
 from apps.accounts.permissions import IsAdmin, IsExternalReviewer, IsStudent, IsTeacher
 from apps.editions.models import Edition, Stage
-from apps.editions.rules import ensure_edition_not_closed
 from apps.evaluations.models import (
     Evaluation,
     EvaluationItem,
@@ -343,7 +342,6 @@ class EvaluatorAssignmentListView(APIView):
         edition = Edition.objects.filter(pk=edition_id).first()
         if edition is None:
             raise NotFound("Edição não encontrada.")
-        ensure_edition_not_closed(edition)
         data = get_edition_assignments(edition)
         return Response(EvaluatorAssignmentsSerializer(data).data)
 

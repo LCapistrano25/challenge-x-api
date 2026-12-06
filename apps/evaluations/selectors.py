@@ -369,7 +369,7 @@ def list_assignment_rows(edition) -> list[dict]:
     shortcut: sem paginação, em poucas consultas; paginar se a edição passar de
     algumas centenas de projetos.
     """
-    if edition.status != EditionStatus.PUBLISHED:
+    if edition.status == EditionStatus.SETUP:
         return []
     formation = get_formation_stage(edition)
     projects = [
