@@ -745,6 +745,28 @@ Rotas novas, só do admin: `GET` e `PUT /api/admin/editions/{edition_id}/tiebrea
 
 ---
 
+## 30. Notificações para todos os perfis
+
+Sem rota nova: `GET /api/notifications` e `POST /api/notifications/{id}/read` já servem a todos os perfis; o sino pode aparecer para aluno, professor, avaliador externo e admin. Só no sistema (sem e-mail).
+
+Novos avisos e o `link` de cada um (o front deve mapear para uma rota que o perfil abre; link desconhecido não vira link):
+
+| Aviso | Para | `type` | `link` |
+|---|---|---|---|
+| Etapa aberta; Faltam 3 dias / Último dia para a entrega | equipe | `DELIVERABLE` | `/equipes/{team_id}` (etapa aberta), `/projects/{id}/deliverables` (prazos) |
+| Reenvio autorizado | equipe | `DELIVERABLE` | `/projects/{id}/deliverables` |
+| Prazo prorrogado | equipe | `DELIVERABLE` | `/equipes/{team_id}` |
+| Parecer final disponível | equipe finalista | `EVALUATION` | `/projects/{id}/scores` |
+| Projeto atribuído a você; Entrega pronta para avaliar; Faltam 3 dias para o fim da avaliação | professor | `EVALUATION` | `/teacher/projects` |
+| Pedido de liderança aguardando você (novo coordenador) | professor | `TEAM` | `/equipes/{team_id}` |
+| Convite para a etapa final; Formulário final publicado | avaliador externo | `EVALUATION` | `/evaluator/finalists` |
+| Novo chamado de suporte | admin | `SYSTEM` | `/support/tickets/{id}` |
+| Avaliações atrasadas; Projeto sem avaliador; Curso sem professores suficientes; Curso sem coordenador | admin | `SYSTEM` | `/admin/editions/{id}/evaluator-assignments` ou `/admin/editions/{id}` |
+
+Os lembretes por data dependem do comando `send_reminders` agendado no servidor (decisão do dono). Não há aviso ao avaliador externo por prazo: o formulário final não tem prazo.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -776,6 +798,7 @@ Rotas novas, só do admin: `GET` e `PUT /api/admin/editions/{edition_id}/tiebrea
 - [ ] Parecer final obrigatório ao finalizar e visível nas notas da equipe e no admin (item 27)
 - [ ] Tela de desempate no admin com histórico e aviso de ranking recalculado (item 28)
 - [ ] Canvas de seis blocos com dicas, exibindo também o formato antigo; publicar junto com a API (item 29)
+- [ ] Sino de notificações para todos os perfis, com os links do item 30
 
 ## Pontos em aberto (confirmar com o backend)
 
