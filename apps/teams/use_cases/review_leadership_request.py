@@ -104,6 +104,8 @@ def review_leadership_request(
             "O professor não está vinculado ao curso do desafio desta equipe."
         )
 
+    ensure_teacher_can_decide_leadership(teacher, team.project.challenge.course_id)
+
     if leadership_request.status != RequestStatus.PENDING:
         raise LeadershipRequestReviewRejected(
             "Esta solicitação não está mais pendente."
@@ -113,8 +115,6 @@ def review_leadership_request(
         raise LeadershipRequestReviewRejected(
             "Não é possível decidir solicitações de equipes desclassificadas."
         )
-
-    ensure_teacher_can_decide_leadership(teacher, team.project.challenge.course_id)
 
     if TeamMember.objects.filter(
         team=team,

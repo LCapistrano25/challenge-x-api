@@ -969,6 +969,19 @@ def test_outro_professor_do_curso_recebe_403_com_coordenador():
     assert mismatches(accepted.json(), schema("LeadershipRequest")) == []
 
 
+def test_nao_coordenador_recebe_403_mesmo_com_pedido_ja_decidido():
+    """A autorização vem antes do estado: quem não decide não vê a situação (#408)."""
+    team, project, student, leadership_request, other = course_with_pending_request()
+    TeacherCourseFactory(course=project.challenge.course, is_coordinator=True)
+    leadership_request.status = RequestStatus.REJECTED
+    leadership_request.save()
+
+    response = decide(other.user, leadership_request)
+
+    assert response.status_code == 403
+    assert response.data["error"]["code"] == "not_course_coordinator"
+
+
 def test_lista_visivel_a_todos_com_quem_pode_decidir():
     team, project, student, leadership_request, other = course_with_pending_request()
 
