@@ -14,7 +14,11 @@ from apps.accounts.factories import (
     UserFactory,
 )
 from apps.editions.enums import EditionStatus
-from apps.editions.factories import StageCriterionFactory, StageFactory
+from apps.editions.factories import (
+    CriterionFactory,
+    StageCriterionFactory,
+    StageFactory,
+)
 from apps.evaluations.enums import EvaluationStatus
 from apps.evaluations.models import Evaluation
 from apps.projects.factories import (
@@ -327,3 +331,26 @@ def test_painel_mostra_a_situacao_e_tira_equipe_inativa_das_pendencias(ctx, situ
     assert client.get(PAINEL, {"pending_only": "true"}).json()["results"] == []
     [inativa] = client.get(PAINEL).json()["results"]
     assert inativa["team_status"] == situacao
+
+
+def test_get_devolve_os_criterios_na_ordem_de_cadastro(ctx):
+    # Sem order_by o Postgres devolve pela ordem física (que muda ao editar uma
+    # linha) ou pelo índice (etapa, critério); as duas diferem da de cadastro.
+    etapa = ctx.c1.stage
+    primeiro, segundo = (
+        CriterionFactory(edition=etapa.edition),
+        CriterionFactory(edition=etapa.edition),
+    )
+    c3 = StageCriterionFactory(stage=etapa, criterion=segundo)
+    c4 = StageCriterionFactory(stage=etapa, criterion=primeiro)
+    ctx.c1.max_score = Decimal("2.00")
+    ctx.c1.save()
+
+    response = client_for(ctx.user).get(ctx.url)
+
+    assert [c["stage_criterion_id"] for c in response.data["criteria"]] == [
+        ctx.c1.pk,
+        ctx.c2.pk,
+        c3.pk,
+        c4.pk,
+    ]

@@ -85,7 +85,9 @@ class StageEvaluationView(APIView):
         form = {
             "project": project,
             "stage": stage,
-            "criteria": stage.criterion_links.select_related("criterion"),
+            "criteria": stage.criterion_links.select_related("criterion").order_by(
+                "pk"
+            ),
             "evaluation": get_evaluation(project, stage, request.user),
         }
         return Response(EvaluationFormSerializer(form).data)
