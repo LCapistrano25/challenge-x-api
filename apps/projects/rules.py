@@ -17,6 +17,7 @@ from apps.projects.exceptions import (
     FormationClosed,
     NotTeamLeader,
     ProjectAccessDenied,
+    ProjectEditingClosed,
     ProjectNotFound,
     ProjectTitleTaken,
     StageDeadlineClosed,
@@ -116,6 +117,15 @@ def ensure_formation_period_is_open(team) -> None:
 
     if not is_formation_open_for_team(team):
         raise FormationClosed()
+
+
+def ensure_project_details_editable(project) -> None:
+    """Os textos só mudam da formação até o último prazo de entrega (RF30)."""
+    # Import aqui: selectors importa os models de projects, que importam este módulo.
+    from apps.projects.selectors import get_details_editable_until
+
+    if get_details_editable_until(project) is None:
+        raise ProjectEditingClosed()
 
 
 def ensure_challenge_eligible(team, challenge) -> None:

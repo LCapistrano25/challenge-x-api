@@ -29,6 +29,7 @@ from apps.projects.exceptions import (
     FileTooLarge,
     FormationClosed,
     NotTeamLeader,
+    ProjectEditingClosed,
     ProjectNotFound,
     ProjectTitleTaken,
     StageDeadlineClosed,
@@ -309,7 +310,7 @@ def test_salvar_recusa_admin(team, project):
 
 def test_salvar_recusa_fora_do_prazo(team, leader, project):
     team.edition.stages.all().delete()
-    with pytest.raises(FormationClosed):
+    with pytest.raises(ProjectEditingClosed):
         save_project_details(actor=leader, team=team, title="Novo", summary="x")
 
 

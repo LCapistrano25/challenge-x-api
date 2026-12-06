@@ -509,7 +509,7 @@ def test_dados_fora_do_prazo(team, leader, project):
     team.edition.stages.all().delete()
     response = client_for(leader).put(url(team, "/details"), DETAILS, format="json")
     assert response.status_code == 409
-    assert error_code(response) == "formation_closed"
+    assert error_code(response) == "project_editing_closed"
 
 
 def test_dados_sem_desafio_escolhido(team, leader, project):

@@ -9,6 +9,7 @@ from apps.editions.models import Category, Challenge, StageSubmissionField
 from apps.projects.models import SubmissionVersion
 from apps.projects.selectors import (
     get_delivery_status,
+    get_details_editable_until,
     get_official_version,
     get_phase_status,
     get_submission_deadline,
@@ -126,10 +127,15 @@ class ProjectSerializer(serializers.Serializer):
     reference_url = serializers.CharField()
     # Quem marcou fica só no banco (#418).
     declaration_accepted_at = serializers.DateTimeField(allow_null=True)
+    details_editable_until = serializers.SerializerMethodField()
     status = serializers.CharField()
     courses = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField()
     updated_at = serializers.DateTimeField()
+
+    def get_details_editable_until(self, project):
+        until = get_details_editable_until(project)
+        return until and serializers.DateTimeField().to_representation(until)
 
     def get_courses(self, project):
         return CourseSerializer(get_team_courses(project.team), many=True).data
@@ -224,6 +230,13 @@ class DeliverableSubmissionSerializer(serializers.Serializer):
 class UserSummarySerializer(serializers.Serializer):
     user_id = serializers.IntegerField(source="pk")
     name = serializers.CharField()
+
+
+class ProjectRevisionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    edited_by = UserSummarySerializer(source="edited_by.user")
+    created_at = serializers.DateTimeField()
+    changes = serializers.JSONField()
 
 
 class DeliverableItemSerializer(serializers.Serializer):

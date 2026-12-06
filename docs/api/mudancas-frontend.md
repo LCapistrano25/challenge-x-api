@@ -647,6 +647,25 @@ Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3
 
 ---
 
+## 22. Textos do projeto editáveis ao longo do desafio
+
+- `Project` (também no painel do aluno) ganha `details_editable_until` (data e hora ou nulo). Campo obrigatório no schema: atualize tipos e mocks.
+- Com valor, `PUT /api/teams/{team_id}/project/details` está liberado até essa data, mesmo com a formação encerrada: é o maior entre o fim da formação (ou a janela extra) e os prazos de entrega da equipe, com prorrogação. Nulo trava os textos (antes da formação, depois do último prazo, edição não publicada, equipe desclassificada ou desfeita).
+- Desafio e categoria seguem presos à formação (409 `formation_closed`): depois dela, o salvar chama só `.../details`.
+- `.../details` deixa de responder `formation_closed`: fora do prazo é 409 `project_editing_closed`; equipe desclassificada, 409 `team_disqualified`. Mantenha o texto digitado na tela.
+- `accept_declaration` continua exigido enquanto `declaration_accepted_at` for nulo, inclusive nas edições depois da formação.
+
+---
+
+## 23. Histórico de alterações do projeto
+
+- Nova rota `GET /api/projects/{project_id}/revisions` → lista (sem paginação), a mais recente primeiro: `{id, edited_by: {user_id, name}, created_at, changes: [{field, previous, current}]}`; `[]` quando nada mudou.
+- `field` é o nome do campo em `Project` (schema `ProjectTextField`): traduza para o rótulo da tela. `previous` e `current` podem ser vazios; é texto puro.
+- Leem: integrantes ativos, professores do curso do desafio e admin (403 `project_access_denied` para os demais alunos e professores). Nunca em tela pública.
+- O primeiro cadastro e salvar sem mudança não geram registro.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -670,6 +689,8 @@ Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3
 - [ ] Enviar `accept_declaration` enquanto `declaration_accepted_at` for nulo (item 18)
 - [ ] Mostrar os vídeos da etapa e criar o bloco de cadastro no admin (item 20)
 - [ ] Níveis e faixas do Quadro 1 na tela de rubricas; edição nova já vem preenchida (item 21)
+- [ ] Liberar os textos do projeto por `details_editable_until` e tratar `project_editing_closed` (item 22)
+- [ ] "Histórico de alterações" no projeto da equipe, na avaliação do professor e no detalhe da equipe no admin (item 23)
 
 ## Pontos em aberto (confirmar com o backend)
 
