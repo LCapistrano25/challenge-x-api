@@ -44,6 +44,11 @@ urlpatterns = [
         views.EditionCriteriaView.as_view(),
         name="edition-criteria",
     ),
+    path(
+        "editions/<int:edition_id>/tiebreak",
+        views.EditionTiebreakView.as_view(),
+        name="edition-tiebreak",
+    ),
     path("editions", views.EditionListView.as_view(), name="edition-list"),
     path(
         "editions/<int:edition_id>/publish",

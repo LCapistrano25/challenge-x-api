@@ -120,6 +120,16 @@ def ensure_edition_not_closed(edition) -> None:
         raise EditionClosed()
 
 
+def ensure_tiebreak_criteria(edition, criterion_ids: list[int]) -> None:
+    """A ordem de desempate lista critérios da edição, sem repetir (Art. 24)."""
+    if len(set(criterion_ids)) != len(criterion_ids):
+        raise ValidationError({"criterion_ids": "Há critério repetido."})
+    criteria = apps.get_model("editions", "Criterion").objects
+    found = criteria.filter(edition=edition, pk__in=criterion_ids).count()
+    if found != len(criterion_ids):
+        raise ValidationError({"criterion_ids": "Há critério que não é da edição."})
+
+
 def ensure_course_is_active(course_id: int) -> None:
     """Exige curso existente e ativo para a abrangência do avaliador (RF11)."""
     courses = apps.get_model("core", "Course").objects

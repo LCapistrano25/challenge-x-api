@@ -711,6 +711,17 @@ Admin (rotas novas; edição encerrada responde 409 `edition_closed`, inclusive 
 
 ---
 
+## 28. Desempate ajustável até a homologação
+
+Rotas novas, só do admin: `GET` e `PUT /api/admin/editions/{edition_id}/tiebreak`.
+
+- `GET` (schema `Tiebreak`): `criteria` (todos os critérios, `{id, name, tiebreak_order}`, os que desempatam primeiro) e `history` (mais recente primeiro: `changed_by {user_id, name}`, `created_at`, `previous` e `current` como listas `{id, name}`).
+- `PUT` com `{"criterion_ids": [...]}` na ordem desejada; `[]` limpa. Resposta (`TiebreakResult`) é o mesmo corpo mais `ranking_recalculated`. Com `true`: "Ranking recalculado. Revise os finalistas." (o pódio, se já calculado, também é refeito).
+- 409 `results_already_approved` (tela em leitura) e `edition_closed`; 400 em `criterion_ids` para id repetido ou de outra edição.
+- Vale com avaliações existentes, sem as travas de `PATCH /api/admin/criteria/{id}`. Lembrar na tela: "O regulamento (Art. 24) define o Critério 1 e depois o Critério 4."
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -740,6 +751,7 @@ Admin (rotas novas; edição encerrada responde 409 `edition_closed`, inclusive 
 - [ ] Botões de decidir só com `can_decide`, aviso do coordenador e `not_course_coordinator` (item 25)
 - [ ] Lista do professor só com os atribuídos, tratar `teacher_not_assigned` e criar a tela "Avaliadores dos projetos" no admin (item 26)
 - [ ] Parecer final obrigatório ao finalizar e visível nas notas da equipe e no admin (item 27)
+- [ ] Tela de desempate no admin com histórico e aviso de ranking recalculado (item 28)
 
 ## Pontos em aberto (confirmar com o backend)
 

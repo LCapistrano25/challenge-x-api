@@ -375,6 +375,20 @@ SC["CriterionCreate"] = obj({"name": STR(ex="Inovação", minLength=1, maxLength
                              "tiebreak_order": nul(INT(ex=1, minimum=1, maximum=32767))}, ["name"], strict=True)
 SC["CriterionUpdate"] = obj({"name": STR(ex="Inovação", minLength=1, maxLength=150), "rubric": nul(TXT(ex="Faixas revisadas.")), "tiebreak_order": nul(INT(ex=None, minimum=1, maximum=32767))},
                             desc="Ao menos um campo deve ser informado.", strict=True, minProperties=1)
+SC["TiebreakCriterion"] = obj({"id": INT(ex=21), "name": STR(ex="Inovação"),
+                               "tiebreak_order": nul(INT("Posição no desempate; nulo quando não desempata.", 1, minimum=1))},
+                              ["id", "name", "tiebreak_order"])
+SC["TiebreakChange"] = obj({"changed_by": ref("UserSummary"), "created_at": DT(),
+                            "previous": arr(ref("CriterionRef"), description="Ordem anterior, com os nomes da época."),
+                            "current": arr(ref("CriterionRef"), description="Ordem nova.")},
+                           ["changed_by", "created_at", "previous", "current"])
+_TIEBREAK = {"criteria": arr(ref("TiebreakCriterion"), description="Todos os critérios da edição; os que desempatam vêm primeiro, na ordem."),
+             "history": arr(ref("TiebreakChange"), description="Da mudança mais recente para a mais antiga.")}
+SC["Tiebreak"] = obj(_TIEBREAK, ["criteria", "history"])
+SC["TiebreakResult"] = obj(_TIEBREAK | {"ranking_recalculated": BOOL("true quando havia ranking gravado e ele foi recalculado; os finalistas não mudam.", True)},
+                           ["criteria", "history", "ranking_recalculated"])
+SC["TiebreakWrite"] = obj({"criterion_ids": arr(INT(ex=21, minimum=1), uniqueItems=True, description="Critérios na ordem do desempate; lista vazia limpa.")},
+                          ["criterion_ids"], strict=True)
 SC["DeliverableField"] = obj({
     "id": INT(ex=31), "kind": ref("FieldType"), "label": STR(ex="Relatório técnico (PDF)"), "required": BOOL(ex=True),
     "formats": nul(STR("Formatos permitidos (somente FILE).", "pdf")), "max_size_mb": nul(INT(ex=10, minimum=1)),
@@ -1154,6 +1168,16 @@ op("patch", "/api/admin/criteria/{criterion_id}", "editionsUpdateCriterion", "ed
 op("delete", "/api/admin/criteria/{criterion_id}", "editionsDeleteCriterion", "editions", "Excluir critério sem vínculo com etapa", ["RF06"], ["ADMIN"],
    "Exclui critério não vinculado a nenhuma etapa.", params=["CriterionId"], ok_code="204", ok_desc="Critério excluído.", errs=["404"],
    conflicts=[("criterion_linked_to_stage", "O critério está vinculado a uma etapa."), CLOSED])
+op("get", "/api/admin/editions/{edition_id}/tiebreak", "editionsGetTiebreak", "editions", "Consultar o desempate", ["RF06", "RF15"], ["ADMIN"],
+   "Critérios da edição com a ordem de desempate e o histórico das mudanças.", params=["EditionId"], ok=ref("Tiebreak"), errs=["404"])
+op("put", "/api/admin/editions/{edition_id}/tiebreak", "editionsSetTiebreak", "editions", "Definir o desempate", ["RF06", "RF15"], ["ADMIN"],
+   "Substitui a ordem inteira do desempate.", params=["EditionId"], body=ref("TiebreakWrite"), ok=ref("TiebreakResult"), errs=["404"],
+   rules=["Vale com a edição publicada e com avaliações existentes, até a homologação do resultado.",
+          "Critério fora da lista fica sem ordem. Id repetido ou de outra edição: 400 validation_error em criterion_ids.",
+          "Ranking já calculado (e o pódio, se calculado) é refeito; os finalistas escolhidos não mudam.",
+          "Cada mudança grava quem, quando, a ordem anterior e a nova; salvar a mesma ordem não grava nada.",
+          "O regulamento (Art. 24) define o Critério 1 e depois o Critério 4."],
+   conflicts=[("results_already_approved", "O resultado da edição já foi homologado."), CLOSED])
 op("get", "/api/admin/editions/{edition_id}/stages", "editionsListStages", "editions", "Listar etapas da edição", ["RF07"], ["ADMIN"],
    "Lista o cronograma com campos de entrega.", params=["EditionId"], ok=arr(ref("Stage")), errs=["404"])
 op("post", "/api/admin/editions/{edition_id}/stages", "editionsCreateStage", "editions", "Cadastrar etapa", ["RF07"], ["ADMIN"],
