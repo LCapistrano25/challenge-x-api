@@ -636,6 +636,17 @@ Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3
 
 ---
 
+## 21. Edição nova nasce preenchida
+
+**Publicar o front antes ou junto da API:** sem os níveis do Quadro 1, a tela mostra o texto oficial como rubrica não preenchida.
+
+- Sem mudança no contrato. `POST /api/admin/editions` passa a gravar 2 categorias ativas (sem descrição) e os 7 critérios do Quadro 1, com `tiebreak_order` 1 em "Observância das regras propostas" e 2 em "Clareza e objetividade dos resultados". Edições existentes não mudam.
+- `rubric` vem com uma linha por nível: `Insatisfatório (0 a 2,5): <texto>`, depois `Regular (2,6 a 5,0)`, `Bom (5,1 a 7,4)` e `Excelente (7,5 a 10)`.
+- Telas e mocks não podem supor edição nova sem critérios ou categorias. Cadastrar nome repetido dá 409 `criterion_name_taken` ou `category_name_taken`; usar a posição 1 ou 2 de desempate dá 409 `tiebreak_order_taken`.
+- Ligar os critérios às etapas, com o peso, continua manual.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -658,6 +669,7 @@ Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3
 - [ ] Enviar `accepted_terms_version` no cadastro e criar a tela de aceite para `terms_pending` (item 17)
 - [ ] Enviar `accept_declaration` enquanto `declaration_accepted_at` for nulo (item 18)
 - [ ] Mostrar os vídeos da etapa e criar o bloco de cadastro no admin (item 20)
+- [ ] Níveis e faixas do Quadro 1 na tela de rubricas; edição nova já vem preenchida (item 21)
 
 ## Pontos em aberto (confirmar com o backend)
 
