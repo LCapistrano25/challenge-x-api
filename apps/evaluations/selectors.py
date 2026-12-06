@@ -173,7 +173,7 @@ def get_project_scores(project: Project) -> list[dict]:
         visible = status != ScoreStatus.PENDING
         evaluations = finalized[stage.pk]
         criteria = []
-        for link in stage.criterion_links.select_related("criterion"):
+        for link in stage.criterion_links.select_related("criterion").order_by("pk"):
             points = [
                 item.points
                 for evaluation in evaluations
