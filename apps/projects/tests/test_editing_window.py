@@ -9,7 +9,7 @@ from apps.accounts.enums import UserRole
 from apps.accounts.factories import UserFactory
 from apps.core.tests.contract import mismatches, schema
 from apps.editions.enums import EditionStatus
-from apps.editions.factories import ChallengeFactory, StageFactory
+from apps.editions.factories import ChallengeFactory, EditionFactory, StageFactory
 from apps.projects.exceptions import FormationClosed, ProjectEditingClosed
 from apps.projects.factories import DeadlineExtensionFactory, ProjectFactory
 from apps.projects.selectors import get_details_editable_until
@@ -221,3 +221,21 @@ def test_api_devolve_o_prazo_ou_nulo(team, leader, project):
     )
     assert refused.status_code == 409
     assert error_code(refused) == "project_editing_closed"
+
+
+def test_entrega_de_outra_edicao_nao_estende_o_prazo(team, leader, project):
+    delivery(team.edition, -9, -1)
+    delivery(EditionFactory(), 5, 15)
+
+    assert_closed(team, leader, project)
+
+
+def test_painel_do_aluno_traz_o_mesmo_prazo_do_projeto(team, leader, project):
+    delivery(team.edition, 5, 15)
+    client = client_for(leader)
+
+    dashboard = client.get("/api/me/dashboard").json()
+
+    until = client.get(url(team)).json()["details_editable_until"]
+    assert until is not None
+    assert dashboard["project"]["details_editable_until"] == until

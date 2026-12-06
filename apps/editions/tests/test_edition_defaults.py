@@ -109,3 +109,18 @@ def test_falha_na_pre_carga_nao_deixa_edicao(admin, monkeypatch):
 
     assert not Edition.objects.exists()
     assert not Category.objects.exists()
+
+
+def test_toda_rubrica_tem_os_quatro_niveis_na_ordem(edicao):
+    niveis = [
+        "Insatisfatório (0 a 2,5)",
+        "Regular (2,6 a 5,0)",
+        "Bom (5,1 a 7,4)",
+        "Excelente (7,5 a 10)",
+    ]
+    for criterio in edicao.criteria.all():
+        linhas = criterio.rubric.split("\n")
+
+        assert [linha.split(": ", 1)[0] for linha in linhas] == niveis, criterio.name
+        # O regulamento termina todo descritor com ponto (único acréscimo: critério 3).
+        assert all(linha.endswith(".") for linha in linhas), criterio.name
