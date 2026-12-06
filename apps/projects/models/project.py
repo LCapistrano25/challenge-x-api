@@ -46,6 +46,18 @@ class Project(TimeStampedModel):
         blank=True,
         validators=[URLValidator(schemes=["http", "https"])],
     )
+    # Declaração marcada pela liderança; vale uma vez por projeto (#418).
+    declaration_accepted_at = models.DateTimeField(
+        "declaração aceita em", null=True, blank=True
+    )
+    declaration_accepted_by = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+        verbose_name="declaração aceita por",
+    )
     challenge = models.ForeignKey(
         "editions.Challenge",
         on_delete=models.PROTECT,
