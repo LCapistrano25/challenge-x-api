@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsAdmin, IsExternalReviewer, IsStudent, IsTeacher
 from apps.editions.models import Edition, Stage
+from apps.editions.rules import ensure_edition_not_closed
 from apps.evaluations.models import (
     Evaluation,
     EvaluationItem,
@@ -17,9 +18,12 @@ from apps.evaluations.rules import (
     ensure_final_form_published,
     ensure_reviewer_covers_finalist,
     ensure_stage_is_evaluable,
+    ensure_teacher_assigned,
     ensure_teacher_in_challenge_course,
 )
 from apps.evaluations.selectors import (
+    get_edition_assignments,
+    get_project_assignment,
     get_project_scores,
     list_finalists,
     list_finalized_evaluations,
@@ -31,6 +35,7 @@ from apps.evaluations.serializers import (
     EvaluationFormSerializer,
     EvaluationSerializer,
     EvaluationWriteSerializer,
+    EvaluatorAssignmentsSerializer,
     FinalEvaluationFormSerializer,
     FinalEvaluationSerializer,
     FinalEvaluationWriteSerializer,
@@ -38,17 +43,21 @@ from apps.evaluations.serializers import (
     FinalFormWriteSerializer,
     FinalistQuerySerializer,
     FinalistRowSerializer,
+    ProjectEvaluatorsSerializer,
     ProjectScoresSerializer,
     RectificationSerializer,
     RectificationWriteSerializer,
+    ReplaceEvaluatorSerializer,
     TeacherProjectQuerySerializer,
     TeacherProjectRowSerializer,
 )
 from apps.evaluations.use_cases.configure_final_form import configure_final_form
+from apps.evaluations.use_cases.draw_evaluators import fill_project_evaluators
 from apps.evaluations.use_cases.evaluate_finalist import evaluate_finalist
 from apps.evaluations.use_cases.evaluate_submission import evaluate_submission
 from apps.evaluations.use_cases.publish_final_form import publish_final_form
 from apps.evaluations.use_cases.rectify_score import rectify_score
+from apps.evaluations.use_cases.replace_evaluator import replace_evaluator
 from apps.projects.models import Project
 from apps.projects.rules import ensure_actor_can_view_project
 from config.pagination import DefaultPagination
@@ -77,6 +86,7 @@ class StageEvaluationView(APIView):
     def get(self, request, project_id, stage_id):
         project, stage = get_project_and_stage(project_id, stage_id)
         ensure_teacher_in_challenge_course(request.user.teacher, project)
+        ensure_teacher_assigned(request.user.teacher, project)
         try:
             ensure_stage_is_evaluable(stage)
         except DjangoValidationError as e:
@@ -288,3 +298,52 @@ class FinalEvaluationView(APIView):
             finalize=data["status"] == "EVALUATED",
         )
         return Response(FinalEvaluationSerializer(evaluation).data)
+
+
+def get_assignment_project(project_id):
+    project = Project.objects.select_related("edition").filter(pk=project_id).first()
+    if project is None:
+        raise NotFound("Projeto não encontrado.")
+    return project
+
+
+def project_assignment_response(project):
+    row = get_project_assignment(project)
+    return Response(ProjectEvaluatorsSerializer(row).data)
+
+
+class EvaluatorAssignmentListView(APIView):
+    permission_classes = [IsAdmin]
+
+    def get(self, request, edition_id):
+        edition = Edition.objects.filter(pk=edition_id).first()
+        if edition is None:
+            raise NotFound("Edição não encontrada.")
+        ensure_edition_not_closed(edition)
+        data = get_edition_assignments(edition)
+        return Response(EvaluatorAssignmentsSerializer(data).data)
+
+
+class ReplaceEvaluatorView(APIView):
+    permission_classes = [IsAdmin]
+
+    def post(self, request, project_id, user_id):
+        project = get_assignment_project(project_id)
+        serializer = ReplaceEvaluatorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        replace_evaluator(
+            actor=request.user,
+            project=project,
+            teacher_id=user_id,
+            substitute_id=serializer.validated_data["teacher_id"],
+        )
+        return project_assignment_response(project)
+
+
+class DrawProjectEvaluatorsView(APIView):
+    permission_classes = [IsAdmin]
+
+    def post(self, request, project_id):
+        project = get_assignment_project(project_id)
+        fill_project_evaluators(project=project)
+        return project_assignment_response(project)

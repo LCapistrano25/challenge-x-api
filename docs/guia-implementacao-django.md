@@ -500,7 +500,7 @@ Esta é a tabela que evita sinônimo. Termo que não estiver aqui não é traduz
 | Solicitação de entrada | `JoinRequest` | Certificado | `Certificate` |
 | Solicitação de liderança | `LeadershipRequest` | Log de auditoria | `AuditLog` (fase 2) |
 | Observação sobre integrante | `MemberNote` | Domínio de e-mail | `EmailDomain` |
-| Projeto | `Project` | | |
+| Projeto | `Project` | Avaliador do projeto (sorteado) | `ProjectEvaluator` |
 
 ### Atores
 

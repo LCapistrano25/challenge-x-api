@@ -1,12 +1,13 @@
 from collections import Counter, defaultdict
 from decimal import Decimal
 
-from django.db.models import Prefetch, Q
+from django.db.models import F, Prefetch, Q
 from django.utils import timezone
 
-from apps.accounts.models import ExternalReviewer, Teacher
+from apps.accounts.models import ExternalReviewer, Teacher, TeacherCourse
 from apps.editions.enums import EditionStatus, StageKind
 from apps.editions.models import EditionReviewer, Stage
+from apps.editions.rules import teachers_needed
 from apps.evaluations.enums import EvaluationStatus, FinalEvaluationStatus, ScoreStatus
 from apps.evaluations.exceptions import FinalFormNotPublished
 from apps.evaluations.models import (
@@ -14,9 +15,11 @@ from apps.evaluations.models import (
     EvaluationItem,
     FinalEvaluation,
     FinalForm,
+    ProjectEvaluator,
     ScoreRectification,
     StageScore,
 )
+from apps.evaluations.rules import get_formation_stage, is_formation_closed
 from apps.projects.enums import DeliveryStatus
 from apps.projects.models import DeadlineExtension, Project, SubmissionVersion
 from apps.projects.selectors import get_delivery_status
@@ -32,11 +35,11 @@ def list_teacher_rows(
 ) -> list[dict]:
     """Painel do professor: uma linha por projeto e etapa avaliável (RF37).
 
-    Vale para projetos de edição publicada cujo desafio é de curso com vínculo
-    ativo do professor. O status da entrega é derivado (P-27): versão no prazo
-    da equipe = enviada; sem versão, prazo aberto = não enviada e prazo
-    encerrado = não entregue. Equipe inativa aparece na lista, mas nunca como
-    pendência: o professor não pode avaliá-la.
+    Vale para os projetos atribuídos ao professor (sorteio), de edição publicada
+    e com desafio de curso em que o vínculo dele está ativo. O status da entrega
+    é derivado (P-27): versão no prazo da equipe = enviada; sem versão, prazo
+    aberto = não enviada e prazo encerrado = não entregue. Equipe inativa aparece
+    na lista, mas nunca como pendência: o professor não pode avaliá-la.
 
     shortcut: monta as linhas em memória, em poucas consultas; trocar por
     paginação no banco se a edição passar de alguns milhares de projetos. A regra
@@ -52,6 +55,10 @@ def list_teacher_rows(
         Project.objects.filter(
             challenge__course_id__in=course_ids,
             edition__status=EditionStatus.PUBLISHED,
+            # Num só filter: as três condições valem para o mesmo vínculo.
+            evaluators__teacher=teacher,
+            evaluators__removed_at__isnull=True,
+            evaluators__course_id=F("challenge__course_id"),
         )
         .select_related("team", "challenge__course")
         .order_by("pk")
@@ -267,3 +274,109 @@ def list_finalists(
         }
         for project in projects
     ]
+
+
+def list_available_links(course_ids):
+    """Vínculos que podem ser sorteados: ativos, de professor com conta ativa."""
+    return TeacherCourse.objects.filter(
+        course_id__in=course_ids, active=True, teacher__user__is_active=True
+    )
+
+
+def _assignable_projects(**filters):
+    links = ProjectEvaluator.objects.filter(removed_at__isnull=True)
+    return (
+        Project.objects.filter(
+            team__status=TeamStatus.ACTIVE, challenge__isnull=False, **filters
+        )
+        .select_related("team", "challenge__course")
+        .prefetch_related(
+            Prefetch(
+                "evaluators",
+                links.select_related("teacher__user").order_by("assigned_at", "pk"),
+                to_attr="active_evaluators",
+            )
+        )
+        .order_by("pk")
+    )
+
+
+def _assignment_rows(projects, needed: int) -> list[dict]:
+    """Uma linha por projeto; avaliador indisponível não ocupa vaga."""
+    available = set(
+        list_available_links({p.challenge.course_id for p in projects}).values_list(
+            "course_id", "teacher_id"
+        )
+    )
+    rows = []
+    for project in projects:
+        course_id = project.challenge.course_id
+        evaluators = [
+            {
+                "user_id": link.teacher_id,
+                "name": link.teacher.user.name,
+                "available": link.course_id == course_id
+                and (course_id, link.teacher_id) in available,
+            }
+            for link in project.active_evaluators
+        ]
+        rows.append(
+            {
+                "project": project,
+                "title": project.title,
+                "team": project.team,
+                "course": project.challenge.course,
+                "evaluators": evaluators,
+                "missing": max(needed - sum(e["available"] for e in evaluators), 0),
+            }
+        )
+    return rows
+
+
+def list_assignment_rows(edition) -> list[dict]:
+    """Projetos que já podem ter avaliadores, com os atribuídos e as vagas.
+
+    shortcut: sem paginação, em poucas consultas; paginar se a edição passar de
+    algumas centenas de projetos.
+    """
+    if edition.status != EditionStatus.PUBLISHED:
+        return []
+    formation = get_formation_stage(edition)
+    projects = [
+        p
+        for p in _assignable_projects(edition=edition)
+        if p.active_evaluators or is_formation_closed(p.team, formation)
+    ]
+    return _assignment_rows(projects, teachers_needed(edition))
+
+
+def get_project_assignment(project: Project) -> dict:
+    """A linha de um projeto, para a resposta da troca e do sorteio."""
+    projects = list(_assignable_projects(pk=project.pk))
+    return _assignment_rows(projects, teachers_needed(project.edition))[0]
+
+
+def get_edition_assignments(edition) -> dict:
+    """Projetos com seus avaliadores e a carga de cada professor (RF37).
+
+    Entram na carga os professores disponíveis nos cursos dos desafios ativos e
+    quem já tem projeto, mesmo indisponível.
+    """
+    rows = list_assignment_rows(edition)
+    load = Counter(e["user_id"] for row in rows for e in row["evaluators"])
+    available = list_available_links(
+        edition.challenges.filter(active=True).values("course_id")
+    ).values("teacher_id")
+    teachers = (
+        Teacher.objects.filter(Q(pk__in=available) | Q(pk__in=list(load)))
+        .select_related("user")
+        .order_by("user__name", "pk")
+    )
+    return {
+        "needed": teachers_needed(edition),
+        "projects": rows,
+        "teachers": [
+            {"user_id": t.pk, "name": t.user.name, "project_count": load[t.pk]}
+            for t in teachers
+        ],
+    }

@@ -857,6 +857,21 @@ SC["Notification"] = obj({"id": UUID(ex="c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"),
                          ["id", "type", "title", "message", "link", "read_at", "created_at"])
 
 # ---------------------------------------------------------------- paginated
+SC["ProjectEvaluators"] = obj({
+    "project_id": INT(ex=40), "title": STR("Vazio quando a equipe ainda não deu título ao projeto.", "Monitoramento inteligente do consumo de água"),
+    "team": ref("TeamRef"), "course": ref("CourseSummary"),
+    "evaluators": arr(obj({"user_id": USER_ID(), "name": STR(ex="Maria Souza"),
+                           "available": BOOL("false com a conta ou o vínculo com o curso inativo.", True)},
+                          ["user_id", "name", "available"])),
+    "missing": INT("Vagas sem avaliador disponível.", 0, minimum=0),
+}, ["project_id", "title", "team", "course", "evaluators", "missing"], desc="Projeto e seus avaliadores atribuídos.")
+SC["EvaluatorAssignments"] = obj({
+    "needed": INT("Avaliadores por projeto: o maior min_evaluations das etapas pontuadas.", 2, minimum=0),
+    "projects": arr(ref("ProjectEvaluators")),
+    "teachers": arr(obj({"user_id": USER_ID(), "name": STR(ex="Maria Souza"), "project_count": INT("Projetos da lista atribuídos ao professor.", 3, minimum=0)},
+                        ["user_id", "name", "project_count"])),
+}, ["needed", "projects", "teachers"])
+SC["EvaluatorReplace"] = obj({"teacher_id": USER_ID("user_id do professor substituto.", 43)}, ["teacher_id"])
 PStudent = paginated("StudentAdmin"); PTeacher = paginated("TeacherAdmin"); PEval = paginated("ExternalEvaluatorAdmin")
 PPublicProject = paginated("PublicProject"); PTeamListing = paginated("TeamListing"); PAdminTeam = paginated("AdminTeamListItem")
 PInvitable = paginated("InvitableStudent"); PTeacherRow = paginated("TeacherProjectRow"); PFinalist = paginated("FinalistRow"); PLeader = paginated("LeadershipRequest")
@@ -1461,19 +1476,21 @@ op("post", "/api/admin/teams/{team_id}/deadline-extensions", "projectsCreateDead
 op("get", "/api/teacher/projects", "evaluationsListTeacherProjects", "evaluations", "Painel de acompanhamento do curso", ["RF37"], ["TEACHER"],
    "Lista os projetos dos cursos com vínculo ativo do professor, com status das entregas e das avaliações.",
    params=["CourseFilter", "StageFilter", "PendingOnly"] + PAGE, ok=PTeacherRow,
-   authz="Somente projetos cujo desafio pertence a curso com vínculo ativo do professor. Não há atribuição individual de projetos.",
-   rules=["Uma linha por projeto e etapa pontuada de entrega, só de edição publicada.",
+   authz="Somente os projetos atribuídos ao professor no sorteio, cujo desafio pertence a curso com vínculo ativo dele.",
+   rules=["Antes do sorteio, que acontece depois do fim da formação, a lista vem vazia.",
+          "Uma linha por projeto e etapa pontuada de entrega, só de edição publicada.",
           "deliverable_status é derivado (P-27): versão no prazo da equipe = SUBMITTED; sem versão e prazo aberto = NOT_SUBMITTED; sem versão e prazo encerrado = NOT_DELIVERED.",
           "pending_only devolve só entregas SUBMITTED, de equipe ativa, que o professor autenticado ainda não finalizou.",
           "team_status informa a situação da equipe; desclassificada ou desfeita continua na lista completa, mas não pode ser avaliada."],
    pend=["P-27"])
 op("get", "/api/projects/{project_id}/stages/{stage_id}/evaluation", "evaluationsGetMyEvaluation", "evaluations", "Formulário e avaliação do professor",
    ["RF38"], ["TEACHER"], "Retorna critérios e pontuações máximas da etapa e a avaliação do professor autenticado, se existir.",
-   params=["ProjectId", "StageId"], ok=ref("EvaluationForm"), errs=["404"], authz="Vínculo ativo com o curso do desafio do projeto.",
-   rules=["Etapa sem avaliação do professor (não pontuada ou que não é SUBMISSION) responde 404: não há formulário."])
+   params=["ProjectId", "StageId"], ok=ref("EvaluationForm"), errs=["404"], authz="Vínculo ativo com o curso do desafio e atribuição ativa no projeto.",
+   rules=["Professor sem vínculo com o curso volta 403 teacher_not_in_course; do curso, mas não sorteado para o projeto, 403 teacher_not_assigned.",
+          "Etapa sem avaliação do professor (não pontuada ou que não é SUBMISSION) responde 404: não há formulário."])
 op("put", "/api/projects/{project_id}/stages/{stage_id}/evaluation", "evaluationsSaveMyEvaluation", "evaluations", "Salvar avaliação da entrega",
    ["RF38"], ["TEACHER"], "Cria ou atualiza a avaliação do professor autenticado (uma por professor, projeto e etapa).",
-   params=["ProjectId", "StageId"], body=ref("EvaluationWrite"), ok=ref("Evaluation"), errs=["404"], authz="Vínculo ativo com o curso do desafio do projeto.",
+   params=["ProjectId", "StageId"], body=ref("EvaluationWrite"), ok=ref("Evaluation"), errs=["404"], authz="Vínculo ativo com o curso do desafio e atribuição ativa no projeto.",
    rules=["Somente etapas pontuadas do tipo SUBMISSION.", "0 ≤ points ≤ max_score do critério (400 points_out_of_range).",
           "Só avalia projeto com entrega válida: versão enviada até o prazo da equipe, com a prorrogação se houver.",
           "Só avalia projeto de equipe ativa: desclassificada ou desfeita é recusada (#304).",
@@ -1483,7 +1500,7 @@ op("put", "/api/projects/{project_id}/stages/{stage_id}/evaluation", "evaluation
           "Ao finalizar, recalcula stage_score (média simples; DEFINITIVE quando evaluation_count ≥ min_evaluations). A retificação do admin (RF14) também recalcula.",
           "Quando a nota da etapa passa a DEFINITIVE, notifica os integrantes ativos (EVALUATION), uma vez por etapa (#399).",
           "Respeita o prazo de avaliação (P-19).",
-          "Violações de regra (avaliação finalizada, prazo, entrega inválida, equipe não ativa, critério repetido) voltam como 400 validation_error; professor sem vínculo com o curso volta 403 teacher_not_in_course."],
+          "Violações de regra (avaliação finalizada, prazo, entrega inválida, equipe não ativa, critério repetido) voltam como 400 validation_error; professor sem vínculo com o curso volta 403 teacher_not_in_course e o não sorteado para o projeto, 403 teacher_not_assigned."],
    conflicts=[CLOSED],
    pend=["P-19", "P-21", "P-33"])
 op("get", "/api/admin/projects/{project_id}/evaluations", "evaluationsListProjectEvaluations", "evaluations", "Avaliações finalizadas do projeto",
@@ -1597,6 +1614,27 @@ op("patch", "/api/admin/support/tickets/{ticket_id}", "supportAdminUpdateTicket"
           "responded_at recebe o momento do envio quando support_response muda para outro texto não vazio; volta a nulo quando a resposta é apagada; reenviar a mesma resposta não muda a data (#399)."],
    conflicts=[("invalid_status_transition", "Transição de status não permitida.")], pend=["P-06", "P-07", "P-08", "P-10", "P-12"])
 
+op("get", "/api/admin/editions/{edition_id}/evaluator-assignments", "evaluationsListEvaluatorAssignments", "evaluations", "Avaliadores dos projetos da edição",
+   ["RF37"], ["ADMIN"], "Lista os projetos com seus avaliadores sorteados e a carga de cada professor.",
+   params=["EditionId"], ok=ref("EvaluatorAssignments"), errs=["404"],
+   rules=["Entram os projetos de equipe ativa, com desafio, com a formação encerrada para a equipe ou já com avaliador; edição em configuração devolve projects vazio.",
+          "teachers traz os professores disponíveis nos cursos dos desafios ativos e quem já tem projeto; sem paginação."],
+   conflicts=[CLOSED])
+op("post", "/api/admin/projects/{project_id}/evaluators/{user_id}/replace", "evaluationsReplaceEvaluator", "evaluations", "Trocar um avaliador do projeto",
+   ["RF37"], ["ADMIN"], "Encerra a atribuição do professor user_id e atribui o substituto.",
+   params=["ProjectId", "UserId"], body=ref("EvaluatorReplace"), ok=ref("ProjectEvaluators"), errs=["404"],
+   rules=["O substituto precisa ser professor disponível do curso do desafio e ainda não atribuído ao projeto (400 em teacher_id).",
+          "Professor user_id sem atribuição ativa no projeto: 404.",
+          "Projeto sem desafio, de equipe inativa ou de edição não publicada: 400 em project.",
+          "Quem sai deixa de ver e avaliar o projeto, mesmo com rascunho; as avaliações finalizadas continuam na nota."],
+   conflicts=[CLOSED])
+op("post", "/api/admin/projects/{project_id}/evaluators/draw", "evaluationsDrawProjectEvaluators", "evaluations", "Sortear as vagas de um projeto",
+   ["RF37"], ["ADMIN"], "Encerra as atribuições indisponíveis e sorteia professores para as vagas do projeto. Sem corpo.",
+   params=["ProjectId"], ok=ref("ProjectEvaluators"), errs=["400", "404"],
+   rules=["Escolhe quem tem menos projetos na edição; empate é sorteado. Quem já avaliou o projeto e nunca foi atribuído entra antes.",
+          "Sem professor disponível suficiente: 200 com missing maior que zero.",
+          "Projeto sem desafio, de equipe inativa, de edição não publicada ou ainda em formação: 400 em project."],
+   conflicts=[CLOSED])
 # ---------- notifications
 op("get", "/api/notifications", "notificationsList", "notifications", "Listar minhas notificações", ["RF22", "RF23", "RF24", "RF25", "RF27", "RF28"], ALL,
    "Lista as notificações do painel do usuário autenticado, das mais recentes para as mais antigas.", params=["UnreadOnly"] + PAGE, ok=PNotif,

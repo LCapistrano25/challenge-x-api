@@ -11,6 +11,7 @@ from apps.evaluations.exceptions import (
     FinalFormHasAnswers,
     FinalFormNotPublished,
     FinalistNotFound,
+    TeacherNotAssigned,
     TeacherNotInCourse,
 )
 from apps.teams.enums import TeamStatus
@@ -98,6 +99,69 @@ def ensure_teacher_in_challenge_course(teacher, project) -> None:
     course_id = project.challenge.course_id if project.challenge_id else None
     if not teacher.course_links.filter(course_id=course_id, active=True).exists():
         raise TeacherNotInCourse()
+
+
+def ensure_teacher_assigned(teacher, project) -> None:
+    """Só avalia o professor sorteado para o projeto, no curso do desafio (RF38)."""
+    if not project.evaluators.filter(
+        teacher=teacher,
+        course_id=project.challenge.course_id,
+        removed_at__isnull=True,
+    ).exists():
+        raise TeacherNotAssigned()
+
+
+def is_formation_closed(team, formation_stage) -> bool:
+    """A formação já começou e terminou para a equipe, com a janela extra (RF23).
+
+    shortcut: repete teams.rules.get_formation_deadline com a etapa já lida, para
+    não consultar uma vez por equipe.
+    """
+    now = timezone.now()
+    if formation_stage is None or formation_stage.starts_at > now:
+        return False
+    extended = team.formation_extended_until or formation_stage.ends_at
+    return max(formation_stage.ends_at, extended) < now
+
+
+def get_formation_stage(edition):
+    stages = apps.get_model("editions", "Stage").objects
+    return stages.filter(edition=edition, kind=StageKind.FORMATION).first()
+
+
+def ensure_project_can_be_drawn(project, edition) -> None:
+    """Só tem avaliadores o projeto de equipe ativa, com desafio e formação encerrada.
+
+    Quem já tem avaliador continua podendo (janela extra concedida depois).
+    """
+    if edition.status != EditionStatus.PUBLISHED:
+        raise ValidationError({"project": "A edição não está publicada."})
+    if project.challenge_id is None:
+        raise ValidationError({"project": "O projeto não tem desafio."})
+    ensure_team_is_active(project)
+    if not (
+        project.evaluators.filter(removed_at__isnull=True).exists()
+        or is_formation_closed(project.team, get_formation_stage(edition))
+    ):
+        raise ValidationError({"project": "A formação da equipe ainda não terminou."})
+
+
+def ensure_substitute_is_available(project, teacher_id: int) -> None:
+    """O substituto é professor disponível do curso e ainda não está no projeto."""
+    links = apps.get_model("accounts", "TeacherCourse").objects
+    if not links.filter(
+        teacher_id=teacher_id,
+        course_id=project.challenge.course_id,
+        active=True,
+        teacher__user__is_active=True,
+    ).exists():
+        raise ValidationError(
+            {"teacher_id": "Escolha um professor ativo do curso do desafio."}
+        )
+    if project.evaluators.filter(
+        teacher_id=teacher_id, removed_at__isnull=True
+    ).exists():
+        raise ValidationError({"teacher_id": "O professor já avalia este projeto."})
 
 
 def ensure_stage_is_evaluable(stage) -> None:
