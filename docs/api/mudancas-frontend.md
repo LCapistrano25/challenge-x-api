@@ -674,6 +674,16 @@ Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3
 
 ---
 
+## 25. Pedido de liderança decidido pelo coordenador
+
+- `LeadershipRequest` (listas do professor e da equipe, criação e decisão) ganha `can_decide` (booleano) e `coordinator_name` (texto ou nulo), obrigatórios no schema.
+- `can_decide` vale para quem consulta e não olha a situação do pedido: mostre os botões só com pedido `PENDING` **e** `can_decide`. Para aluno é sempre `false`.
+- Pedido `PENDING` com `can_decide: false` e `coordinator_name`: "Somente <nome>, coordenador do curso, decide este pedido." A lista continua visível a todos os professores do curso.
+- `POST /api/leadership-requests/{id}/decide` por quem não é o coordenador: 403 `not_course_coordinator` (a marca pode ter mudado com a tela aberta: recarregue a lista).
+- Sem coordenador ativo, qualquer professor do curso decide, como antes. A notificação do pedido novo vai só a quem pode decidir.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -700,6 +710,7 @@ Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3
 - [ ] Liberar os textos do projeto por `details_editable_until` e tratar `project_editing_closed` (item 22)
 - [ ] "Histórico de alterações" no projeto da equipe, na avaliação do professor e no detalhe da equipe no admin (item 23)
 - [ ] Opção "Coordenador" por curso no cadastro do professor (item 24)
+- [ ] Botões de decidir só com `can_decide`, aviso do coordenador e `not_course_coordinator` (item 25)
 
 ## Pontos em aberto (confirmar com o backend)
 

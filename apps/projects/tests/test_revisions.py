@@ -17,6 +17,7 @@ from apps.accounts.factories import (
 )
 from apps.core.tests.contract import mismatches, schema
 from apps.editions.factories import StageFactory
+from apps.projects.exceptions import ProjectTitleTaken
 from apps.projects.factories import ProjectFactory
 from apps.projects.models import ProjectRevision
 from apps.projects.use_cases.save_project_details import save_project_details
@@ -193,3 +194,31 @@ def test_admin_do_django_so_consulta(rf):
     assert not model_admin.has_add_permission(request)
     assert not model_admin.has_change_permission(request)
     assert not model_admin.has_delete_permission(request)
+
+
+@pytest.mark.parametrize("who", ["ex_integrante", "professor_com_vinculo_inativo"])
+def test_quem_perdeu_o_vinculo_deixa_de_ler(project, who):
+    if who == "ex_integrante":
+        member = TeamMemberFactory(team=project.team)
+        user = member.student.user
+        link, saida = member, {"left_at": timezone.now()}
+    else:
+        link = TeacherCourseFactory(course=project.challenge.course)
+        user, saida = link.teacher.user, {}
+    assert client_for(user).get(revisions_url(project)).status_code == 200
+
+    type(link).objects.filter(pk=link.pk).update(active=False, **saida)
+
+    response = client_for(user).get(revisions_url(project))
+    assert response.status_code == 403
+    assert response.data["error"]["code"] == "project_access_denied"
+
+
+def test_salvamento_recusado_nao_cria_revisao(team, project, leader):
+    other = TeamFactory(edition=team.edition)
+    ProjectFactory(team=other, title="Energia")
+
+    with pytest.raises(ProjectTitleTaken):
+        save(project, leader, title="ENERGIA", summary="Resumo novo")
+
+    assert not project.revisions.exists()

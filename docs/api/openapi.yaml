@@ -6273,7 +6273,7 @@ paths:
 
         **Perfis permitidos:** TEACHER
 
-        **Autorização adicional:** Professor com vínculo ativo no curso do desafio do projeto da equipe.
+        **Autorização adicional:** Professor com vínculo ativo no curso do desafio do projeto da equipe. Havendo coordenador ativo (vínculo e conta) no curso, só ele (403 not_course_coordinator).
 
         **Regras de negócio:**
         - Registra professor, data e hora.
@@ -6324,6 +6324,8 @@ paths:
                 decision_justification: null
                 created_at: '2026-10-22T16:00:00Z'
                 decided_at: null
+                can_decide: true
+                coordinator_name: João Pereira
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -7976,6 +7978,8 @@ paths:
                   decision_justification: null
                   created_at: '2026-10-22T16:00:00Z'
                   decided_at: null
+                  can_decide: true
+                  coordinator_name: João Pereira
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -8811,6 +8815,7 @@ paths:
         - No máximo uma solicitação PENDING por equipe.
         - Permitida após a formação se a equipe estiver ativa.
         - A equipe precisa ter desafio escolhido: quem decide é professor do curso do desafio (409 challenge_not_selected, #285).
+        - Notifica quem pode decidir: o coordenador do curso do desafio ou, sem coordenador ativo, os professores do curso.
 
         **Pendências relacionadas (api-pendencias.md):** P-24
       x-status: confirmed
@@ -8854,6 +8859,8 @@ paths:
                 decision_justification: null
                 created_at: '2026-10-22T16:00:00Z'
                 decided_at: null
+                can_decide: true
+                coordinator_name: João Pereira
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -8945,6 +8952,8 @@ paths:
                 decision_justification: null
                 created_at: '2026-10-22T16:00:00Z'
                 decided_at: null
+                can_decide: true
+                coordinator_name: João Pereira
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -13438,6 +13447,19 @@ components:
           format: date-time
           examples:
           - null
+        can_decide:
+          type: boolean
+          description: 'Quem consulta pode decidir pedidos desta equipe: professor do curso do desafio e, havendo coordenador,
+            só ele. Não considera a situação do pedido; para aluno é sempre false.'
+          examples:
+          - true
+        coordinator_name:
+          type:
+          - string
+          - 'null'
+          description: Coordenador ativo do curso do desafio; nulo quando não há.
+          examples:
+          - João Pereira
       required:
       - id
       - team
@@ -13448,6 +13470,8 @@ components:
       - decision_justification
       - created_at
       - decided_at
+      - can_decide
+      - coordinator_name
     LeadershipDecision:
       type: object
       properties:

@@ -603,7 +603,9 @@ SC["LeadershipRequest"] = obj({
     "id": INT(ex=9), "team": ref("TeamRef"), "requester": ref("UserSummary"), "justification": TXT(ex="O líder anterior deixou a instituição sem transferir a liderança."),
     "status": ref("RequestStatus"), "teacher": nul(ref("UserSummary")), "decision_justification": nul(TXT(ex=None)),
     "created_at": DT(), "decided_at": nul(DT(ex=None)),
-}, ["id", "team", "requester", "justification", "status", "teacher", "decision_justification", "created_at", "decided_at"])
+    "can_decide": BOOL("Quem consulta pode decidir pedidos desta equipe: professor do curso do desafio e, havendo coordenador, só ele. Não considera a situação do pedido; para aluno é sempre false.", True),
+    "coordinator_name": nul(STR("Coordenador ativo do curso do desafio; nulo quando não há.", ex="João Pereira")),
+}, ["id", "team", "requester", "justification", "status", "teacher", "decision_justification", "created_at", "decided_at", "can_decide", "coordinator_name"])
 SC["LeadershipDecision"] = obj({"status": STR(ex="APPROVED", enum=["APPROVED", "REJECTED"]),
                                 "decision_justification": TXT(ex="Integrante ativo e com participação regular.", minLength=1)},
                                ["status", "decision_justification"], strict=True)
@@ -1324,7 +1326,8 @@ op("post", "/api/teams/{team_id}/leadership-requests", "teamsCreateLeadershipReq
    body=ref("LeadershipRequestCreate"), ok=ref("LeadershipRequest"), ok_code="201", ok_desc="Solicitação registrada.", errs=["404"],
    authz="Integrante ativo da equipe.",
    rules=["Somente quando a equipe não possui LEADER ativo.", "No máximo uma solicitação PENDING por equipe.", "Permitida após a formação se a equipe estiver ativa.",
-          "A equipe precisa ter desafio escolhido: quem decide é professor do curso do desafio (409 challenge_not_selected, #285)."],
+          "A equipe precisa ter desafio escolhido: quem decide é professor do curso do desafio (409 challenge_not_selected, #285).",
+          "Notifica quem pode decidir: o coordenador do curso do desafio ou, sem coordenador ativo, os professores do curso."],
    conflicts=[("team_has_leader", "A equipe já possui líder ativo."), ("leadership_request_pending_exists", "Já existe solicitação pendente."),
               ("challenge_not_selected", "A equipe precisa possuir um desafio selecionado para solicitar liderança."), CLOSED],
    pend=["P-24"])
@@ -1337,7 +1340,7 @@ op("get", "/api/teacher/leadership-requests", "teamsListTeacherLeadershipRequest
 op("post", "/api/leadership-requests/{leadership_request_id}/decide", "teamsDecideLeadershipRequest", "teams", "Aprovar ou recusar solicitação de liderança",
    ["RF28", "RF40"], ["TEACHER"], "Registra a decisão do professor; na aprovação o solicitante vira LEADER.",
    params=["LeadershipRequestId"], body=ref("LeadershipDecision"), ok=ref("LeadershipRequest"), errs=["404"],
-   authz="Professor com vínculo ativo no curso do desafio do projeto da equipe.",
+   authz="Professor com vínculo ativo no curso do desafio do projeto da equipe. Havendo coordenador ativo (vínculo e conta) no curso, só ele (403 not_course_coordinator).",
    rules=["Registra professor, data e hora.", "Recusa mantém a equipe sem líder; nova solicitação pode ser feita depois.", "Notifica o solicitante (TEAM)."],
    conflicts=[("leadership_request_not_pending", "A solicitação não está pendente."), ("team_has_leader", "A equipe já possui líder ativo.")],
    pend=["P-24"])
