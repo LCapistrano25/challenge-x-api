@@ -722,6 +722,29 @@ Rotas novas, só do admin: `GET` e `PUT /api/admin/editions/{edition_id}/tiebrea
 
 ---
 
+## 29. Canvas com seis blocos
+
+**API e front precisam subir juntos:** a API recusa o formato de nove blocos em envio novo (400 `validation_error` em `items`). Substitui o formato do canvas descrito antes neste arquivo.
+
+```json
+{
+  "field_id": 31,
+  "content": {
+    "value_propositions": "Reduzir o desperdício de água",
+    "target_audience": "Gestores de condomínios e escolas",
+    "channels_relationships": "Aplicativo, site e suporte por chat",
+    "key_activities_resources": "Desenvolver e testar o sensor; servidor",
+    "key_partnerships": "Laboratório do campus",
+    "costs_sustainability": "Hardware e hospedagem, pagos por assinatura"
+  }
+}
+```
+
+- Contrato: `CanvasContent` (6 blocos, envio e leitura) e `LegacyCanvasContent` (9 blocos, só leitura). O `content` da leitura é `oneOf` dos dois e do `SwotContent`: escolha o formato pelas chaves.
+- Entregas antigas continuam válidas, legíveis e avaliáveis. Reenvio de entrega antiga começa em branco.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -752,6 +775,7 @@ Rotas novas, só do admin: `GET` e `PUT /api/admin/editions/{edition_id}/tiebrea
 - [ ] Lista do professor só com os atribuídos, tratar `teacher_not_assigned` e criar a tela "Avaliadores dos projetos" no admin (item 26)
 - [ ] Parecer final obrigatório ao finalizar e visível nas notas da equipe e no admin (item 27)
 - [ ] Tela de desempate no admin com histórico e aviso de ranking recalculado (item 28)
+- [ ] Canvas de seis blocos com dicas, exibindo também o formato antigo; publicar junto com a API (item 29)
 
 ## Pontos em aberto (confirmar com o backend)
 

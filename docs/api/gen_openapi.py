@@ -683,7 +683,7 @@ SC["DeliverableItem"] = obj({"id": INT(ex=301), "field_id": nul(INT(ex=31)), "ty
                              "file_url": nul(P("string", "Caminho autenticado de download (GET projectsDownloadDeliverableFile), nunca uma URL pública do armazenamento. Nulo para link.",
                                                "/api/deliverable-items/301/file", format="uri-reference")),
                              "file_name": nul(STR(ex="relatorio.pdf")), "size_bytes": nul(INT(ex=1048576, minimum=1, format="int64")),
-                             "content": nul({"oneOf": [ref("CanvasContent"), ref("SwotContent")],
+                             "content": nul({"oneOf": [ref("CanvasContent"), ref("LegacyCanvasContent"), ref("SwotContent")],
                                              "description": "Conteúdo preenchido no sistema (campo CANVAS ou SWOT). Nulo para link, arquivo e texto (P-47)."}),
                              "text": nul(TXT("Texto do campo TEXT (#399). Nulo nos demais tipos.", None))},
                             ["id", "field_id", "type", "link", "file_url", "file_name", "size_bytes", "content", "text"])
@@ -698,10 +698,12 @@ SC["StageDeliverable"] = obj({
     "official_version_id": nul(INT("Versão vigente no encerramento do prazo (nula enquanto aberto ou sem envio).", None)),
     "versions": arr(ref("DeliverableVersion"), description="Histórico completo, da mais recente para a mais antiga."),
 }, ["stage", "fields", "status", "team_ends_at", "official_version_id", "versions"])
-_CANVAS_BLOCKS = ["customer_segments", "value_propositions", "channels", "customer_relationships", "revenue_streams",
-                  "key_resources", "key_activities", "key_partnerships", "cost_structure"]
+_CANVAS_BLOCKS = ["value_propositions", "target_audience", "channels_relationships", "key_activities_resources", "key_partnerships", "costs_sustainability"]
 SC["CanvasContent"] = obj({b: STR(ex="Texto do bloco.", minLength=1, maxLength=5000) for b in _CANVAS_BLOCKS}, _CANVAS_BLOCKS, strict=True,
-                          desc="Business Model Canvas (campo CANVAS): um texto não vazio por bloco, de até 5000 caracteres, todos obrigatórios (P-47).")
+                          desc="Business Model Canvas (campo CANVAS), formato de envio: um texto não vazio por bloco, de até 5000 caracteres, os seis obrigatórios (P-47).")
+_LEGACY_CANVAS_BLOCKS = ["customer_segments", "value_propositions", "channels", "customer_relationships", "revenue_streams", "key_resources", "key_activities", "key_partnerships", "cost_structure"]
+SC["LegacyCanvasContent"] = obj({b: STR(ex="Texto do bloco.", minLength=1, maxLength=5000) for b in _LEGACY_CANVAS_BLOCKS}, _LEGACY_CANVAS_BLOCKS, strict=True,
+                                desc="Canvas de nove blocos das entregas enviadas antes da troca. Só leitura: envio novo com este formato é recusado.")
 _SWOT_QUADRANTS = ["strengths", "weaknesses", "opportunities", "threats"]
 SC["SwotContent"] = obj({q: arr(STR(ex="Texto do item.", minLength=1, maxLength=5000), minItems=1, maxItems=20) for q in _SWOT_QUADRANTS}, _SWOT_QUADRANTS, strict=True,
                         desc="Matriz SWOT (campo SWOT): de 1 a 20 textos não vazios por quadrante, de até 5000 caracteres cada (P-47).")
@@ -1461,7 +1463,7 @@ op("post", "/api/projects/{project_id}/stages/{stage_id}/versions", "projectsSub
    rules=["Somente dentro do prazo da etapa, incluindo a prorrogação da equipe (409 stage_deadline_closed); antes do início, 409 stage_not_open.",
           "Todos os campos obrigatórios (LINK, FILE, CANVAS, SWOT e TEXT) respondidos, sem repetir, cada item com o tipo do seu campo (400 validation_error).",
           "Texto (campo TEXT, #399): não vazio e de até 5000 caracteres (400 validation_error).",
-          "Canvas: um texto não vazio, de até 5000 caracteres, nos nove blocos. SWOT: de 1 a 20 textos não vazios, de até 5000 caracteres, em cada quadrante. Chave desconhecida ou bloco vazio é 400 validation_error (P-47).",
+          "Canvas: um texto não vazio, de até 5000 caracteres, nos seis blocos (o formato antigo, de nove, é recusado). SWOT: de 1 a 20 textos não vazios, de até 5000 caracteres, em cada quadrante. Chave desconhecida ou bloco vazio é 400 validation_error (P-47).",
           "Arquivo: extensão permitida pelos formatos do campo (400 file_format_not_allowed), até o tamanho máximo do campo e do servidor (400 file_too_large), não vazio e com conteúdo que combine com a extensão. Executáveis e scripts nunca entram.",
           "JSON aceita links, canvas, SWOT e texto. Arquivos exigem multipart/form-data: `items` em string JSON, com `file_index` apontando para `files[]`; arquivo sobrando ou índice inexistente é 400.",
           "Os arquivos ficam em armazenamento privado, sem URL pública; o download é por GET /api/deliverable-items/{item_id}/file.",

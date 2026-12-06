@@ -277,16 +277,14 @@ def ensure_items_match_stage_fields(stage, items: list[dict]) -> None:
         raise ValidationError({"items": "Preencha todos os campos obrigatórios."})
 
 
+# Só o envio novo é validado: as entregas antigas, de nove blocos, ficam como estão.
 CANVAS_BLOCKS = (
-    "customer_segments",
     "value_propositions",
-    "channels",
-    "customer_relationships",
-    "revenue_streams",
-    "key_resources",
-    "key_activities",
+    "target_audience",
+    "channels_relationships",
+    "key_activities_resources",
     "key_partnerships",
-    "cost_structure",
+    "costs_sustainability",
 )
 SWOT_QUADRANTS = ("strengths", "weaknesses", "opportunities", "threats")
 
@@ -321,7 +319,7 @@ def _ensure_exact_keys(content, keys: tuple[str, ...], label: str) -> None:
 
 
 def ensure_canvas_content(content) -> None:
-    """Canvas completo: um texto não vazio em cada um dos nove blocos (RF31)."""
+    """Canvas completo: um texto não vazio em cada um dos seis blocos (RF31)."""
     _ensure_exact_keys(content, CANVAS_BLOCKS, "Canvas")
     for block in CANVAS_BLOCKS:
         if not _is_text(content[block]):

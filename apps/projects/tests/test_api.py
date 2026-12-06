@@ -32,7 +32,7 @@ from apps.projects.factories import (
 )
 from apps.projects.files import get_delivery_storage
 from apps.projects.models import DeadlineExtension
-from apps.projects.tests.conftest import stored_keys, valid_canvas
+from apps.projects.tests.conftest import legacy_canvas, stored_keys, valid_canvas
 from apps.projects.use_cases.invalidate_challenge import invalidate_challenge
 from apps.teams.enums import MemberRole
 from apps.teams.factories import TeamFactory, TeamMemberFactory
@@ -1469,10 +1469,21 @@ def test_canvas_incompleto_responde_400(dproject, dleader, dstage, canvas_field)
         dleader,
         dproject,
         dstage,
-        content_payload(canvas_field, {"channels": "só um bloco"}),
+        content_payload(canvas_field, {"channels_relationships": "só um bloco"}),
     )
 
     assert response.status_code == 400
+
+
+def test_envio_com_os_nove_blocos_antigos_responde_400(
+    dproject, dleader, dstage, canvas_field
+):
+    response = post_version(
+        dleader, dproject, dstage, content_payload(canvas_field, legacy_canvas())
+    )
+
+    assert response.status_code == 400
+    assert not dproject.submissions.exists()
 
 
 def test_item_com_link_e_content_responde_400(dproject, dleader, dstage, canvas_field):
