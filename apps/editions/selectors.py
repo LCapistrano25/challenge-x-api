@@ -1,4 +1,5 @@
-from django.db.models import Prefetch, QuerySet
+from django.apps import apps
+from django.db.models import F, Prefetch, QuerySet
 
 from apps.core.models import Sdg
 from apps.editions.exceptions import CategoryNotFound, CriterionNotFound
@@ -11,6 +12,7 @@ from apps.editions.models import (
     Stage,
     StageCriterion,
     StageSubmissionField,
+    TiebreakChange,
 )
 
 
@@ -98,3 +100,33 @@ def list_edition_challenges(
         .select_related("course", "sdg")
         .order_by("id")
     )
+
+
+def list_tiebreak_snapshot(edition) -> list[dict]:
+    """Critérios que desempatam, na ordem, como ficam no histórico."""
+    return list(
+        Criterion.objects.filter(edition=edition, tiebreak_order__isnull=False)
+        .order_by("tiebreak_order")
+        .values("id", "name")
+    )
+
+
+def get_edition_tiebreak(edition) -> dict:
+    """Todos os critérios (os que desempatam primeiro) e o histórico, novo antes."""
+    return {
+        "criteria": Criterion.objects.filter(edition=edition).order_by(
+            F("tiebreak_order").asc(nulls_last=True), "name", "pk"
+        ),
+        "history": TiebreakChange.objects.filter(edition=edition)
+        .select_related("changed_by")
+        .order_by("-created_at", "-pk"),
+    }
+
+
+def list_active_team_members(edition_id: int):
+    """Integrantes ativos das equipes ativas da edição, para os avisos."""
+    # teams está acima de editions: o model vem pelo registro do Django.
+    members = apps.get_model("teams", "TeamMember").objects
+    return members.filter(
+        edition_id=edition_id, active=True, team__status="ACTIVE"
+    ).select_related("student__user")

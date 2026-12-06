@@ -21,6 +21,11 @@ class FormationClosed(ProjectError):
     default_message = "O prazo de formação de equipes está encerrado."
 
 
+class ProjectEditingClosed(ProjectError):
+    code = "project_editing_closed"
+    default_message = "O prazo para editar o projeto está encerrado."
+
+
 class ChallengeNotEligible(ProjectError):
     code = "challenge_not_eligible"
     default_message = "O desafio não é de um curso dos integrantes ativos da equipe."

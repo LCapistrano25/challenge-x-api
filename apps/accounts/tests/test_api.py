@@ -12,6 +12,7 @@ from apps.accounts.factories import (
 )
 from apps.accounts.models import Student, User
 from apps.accounts.permissions import IsAdmin, IsStudent, IsTeacher
+from apps.accounts.rules import TERMS_VERSION
 from apps.core.models import Course
 from apps.core.tests.contract import mismatches, schema
 from apps.editions.enums import EditionStatus
@@ -53,6 +54,8 @@ def test_admin_entra_com_senha():
         "email": admin.email,
         "role": UserRole.ADMIN,
         "profile_completed": True,
+        "terms_version": TERMS_VERSION,
+        "terms_pending": False,
     }
     assert "_auth_user_id" in client.session
 
@@ -427,6 +430,7 @@ def post(client, course):
             "registration_number": "202600123",
             "course_id": course.pk,
             "term": 4,
+            "accepted_terms_version": TERMS_VERSION,
             **fields,
         }
         return client.post(STUDENTS_URL, data, format="json")
@@ -488,6 +492,7 @@ def test_autocadastro_sem_campos_detalha_a_validacao(client, aluno):
         "registration_number",
         "course_id",
         "term",
+        "accepted_terms_version",
     }
 
 

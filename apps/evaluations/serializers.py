@@ -379,3 +379,48 @@ class FinalEvaluationFormSerializer(serializers.Serializer):
     project = PublicProjectSerializer()
     form = FinalFormSerializer()
     evaluation = FinalEvaluationSerializer(allow_null=True)
+
+
+class FinalFeedbackSerializer(serializers.Serializer):
+    comment = serializers.CharField()
+    finalized_at = serializers.DateTimeField()
+    reviewer_name = serializers.CharField(allow_null=True)
+
+
+class EvaluatorSerializer(serializers.Serializer):
+    user_id = serializers.IntegerField()
+    name = serializers.CharField()
+    available = serializers.BooleanField()
+
+
+class ProjectEvaluatorsSerializer(serializers.Serializer):
+    project_id = serializers.IntegerField(source="project.pk")
+    title = serializers.CharField()
+    team = serializers.SerializerMethodField()
+    course = serializers.SerializerMethodField()
+    evaluators = EvaluatorSerializer(many=True)
+    missing = serializers.IntegerField()
+
+    def get_team(self, row):
+        team = row["team"]
+        return {"id": team.pk, "name": team.name, "code": team.code}
+
+    def get_course(self, row):
+        course = row["course"]
+        return {"id": course.pk, "name": course.name}
+
+
+class TeacherLoadSerializer(serializers.Serializer):
+    user_id = serializers.IntegerField()
+    name = serializers.CharField()
+    project_count = serializers.IntegerField()
+
+
+class EvaluatorAssignmentsSerializer(serializers.Serializer):
+    needed = serializers.IntegerField()
+    projects = ProjectEvaluatorsSerializer(many=True)
+    teachers = TeacherLoadSerializer(many=True)
+
+
+class ReplaceEvaluatorSerializer(serializers.Serializer):
+    teacher_id = serializers.IntegerField(min_value=1)

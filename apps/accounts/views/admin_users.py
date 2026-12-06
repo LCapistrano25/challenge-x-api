@@ -62,7 +62,11 @@ def serialize_teacher(teacher) -> dict:
     return {
         **_user_fields(teacher),
         "courses": [
-            {"course": _course(link.course), "active": link.active}
+            {
+                "course": _course(link.course),
+                "active": link.active,
+                "is_coordinator": link.is_coordinator,
+            }
             for link in teacher.course_links.all()
         ],
     }

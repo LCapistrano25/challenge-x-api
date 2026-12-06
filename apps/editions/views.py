@@ -23,6 +23,7 @@ from apps.editions.models import (
 from apps.editions.regulation_files import open_regulation
 from apps.editions.rules import publication_pending
 from apps.editions.selectors import (
+    get_edition_tiebreak,
     list_edition_categories,
     list_edition_challenges,
     list_edition_criteria,
@@ -56,7 +57,10 @@ from apps.editions.serializers import (
     StageDeadlineExtensionSerializer,
     StageDeadlineExtensionWriteSerializer,
     StageSerializer,
+    StageVideosUpdateSerializer,
     StageWriteSerializer,
+    TiebreakSerializer,
+    TiebreakWriteSerializer,
 )
 from apps.editions.use_cases.close_edition import close_edition
 from apps.editions.use_cases.configure_stage_criteria import (
@@ -74,6 +78,8 @@ from apps.editions.use_cases.extend_stage_deadline import extend_stage_deadline
 from apps.editions.use_cases.link_reviewer_to_edition import link_reviewer_to_edition
 from apps.editions.use_cases.publish_regulation import publish_regulation
 from apps.editions.use_cases.set_edition_sdgs import set_edition_sdgs
+from apps.editions.use_cases.set_stage_videos import set_stage_videos
+from apps.editions.use_cases.set_tiebreak_order import set_tiebreak_order
 from apps.editions.use_cases.update_category import update_category
 from apps.editions.use_cases.update_challenge import update_challenge
 from apps.editions.use_cases.update_criterion import update_criterion
@@ -121,6 +127,23 @@ class StageDetailView(APIView):
         serializer = StageWriteSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         stage = update_stage(
+            actor=request.user, stage=stage, **serializer.validated_data
+        )
+        stage = stages_with_submission_fields().get(pk=stage.pk)
+        return Response(StageSerializer(stage).data)
+
+
+class StageVideosView(APIView):
+    """Substitui os vídeos de orientação da etapa (RF07)."""
+
+    permission_classes = [IsAdmin]
+    parser_classes = [JSONParser]
+
+    def put(self, request, stage_id):
+        stage = get_object_or_404(Stage, pk=stage_id)
+        serializer = StageVideosUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        stage = set_stage_videos(
             actor=request.user, stage=stage, **serializer.validated_data
         )
         stage = stages_with_submission_fields().get(pk=stage.pk)
@@ -214,6 +237,27 @@ class CriterionDetailView(APIView):
         criterion = get_object_or_404(Criterion, pk=criterion_id)
         delete_criterion(actor=request.user, criterion=criterion)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class EditionTiebreakView(APIView):
+    """Consulta e troca a ordem de desempate da edição (RF06, Art. 24)."""
+
+    permission_classes = [IsAdmin]
+    parser_classes = [JSONParser]
+
+    def get(self, request, edition_id):
+        edition = get_object_or_404(Edition, pk=edition_id)
+        return Response(TiebreakSerializer(get_edition_tiebreak(edition)).data)
+
+    def put(self, request, edition_id):
+        edition = get_object_or_404(Edition, pk=edition_id)
+        serializer = TiebreakWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        recalculated = set_tiebreak_order(
+            actor=request.user, edition=edition, **serializer.validated_data
+        )
+        data = TiebreakSerializer(get_edition_tiebreak(edition)).data
+        return Response({**data, "ranking_recalculated": recalculated})
 
 
 class EditionCategoriesView(APIView):

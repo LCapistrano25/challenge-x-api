@@ -13,16 +13,23 @@ from apps.accounts.factories import (
     TeacherFactory,
     UserFactory,
 )
+from apps.core.factories import CourseFactory
 from apps.editions.enums import EditionStatus
-from apps.editions.factories import StageCriterionFactory, StageFactory
+from apps.editions.factories import (
+    CriterionFactory,
+    StageCriterionFactory,
+    StageFactory,
+)
 from apps.evaluations.enums import EvaluationStatus
-from apps.evaluations.models import Evaluation
+from apps.evaluations.factories import ProjectEvaluatorFactory
+from apps.evaluations.models import Evaluation, ProjectEvaluator
 from apps.projects.factories import (
     DeadlineExtensionFactory,
     ProjectFactory,
     SubmissionFactory,
     SubmissionVersionFactory,
 )
+from apps.projects.models import Project
 from apps.teams.models import Team
 
 pytestmark = pytest.mark.django_db
@@ -51,6 +58,7 @@ def ctx():
     )
     professor = TeacherFactory()
     TeacherCourseFactory(teacher=professor, course=projeto.challenge.course)
+    ProjectEvaluatorFactory(project=projeto, teacher=professor)
     return SimpleNamespace(
         user=professor.user,
         url=f"/api/projects/{projeto.pk}/stages/{etapa.pk}/evaluation",
@@ -239,6 +247,8 @@ def test_painel_acompanha_a_avaliacao_do_professor(ctx):
 
 def test_painel_nao_mostra_projeto_de_outro_curso(ctx):
     outro = TeacherCourseFactory().teacher.user
+    # Nem com atribuição: vale o vínculo com o curso do desafio.
+    ProjectEvaluatorFactory(project=Project.objects.get(), teacher=outro.teacher)
 
     assert client_for(outro).get(PAINEL).data["count"] == 0
 
@@ -263,6 +273,7 @@ def test_painel_marca_entrega_nao_enviada_e_nao_entregue():
     projeto = ProjectFactory(team__edition__status=EditionStatus.PUBLISHED)
     professor = TeacherFactory()
     TeacherCourseFactory(teacher=professor, course=projeto.challenge.course)
+    ProjectEvaluatorFactory(project=projeto, teacher=professor)
     aberta = StageFactory(edition=projeto.edition)
     vencida = StageFactory(
         edition=projeto.edition, starts_at=timezone.now() - timedelta(days=20)
@@ -299,6 +310,7 @@ def test_painel_usa_o_prazo_da_etapa_quando_maior_que_a_prorrogacao(ctx):
     etapa.evaluation_ends_at = timezone.now() + timedelta(days=9)
     etapa.save()
     projeto = ProjectFactory(team__edition=etapa.edition, challenge__course=ctx.course)
+    ProjectEvaluatorFactory(project=projeto, teacher=ctx.user.teacher)
     DeadlineExtensionFactory(
         project=projeto, stage=etapa, ends_at=timezone.now() - timedelta(hours=1)
     )
@@ -327,3 +339,85 @@ def test_painel_mostra_a_situacao_e_tira_equipe_inativa_das_pendencias(ctx, situ
     assert client.get(PAINEL, {"pending_only": "true"}).json()["results"] == []
     [inativa] = client.get(PAINEL).json()["results"]
     assert inativa["team_status"] == situacao
+
+
+def test_get_devolve_os_criterios_na_ordem_de_cadastro(ctx):
+    # Sem order_by o Postgres devolve pela ordem física (que muda ao editar uma
+    # linha) ou pelo índice (etapa, critério); as duas diferem da de cadastro.
+    etapa = ctx.c1.stage
+    primeiro, segundo = (
+        CriterionFactory(edition=etapa.edition),
+        CriterionFactory(edition=etapa.edition),
+    )
+    c3 = StageCriterionFactory(stage=etapa, criterion=segundo)
+    c4 = StageCriterionFactory(stage=etapa, criterion=primeiro)
+    ctx.c1.max_score = Decimal("2.00")
+    ctx.c1.save()
+
+    response = client_for(ctx.user).get(ctx.url)
+
+    assert [c["stage_criterion_id"] for c in response.data["criteria"]] == [
+        ctx.c1.pk,
+        ctx.c2.pk,
+        c3.pk,
+        c4.pk,
+    ]
+
+
+# Só o professor sorteado avalia (RF37, RF38)
+
+
+def projetos_da_lista(user):
+    response = client_for(user).get("/api/teacher/projects")
+    assert response.status_code == 200
+    return [row["project"]["id"] for row in response.data["results"]]
+
+
+@pytest.mark.parametrize("method", ["get", "put"])
+def test_professor_do_curso_nao_sorteado_e_403(ctx, method):
+    outro = TeacherCourseFactory(course=ctx.course).teacher.user
+
+    response = getattr(client_for(outro), method)(ctx.url, corpo(ctx), format="json")
+
+    assert response.status_code == 403
+    assert error_code(response) == "teacher_not_assigned"
+    assert not Evaluation.objects.exists()
+
+
+def test_lista_so_os_projetos_atribuidos(ctx):
+    outro = TeacherCourseFactory(course=ctx.course).teacher.user
+    projeto_id = int(ctx.url.split("/")[3])
+
+    assert projetos_da_lista(outro) == []
+    assert projetos_da_lista(ctx.user) == [projeto_id]
+
+
+def test_vinculo_removido_perde_o_acesso(ctx):
+    client = client_for(ctx.user)
+    assert client.put(ctx.url, corpo(ctx), format="json").status_code == 200
+    ProjectEvaluator.objects.update(removed_at=timezone.now())
+
+    response = client.put(ctx.url, corpo(ctx, p1="0.50"), format="json")
+
+    assert error_code(response) == "teacher_not_assigned"
+    assert client.get(ctx.url).status_code == 403
+    assert projetos_da_lista(ctx.user) == []
+
+
+def test_sorteado_sem_vinculo_ativo_no_curso_continua_recusado(ctx):
+    ctx.user.teacher.course_links.update(active=False)
+
+    response = client_for(ctx.user).get(ctx.url)
+
+    assert error_code(response) == "teacher_not_in_course"
+    assert projetos_da_lista(ctx.user) == []
+
+
+def test_atribuicao_de_outro_curso_nao_vale(ctx):
+    # Desafio trocado: o professor dos dois cursos não herda o vínculo antigo.
+    ProjectEvaluator.objects.update(course=CourseFactory())
+
+    response = client_for(ctx.user).get(ctx.url)
+
+    assert error_code(response) == "teacher_not_assigned"
+    assert projetos_da_lista(ctx.user) == []

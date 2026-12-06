@@ -183,6 +183,7 @@
 - O RF47/RF06/RF49 manda pré-carregar os 7 critérios do Quadro 1 do regulamento, as categorias padrão (Art. 2) e os limites 3–5.
 - O texto dos 7 critérios e de suas faixas não está no material disponível.
 - **Atualização (26/11/2026, #72):** segue na #130, esperando a coordenação (D-09a). Cada critério vale 10; o Critério 1 entra com `tiebreak_order = 1` e o Critério 4 com `tiebreak_order = 2`.
+- **Resolvida (05/12/2026):** `create_edition` grava os 7 critérios com as rubricas, as 2 categorias e o desempate, com os textos do regulamento (`apps/editions/defaults.py`). Edições existentes não mudam.
 
 ### P-19 — Prazo de avaliação dos professores · Alta
 - O RF38 diz que a avaliação deve respeitar o "prazo limite de avaliação definido no cronograma da etapa".

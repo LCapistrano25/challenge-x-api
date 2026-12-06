@@ -23,6 +23,7 @@ from apps.accounts.views.login import (
 )
 from apps.accounts.views.student_profile import StudentProfileView
 from apps.accounts.views.teacher_profile import TeacherProfileView
+from apps.accounts.views.terms import TermsAcceptanceView
 
 __all__ = [
     "CsrfView",
@@ -44,4 +45,5 @@ __all__ = [
     "TeacherDetailView",
     "TeacherListView",
     "TeacherStatusView",
+    "TermsAcceptanceView",
 ]

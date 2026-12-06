@@ -8,6 +8,8 @@ from apps.accounts.rules import ensure_actor_is_admin
 from apps.editions.exceptions import ReviewerAlreadyLinked
 from apps.editions.models import Edition, EditionReviewer
 from apps.editions.rules import ensure_course_is_active, ensure_edition_not_closed
+from apps.notifications.models import NotificationType
+from apps.notifications.services import create_notification
 
 
 @transaction.atomic
@@ -25,7 +27,10 @@ def link_reviewer_to_edition(
     edition = Edition.objects.select_for_update().get(pk=edition.pk)
     ensure_edition_not_closed(edition)
 
-    if not ExternalReviewer.objects.filter(pk=evaluator_id).exists():
+    reviewer = (
+        ExternalReviewer.objects.select_related("user").filter(pk=evaluator_id).first()
+    )
+    if reviewer is None:
         raise ValidationError({"evaluator_id": "Avaliador externo não encontrado."})
     if course_id is not None:
         ensure_course_is_active(course_id)
@@ -34,6 +39,14 @@ def link_reviewer_to_edition(
     ).exists():
         raise ReviewerAlreadyLinked()
 
-    return EditionReviewer.objects.create(
-        edition=edition, reviewer_id=evaluator_id, course_id=course_id
+    link = EditionReviewer.objects.create(
+        edition=edition, reviewer=reviewer, course_id=course_id
     )
+    create_notification(
+        user=reviewer.user,
+        notification_type=NotificationType.EVALUATION,
+        title="Convite para a etapa final",
+        message=f"Você foi convidado para avaliar os finalistas da edição {edition}.",
+        link="/evaluator/finalists",
+    )
+    return link

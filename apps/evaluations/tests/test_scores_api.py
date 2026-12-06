@@ -14,6 +14,7 @@ from apps.accounts.factories import (
     UserFactory,
 )
 from apps.editions.factories import StageCriterionFactory, StageFactory
+from apps.evaluations.factories import ProjectEvaluatorFactory
 from apps.evaluations.use_cases.apply_zero_for_missing_submission import (
     apply_zero_for_missing_submission,
 )
@@ -51,6 +52,7 @@ def avaliar(ctx, professor, p1="1.00", p2="1.50"):
 def novo_professor(ctx):
     professor = TeacherFactory()
     TeacherCourseFactory(teacher=professor, course=ctx.project.challenge.course)
+    ProjectEvaluatorFactory(project=ctx.project, teacher=professor)
     return professor
 
 

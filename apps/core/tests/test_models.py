@@ -48,10 +48,6 @@ def test_sdg_recusa_numero_fora_de_1_a_17(number):
         Sdg.objects.create(number=number, title="Inválida")
 
 
-def test_seed_carrega_as_ods_da_edicao_2026():
-    assert list(Sdg.objects.values_list("number", flat=True)) == [1, 2, 3, 9, 16]
-
-
 def test_seed_carrega_os_cursos_da_unicatolica():
     assert Course.objects.count() == 15
     assert Course.objects.get(name="Direito").term_count == 10

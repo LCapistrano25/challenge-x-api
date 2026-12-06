@@ -60,7 +60,11 @@ def respostas(form, value="8.00", text="Bom pitch."):
 
 def avaliar(reviewer, project, answers, finalize=False):
     return evaluate_finalist(
-        actor=reviewer.user, project=project, answers=answers, finalize=finalize
+        actor=reviewer.user,
+        project=project,
+        answers=answers,
+        comment="Bom projeto.",
+        finalize=finalize,
     )
 
 

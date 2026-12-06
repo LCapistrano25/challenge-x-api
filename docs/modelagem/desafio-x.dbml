@@ -73,6 +73,19 @@ Table accounts_student [headercolor: #1e6b52] {
 CHECK student_term_gte_1: term >= 1'''
 }
 
+Table accounts_termsacceptance [headercolor: #1e6b52] {
+	id bigint [ pk, increment, note: 'ID' ]
+	user_id bigint [ not null ]
+	version varchar(20) [ not null, note: 'versão' ]
+	accepted_at timestamptz [ not null, note: 'aceito em' ]
+
+	indexes {
+		(user_id, version) [ unique, name: 'unique_terms_acceptance_per_user_version' ]
+	}
+
+	Note: 'aceite dos termos (accounts.TermsAcceptance)'
+}
+
 Table accounts_teacher [headercolor: #1e6b52] {
 	created_at timestamptz [ not null ]
 	updated_at timestamptz [ not null ]
@@ -88,12 +101,15 @@ Table accounts_teachercourse [headercolor: #1e6b52] {
 	teacher_id bigint [ not null ]
 	course_id bigint [ not null ]
 	active boolean [ not null, default: true ]
+	is_coordinator boolean [ not null, default: false, note: 'coordenador' ]
 
 	indexes {
 		(teacher_id, course_id) [ unique, name: 'unique_course_per_teacher' ]
+		(course_id) [ unique, name: 'unique_coordinator_per_course', note: 'onde is_coordinator = True' ]
 	}
 
-	Note: 'vínculo professor–curso (accounts.TeacherCourse)'
+	Note: '''vínculo professor–curso (accounts.TeacherCourse)
+CHECK coordinator_link_is_active: (is_coordinator = False OR active = True)'''
 }
 
 Table accounts_externalreviewer [headercolor: #1e6b52] {
@@ -213,6 +229,7 @@ Table editions_stage [headercolor: #8a5a00] {
 	scored boolean [ not null, default: true ]
 	max_score numeric(4,2)
 	min_evaluations smallint [ not null, default: 1 ]
+	videos jsonb [ not null, note: 'vídeos de orientação (padrão: list)' ]
 
 	indexes {
 		(edition_id, "order") [ unique, name: 'unique_stage_order_per_edition' ]
@@ -274,6 +291,18 @@ Table editions_stagedeadlineextension [headercolor: #8a5a00] {
 	Note: '''adiamento de etapa (editions.StageDeadlineExtension)
 CHECK stage_extension_postpones_end: ends_at > previous_ends_at
 CHECK stage_extension_has_reason: NOT reason = '''''
+}
+
+Table editions_tiebreakchange [headercolor: #8a5a00] {
+	id bigint [ pk, increment, note: 'ID' ]
+	created_at timestamptz [ not null ]
+	updated_at timestamptz [ not null ]
+	edition_id bigint [ not null, note: 'edição' ]
+	changed_by_id bigint [ not null, note: 'alterado por' ]
+	previous jsonb [ not null, note: 'ordem anterior (padrão: list)' ]
+	current jsonb [ not null, note: 'ordem nova (padrão: list)' ]
+
+	Note: 'mudança do desempate (editions.TiebreakChange)'
 }
 
 Table teams_membernote [headercolor: #6b2d7a] {
@@ -408,11 +437,30 @@ Table projects_project [headercolor: #7a1f2b] {
 	title varchar(200) [ not null ]
 	summary text [ not null ]
 	objective text [ not null ]
+	problem text [ not null, note: 'problema identificado' ]
+	methodology text [ not null, note: 'metodologia e plano de desenvolvimento' ]
+	target_audience varchar(200) [ not null, note: 'público beneficiado' ]
+	location varchar(200) [ not null, note: 'local de aplicação' ]
+	advisor_name varchar(150) [ not null, note: 'docente orientadora' ]
+	advisor_email varchar(254) [ not null, note: 'e-mail da orientadora' ]
+	reference_url varchar(1000) [ not null, note: 'link de referência' ]
+	declaration_accepted_at timestamptz [ note: 'declaração aceita em' ]
+	declaration_accepted_by_id bigint [ note: 'declaração aceita por' ]
 	challenge_id bigint
 	category_id bigint
 	status projects_project_status [ not null, default: 'IN_PROGRESS' ]
 
 	Note: 'projeto (projects.Project)'
+}
+
+Table projects_projectrevision [headercolor: #7a1f2b] {
+	id bigint [ pk, increment, note: 'ID' ]
+	project_id bigint [ not null, note: 'projeto' ]
+	edited_by_id bigint [ not null, note: 'alterado por' ]
+	changes jsonb [ not null, note: 'alterações' ]
+	created_at timestamptz [ not null, note: 'alterado em' ]
+
+	Note: 'alteração do projeto (projects.ProjectRevision)'
 }
 
 Table projects_submission [headercolor: #7a1f2b] {
@@ -474,6 +522,23 @@ Table projects_submissionreceipt [headercolor: #7a1f2b] {
 	generated_at timestamptz [ not null, note: '(padrão: now)' ]
 
 	Note: 'comprovante de entrega (projects.SubmissionReceipt)'
+}
+
+Table evaluations_projectevaluator [headercolor: #2b4a8a] {
+	id bigint [ pk, increment, note: 'ID' ]
+	created_at timestamptz [ not null ]
+	updated_at timestamptz [ not null ]
+	project_id bigint [ not null, note: 'projeto' ]
+	teacher_id bigint [ not null, note: 'professor' ]
+	course_id bigint [ not null, note: 'curso' ]
+	assigned_at timestamptz [ not null, note: 'atribuído em (padrão: now)' ]
+	removed_at timestamptz [ note: 'removido em' ]
+
+	indexes {
+		(project_id, teacher_id) [ unique, name: 'unique_active_project_evaluator', note: 'onde removed_at is null' ]
+	}
+
+	Note: 'avaliador do projeto (evaluations.ProjectEvaluator)'
 }
 
 Table evaluations_evaluation [headercolor: #2b4a8a] {
@@ -673,6 +738,11 @@ Table notifications_notification [headercolor: #555555] {
 	message text [ not null ]
 	link varchar(500)
 	read_at timestamptz
+	dedupe_key varchar(120) [ not null, note: 'chave contra repetição' ]
+
+	indexes {
+		(user_id, dedupe_key) [ unique, name: 'unique_notification_dedupe_key_per_user', note: 'onde NOT dedupe_key = \'\'' ]
+	}
 
 	Note: 'notificação (notifications.Notification)'
 }
@@ -840,6 +910,7 @@ Enum support_supportticket_priority {
 
 Ref: accounts_student.user_id - accounts_user.id [ delete: cascade ]
 Ref: accounts_student.course_id > core_course.id [ delete: restrict ]
+Ref: accounts_termsacceptance.user_id > accounts_user.id [ delete: restrict ]
 Ref: accounts_teacher.user_id - accounts_user.id [ delete: cascade ]
 Ref: accounts_teachercourse.teacher_id > accounts_teacher.user_id [ delete: cascade ]
 Ref: accounts_teachercourse.course_id > core_course.id [ delete: restrict ]
@@ -860,6 +931,8 @@ Ref: editions_stagecriterion.stage_id > editions_stage.id [ delete: cascade ]
 Ref: editions_stagecriterion.criterion_id > editions_criterion.id [ delete: restrict ]
 Ref: editions_stagedeadlineextension.stage_id > editions_stage.id [ delete: restrict ]
 Ref: editions_stagedeadlineextension.granted_by_id > accounts_user.id [ delete: restrict ]
+Ref: editions_tiebreakchange.edition_id > editions_edition.id [ delete: restrict ]
+Ref: editions_tiebreakchange.changed_by_id > accounts_user.id [ delete: restrict ]
 Ref: teams_membernote.member_id > teams_teammember.id [ delete: restrict ]
 Ref: teams_membernote.author_id > accounts_student.user_id [ delete: restrict ]
 Ref: teams_invitation.team_id > teams_team.id [ delete: restrict ]
@@ -879,8 +952,11 @@ Ref: projects_deadlineextension.stage_id > editions_stage.id [ delete: restrict 
 Ref: projects_deadlineextension.granted_by_id > accounts_user.id [ delete: restrict ]
 Ref: projects_project.team_id - teams_team.id [ delete: restrict ]
 Ref: projects_project.edition_id > editions_edition.id [ delete: restrict ]
+Ref: projects_project.declaration_accepted_by_id > accounts_user.id [ delete: restrict ]
 Ref: projects_project.challenge_id > editions_challenge.id [ delete: restrict ]
 Ref: projects_project.category_id > editions_category.id [ delete: restrict ]
+Ref: projects_projectrevision.project_id > projects_project.id [ delete: restrict ]
+Ref: projects_projectrevision.edited_by_id > accounts_student.user_id [ delete: restrict ]
 Ref: projects_submission.project_id > projects_project.id [ delete: restrict ]
 Ref: projects_submission.stage_id > editions_stage.id [ delete: restrict ]
 Ref: projects_submissionversion.submission_id > projects_submission.id [ delete: restrict ]
@@ -888,6 +964,9 @@ Ref: projects_submissionversion.submitted_by_id > accounts_student.user_id [ del
 Ref: projects_submissionitem.version_id > projects_submissionversion.id [ delete: cascade ]
 Ref: projects_submissionitem.field_id > editions_stagesubmissionfield.id [ delete: restrict ]
 Ref: projects_submissionreceipt.version_id - projects_submissionversion.id [ delete: restrict ]
+Ref: evaluations_projectevaluator.project_id > projects_project.id [ delete: restrict ]
+Ref: evaluations_projectevaluator.teacher_id > accounts_teacher.user_id [ delete: restrict ]
+Ref: evaluations_projectevaluator.course_id > core_course.id [ delete: restrict ]
 Ref: evaluations_evaluation.project_id > projects_project.id [ delete: restrict ]
 Ref: evaluations_evaluation.stage_id > editions_stage.id [ delete: restrict ]
 Ref: evaluations_evaluation.teacher_id > accounts_teacher.user_id [ delete: restrict ]

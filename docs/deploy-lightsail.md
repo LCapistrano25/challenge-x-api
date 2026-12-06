@@ -107,3 +107,27 @@ Em homologação, publique um edital, guarde o link retornado e confira o mesmo
 download após recriar o serviço `api` com o volume preservado.
 
 Restaurar: `gunzip -c backup-Seg.sql.gz | docker compose -f docker-compose.prod.yaml exec -T db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'`.
+
+## 6. Tarefas de hora em hora
+
+Quatro comandos precisam de agendamento (`crontab -e`, ajustando a pasta à do repositório no
+servidor; confira antes com `crontab -l` o que já está lá). Repetir não muda o que já foi feito.
+
+```cron
+5 * * * * cd ~/challenge-x-api && docker compose -f docker-compose.prod.yaml exec -T api python manage.py classify_team_status >> ~/rotinas.log 2>&1
+10 * * * * cd ~/challenge-x-api && docker compose -f docker-compose.prod.yaml exec -T api python manage.py apply_zero_scores >> ~/rotinas.log 2>&1
+15 * * * * cd ~/challenge-x-api && docker compose -f docker-compose.prod.yaml exec -T api python manage.py draw_evaluators >> ~/rotinas.log 2>&1
+20 * * * * cd ~/challenge-x-api && docker compose -f docker-compose.prod.yaml exec -T api python manage.py send_reminders >> ~/rotinas.log 2>&1
+```
+
+`send_reminders` cria os lembretes de prazo no sistema (sino). A mesma pessoa nunca recebe o mesmo aviso duas vezes; prazo prorrogado gera aviso novo. Agende só depois de o sino estar no ar, senão os avisos se acumulam sem ninguém ver.
+
+**Rode o sorteio logo depois do deploy que o traz:** só o professor sorteado vê e avalia o
+projeto, e até a primeira execução a lista dele fica vazia. Quem já tinha avaliação continua
+com o projeto.
+
+```bash
+docker compose -f docker-compose.prod.yaml exec -T api python manage.py draw_evaluators
+```
+
+A saída lista os projetos em que faltou professor. Sem o agendamento, nenhum projeto novo é sorteado.

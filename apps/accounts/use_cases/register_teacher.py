@@ -10,17 +10,21 @@ from apps.accounts.exceptions import (
 )
 from apps.accounts.models import Teacher, TeacherCourse, User
 from apps.accounts.rules import ensure_institutional_domain
+from apps.accounts.use_cases.accept_terms import accept_terms
 from apps.core.models import Course
 
 
 @transaction.atomic
-def register_teacher(*, actor: User, course_ids: list[int]) -> Teacher:
+def register_teacher(
+    *, actor: User, course_ids: list[int], accepted_terms_version: str
+) -> Teacher:
     """Cria o perfil do professor autenticado e os vínculos com os cursos.
 
     A escolha é única, no primeiro acesso, e os vínculos já nascem ativos;
     depois disso só o administrador altera os cursos (P-04, #68).
     Levanta NotTeacherActor, InvalidEmailDomain, DomainRoleMismatch,
-    TeacherProfileExists ou RegistrationRejected (curso inexistente ou inativo).
+    TeacherProfileExists, RegistrationRejected (curso inexistente ou inativo) ou
+    ValidationError (versão dos termos diferente da atual).
     """
     if actor.role != UserRole.TEACHER:
         raise NotTeacherActor()
@@ -41,4 +45,5 @@ def register_teacher(*, actor: User, course_ids: list[int]) -> Teacher:
     TeacherCourse.objects.bulk_create(
         TeacherCourse(teacher=teacher, course=course) for course in courses
     )
+    accept_terms(actor=actor, version=accepted_terms_version)
     return teacher

@@ -781,12 +781,6 @@ def test_atualizacao_recusada_nao_grava_nem_o_nome(db, payload):
     assert state(edition) == ("Base", 3, 5, EditionStatus.PUBLISHED)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="P-18: o contrato manda pré-carregar categorias (Art. 2) e critérios "
-    "(Quadro 1). Fora da issue #122 (RF47/RF48) e sem o conteúdo aprovado; "
-    "depende da decisão da equipe.",
-)
 def test_cadastro_pre_carrega_categorias_e_criterios_padrao(db):
     resposta = send(
         admin_client(), "post", LIST_URL, {"year": 2026, "semester": 1}, raw=True

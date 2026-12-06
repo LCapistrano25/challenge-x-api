@@ -8,6 +8,7 @@ from apps.evaluations.models import (
     FinalEvaluation,
     FinalForm,
     FinalQuestion,
+    ProjectEvaluator,
     ScoreRectification,
     StageScore,
 )
@@ -36,6 +37,15 @@ class StageScoreAdmin(ReadOnlyMixin, admin.ModelAdmin):
     list_display = ("project", "stage", "value", "evaluation_count", "status")
     list_filter = ("status", "stage__edition")
     list_select_related = ("project", "stage__edition")
+
+
+@admin.register(ProjectEvaluator)
+class ProjectEvaluatorAdmin(ReadOnlyMixin, admin.ModelAdmin):
+    """Muda só pelo sorteio e pela troca, que preservam o histórico."""
+
+    list_display = ("project", "teacher", "course", "assigned_at", "removed_at")
+    list_filter = ("project__edition", "course")
+    list_select_related = ("project", "teacher__user", "course")
 
 
 class FinalQuestionInline(admin.TabularInline):

@@ -27,6 +27,21 @@ def valid_canvas():
     return {
         block: f"Texto de {block}"
         for block in (
+            "value_propositions",
+            "target_audience",
+            "channels_relationships",
+            "key_activities_resources",
+            "key_partnerships",
+            "costs_sustainability",
+        )
+    }
+
+
+def legacy_canvas():
+    """Canvas de nove blocos, de entrega enviada antes da troca: só leitura."""
+    return {
+        block: f"Texto de {block}"
+        for block in (
             "customer_segments",
             "value_propositions",
             "channels",

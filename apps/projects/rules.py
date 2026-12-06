@@ -17,6 +17,7 @@ from apps.projects.exceptions import (
     FormationClosed,
     NotTeamLeader,
     ProjectAccessDenied,
+    ProjectEditingClosed,
     ProjectNotFound,
     ProjectTitleTaken,
     StageDeadlineClosed,
@@ -118,6 +119,15 @@ def ensure_formation_period_is_open(team) -> None:
         raise FormationClosed()
 
 
+def ensure_project_details_editable(project) -> None:
+    """Os textos só mudam da formação até o último prazo de entrega (RF30)."""
+    # Import aqui: selectors importa os models de projects, que importam este módulo.
+    from apps.projects.selectors import get_details_editable_until
+
+    if get_details_editable_until(project) is None:
+        raise ProjectEditingClosed()
+
+
 def ensure_challenge_eligible(team, challenge) -> None:
     """O desafio é ativo, da edição e de curso de integrante ativo da equipe (RF29)."""
     # Import aqui: selectors importa os models de projects, que importam este módulo.
@@ -144,6 +154,14 @@ def ensure_category_available(team, category) -> None:
     """A categoria é ativa e da edição da equipe (RF30, RF49)."""
     if category.edition_id != team.edition_id or not category.active:
         raise CategoryNotAvailable()
+
+
+def ensure_declaration_is_accepted(project, accept_declaration: bool) -> None:
+    """Exige a declaração enquanto o projeto não tiver o registro (RF30, #418)."""
+    if project.declaration_accepted_at is None and not accept_declaration:
+        raise ValidationError(
+            {"accept_declaration": "Aceite a declaração para salvar o projeto."}
+        )
 
 
 def ensure_project_title_is_free(project, title: str) -> None:
@@ -259,16 +277,14 @@ def ensure_items_match_stage_fields(stage, items: list[dict]) -> None:
         raise ValidationError({"items": "Preencha todos os campos obrigatórios."})
 
 
+# Só o envio novo é validado: as entregas antigas, de nove blocos, ficam como estão.
 CANVAS_BLOCKS = (
-    "customer_segments",
     "value_propositions",
-    "channels",
-    "customer_relationships",
-    "revenue_streams",
-    "key_resources",
-    "key_activities",
+    "target_audience",
+    "channels_relationships",
+    "key_activities_resources",
     "key_partnerships",
-    "cost_structure",
+    "costs_sustainability",
 )
 SWOT_QUADRANTS = ("strengths", "weaknesses", "opportunities", "threats")
 
@@ -303,7 +319,7 @@ def _ensure_exact_keys(content, keys: tuple[str, ...], label: str) -> None:
 
 
 def ensure_canvas_content(content) -> None:
-    """Canvas completo: um texto não vazio em cada um dos nove blocos (RF31)."""
+    """Canvas completo: um texto não vazio em cada um dos seis blocos (RF31)."""
     _ensure_exact_keys(content, CANVAS_BLOCKS, "Canvas")
     for block in CANVAS_BLOCKS:
         if not _is_text(content[block]):
