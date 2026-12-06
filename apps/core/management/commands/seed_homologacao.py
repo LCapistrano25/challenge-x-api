@@ -153,13 +153,6 @@ CRITERIA = (
 )
 # Textos do Canvas e da SWOT, sorteados por entrega. {p} é o título do projeto.
 CANVAS_TEXTS = {
-    "customer_segments": (
-        "Moradores atendidos pelo projeto {p} que têm pouco acesso a serviços.",
-        "Pequenos produtores e cooperativas da região que hoje não usam tecnologia.",
-        "Escolas públicas e famílias de baixa renda do município.",
-        "Gestores públicos que precisam de dados para decidir onde investir.",
-        "Idosos e cuidadores que dependem de atendimento contínuo.",
-    ),
     "value_propositions": (
         "{p} reduz o tempo de resposta a problemas que hoje levam semanas.",
         "Informação confiável e gratuita, na linguagem de quem usa.",
@@ -167,49 +160,12 @@ CANVAS_TEXTS = {
         "Acompanhamento em tempo real com alertas pelo celular.",
         "Une quem oferece e quem precisa do serviço num só lugar.",
     ),
-    "channels": (
-        "Aplicativo para celular e grupos de mensagem das comunidades.",
-        "Parceria com as unidades de saúde e as secretarias municipais.",
-        "Oficinas presenciais nas escolas e associações de bairro.",
-        "Site responsivo e divulgação nas rádios locais.",
-    ),
-    "customer_relationships": (
-        "Suporte por mensagem e um agente local em cada comunidade.",
-        "Comunidade de usuários que compartilha dicas e resultados.",
-        "Atendimento automatizado com encaminhamento para uma pessoa quando preciso.",
-        "Visitas periódicas da equipe para ouvir sugestões.",
-    ),
-    "revenue_streams": (
-        "Convênio com a prefeitura e editais de inovação.",
-        "Plano gratuito para pessoas físicas e assinatura para instituições.",
-        "Patrocínio de empresas locais com contrapartida de marca.",
-        "Venda de relatórios agregados e anônimos para órgãos públicos.",
-    ),
-    "key_resources": (
-        "Equipe multidisciplinar dos cursos envolvidos e mentoria dos professores.",
-        "Base de dados pública do município e sensores de baixo custo.",
-        "Servidor em nuvem e o aplicativo desenvolvido pela equipe.",
-        "Rede de voluntários e parceiros nas comunidades.",
-    ),
-    "key_activities": (
-        "Desenvolvimento e manutenção da plataforma.",
-        "Coleta e validação dos dados em campo.",
-        "Capacitação dos usuários e dos agentes locais.",
-        "Avaliação do impacto a cada semestre.",
-    ),
     "key_partnerships": (
         "Prefeitura de Palmas, Sebrae Tocantins e a universidade.",
         "Associações de moradores e cooperativas da região.",
         "Unidades básicas de saúde e escolas estaduais.",
         "Empresas de tecnologia do polo local.",
     ),
-    "cost_structure": (
-        "Hospedagem, manutenção do sistema e deslocamento da equipe.",
-        "Bolsas para os alunos e material das oficinas.",
-        "Sensores, conectividade e suporte técnico.",
-        "Divulgação e produção de conteúdo.",
-    ),
-    # Canvas de 6 blocos.
     "target_audience": (
         "Moradores atendidos pelo projeto {p} que têm pouco acesso a serviços.",
         "Pequenos produtores e cooperativas da região que hoje não usam tecnologia.",
