@@ -10,8 +10,8 @@ def test_list_sdgs_admin(admin_user):
     """Garante que o admin lista todas as ODS."""
     sdgs = list_sdgs(actor=admin_user)
 
-    # A base de dados preenche 5 ODS inicialmente
-    assert sdgs.count() == 5
+    # As 17 ODS vêm das migrações
+    assert sdgs.count() == 17
 
 
 @pytest.mark.django_db
@@ -35,5 +35,5 @@ def test_list_public_sdgs():
 
     ativas = list_public_sdgs()
 
-    assert ativas.count() == 4  # Eram 5, desativámos 1
+    assert ativas.count() == 16  # Eram 17, desativámos 1
     assert sdg not in ativas

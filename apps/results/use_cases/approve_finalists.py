@@ -7,6 +7,7 @@ from apps.accounts.models import User
 from apps.accounts.rules import ensure_actor_is_admin
 from apps.editions.models import Edition
 from apps.editions.rules import ensure_edition_not_closed
+from apps.evaluations.selectors import with_final_feedback
 from apps.notifications.models import NotificationType
 from apps.notifications.services import create_notification
 from apps.results.models import ProjectResult
@@ -79,6 +80,10 @@ def _notify_results_approved(*, edition: Edition) -> None:
                 f"({result.course_rank}º lugar no curso)."
             )
 
+        has_feedback = (
+            result.finalist
+            and with_final_feedback(project.final_evaluations.all()).exists()
+        )
         members = project.team.members.filter(active=True).select_related(
             "student__user"
         )
@@ -90,3 +95,13 @@ def _notify_results_approved(*, edition: Edition) -> None:
                 message=message,
                 link=f"/projects/{project.id}/scores",
             )
+            if has_feedback:
+                create_notification(
+                    user=member.student.user,
+                    notification_type=NotificationType.EVALUATION,
+                    title="Parecer final disponível",
+                    message=(
+                        f"A banca deixou o parecer final do projeto {project.title}."
+                    ),
+                    link=f"/projects/{project.id}/scores",
+                )

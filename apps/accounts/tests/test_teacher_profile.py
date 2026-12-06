@@ -15,7 +15,10 @@ from apps.accounts.factories import (
     UserFactory,
 )
 from apps.accounts.models import Teacher, TeacherCourse
-from apps.accounts.use_cases.register_teacher import register_teacher
+from apps.accounts.rules import TERMS_VERSION
+from apps.accounts.use_cases.register_teacher import (
+    register_teacher as register_teacher_use_case,
+)
 from apps.core.factories import CourseFactory
 
 # Perfil do professor no primeiro acesso (UC10, RF10, RF36.1, P-04)
@@ -30,6 +33,10 @@ def actor(db):
 @pytest.fixture
 def courses(db):
     return CourseFactory.create_batch(2)
+
+
+def register_teacher(**fields):
+    return register_teacher_use_case(accepted_terms_version=TERMS_VERSION, **fields)
 
 
 def test_cria_o_perfil_com_os_vinculos_ativos(actor, courses):
@@ -105,6 +112,7 @@ URL = "/api/auth/teachers"
 def post(user, body):
     client = APIClient()
     client.force_authenticate(user)
+    body = {"accepted_terms_version": TERMS_VERSION, **body}
     return client.post(URL, body, format="json")
 
 

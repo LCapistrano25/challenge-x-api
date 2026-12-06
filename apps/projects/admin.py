@@ -4,6 +4,7 @@ from apps.core.admin import ReadOnlyMixin
 from apps.projects.models import (
     DeadlineExtension,
     Project,
+    ProjectRevision,
     Submission,
     SubmissionItem,
     SubmissionReceipt,
@@ -17,8 +18,16 @@ class ProjectAdmin(admin.ModelAdmin):
     list_filter = ("edition", "status")
     list_select_related = ("team", "edition", "challenge")
     search_fields = ("title", "team__name")
-    # Status acompanha a equipe e o encerramento da edição (#327).
-    readonly_fields = ("status",)
+    # Status acompanha a equipe e o encerramento da edição (#327); a declaração
+    # é o registro do que a liderança marcou (#418).
+    readonly_fields = ("status", "declaration_accepted_at", "declaration_accepted_by")
+
+
+@admin.register(ProjectRevision)
+class ProjectRevisionAdmin(ReadOnlyMixin, admin.ModelAdmin):
+    list_display = ("project", "edited_by", "created_at")
+    list_select_related = ("project__team", "edited_by__user")
+    search_fields = ("project__title", "project__team__name")
 
 
 class SubmissionVersionInline(ReadOnlyMixin, admin.TabularInline):

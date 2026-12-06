@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from django.utils import timezone
 
 from apps.core.models import Course
@@ -5,6 +7,8 @@ from apps.editions.enums import StageKind
 from apps.editions.models import Category, Challenge, Stage
 from apps.projects.enums import DeliveryStatus, PhaseStatus
 from apps.projects.models import Submission, SubmissionReceipt, SubmissionVersion
+from apps.teams.enums import TeamStatus
+from apps.teams.rules import get_formation_deadline, is_formation_open_for_team
 
 
 def get_team_courses(team):
@@ -36,6 +40,41 @@ def get_submission_deadline(project, stage):
     """Prazo da equipe: o maior entre o da etapa e a prorrogação (RF14, #333)."""
     extension = project.deadline_extensions.filter(stage=stage).first()
     return max(stage.ends_at, extension.ends_at) if extension else stage.ends_at
+
+
+def get_details_editable_until(project) -> datetime | None:
+    """Até quando os textos do projeto podem ser editados; nulo quando fechado (RF30).
+
+    Da formação aberta até o maior prazo de entrega da equipe, com prorrogação.
+    Só equipe ativa em edição publicada.
+    """
+    team = project.team
+    formation_ends_at = get_formation_deadline(team)
+    if team.status != TeamStatus.ACTIVE or formation_ends_at is None:
+        return None
+    now = timezone.now()
+    # Prazo de formação no futuro sem estar aberto: a formação nem começou.
+    if now <= formation_ends_at and not is_formation_open_for_team(team, now):
+        return None
+    stages = Stage.objects.filter(
+        edition_id=project.edition_id, kind=StageKind.SUBMISSION
+    )
+    extensions = project.deadline_extensions.filter(stage__in=stages)
+    until = max(
+        [
+            formation_ends_at,
+            *stages.values_list("ends_at", flat=True),
+            *extensions.values_list("ends_at", flat=True),
+        ]
+    )
+    return until if now <= until else None
+
+
+def list_project_revisions(project):
+    """Alterações dos textos do projeto, a mais recente primeiro (RF30)."""
+    return project.revisions.select_related("edited_by__user").order_by(
+        "-created_at", "-pk"
+    )
 
 
 def get_valid_version(submission: Submission) -> SubmissionVersion | None:

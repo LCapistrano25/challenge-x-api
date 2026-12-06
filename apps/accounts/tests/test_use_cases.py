@@ -15,7 +15,11 @@ from apps.accounts.exceptions import (
 )
 from apps.accounts.factories import EmailDomainFactory, StudentFactory, UserFactory
 from apps.accounts.models import EmailDomain, Student
-from apps.accounts.rules import ensure_institutional_domain, ensure_term_within_course
+from apps.accounts.rules import (
+    TERMS_VERSION,
+    ensure_institutional_domain,
+    ensure_term_within_course,
+)
 from apps.accounts.use_cases.register_external_reviewer import (
     register_external_reviewer,
 )
@@ -45,6 +49,7 @@ def register(actor, course):
             "registration_number": "1",
             "course_id": course.pk,
             "term": 1,
+            "accepted_terms_version": TERMS_VERSION,
         }
         return register_student(**{**data, **fields})
 

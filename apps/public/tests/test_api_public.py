@@ -217,7 +217,7 @@ def test_detalhe_projeto_segue_contrato_e_desclassificado_da_404(api_client):
     # Testa sucesso (formato do contrato)
     response_sucesso = api_client.get(f"/api/public/projects/{p_valido.id}")
     assert response_sucesso.status_code == 200
-    assert mismatches(response_sucesso.json(), schema("PublicProject")) == []
+    assert mismatches(response_sucesso.json(), schema("PublicProjectDetail")) == []
 
     # Testa falha (404)
     response_falha = api_client.get(f"/api/public/projects/{p_desclassificado.id}")
@@ -288,3 +288,61 @@ def test_vitrine_filtra_por_curso_com_nome_do_contrato(api_client):
     )
 
     assert [p["id"] for p in response.json()["results"]] == [alvo.id]
+
+
+def test_detalhe_publico_traz_os_campos_sem_o_email(api_client):
+    edition = EditionFactory(status=EditionStatus.PUBLISHED)
+    project = ProjectFactory(
+        team__edition=edition,
+        objective="Reduzir 20%.",
+        problem="Falta de água.",
+        advisor_name="Carla Mendes",
+        advisor_email="carla@example.com",
+        reference_url="https://example.com/repo",
+    )
+
+    detail = api_client.get(f"/api/public/projects/{project.id}").json()
+    listed = api_client.get("/api/public/projects").json()["results"][0]
+
+    assert mismatches(detail, schema("PublicProjectDetail")) == []
+    assert detail["objective"] == "Reduzir 20%."
+    assert detail["problem"] == "Falta de água."
+    assert detail["advisor_name"] == "Carla Mendes"
+    assert detail["reference_url"] == "https://example.com/repo"
+    assert detail["location"] == ""
+    assert "advisor_email" not in detail
+    assert "carla@example.com" not in str(detail)
+    assert mismatches(listed, schema("PublicProject")) == []
+    assert "problem" not in listed
+
+
+@pytest.mark.parametrize("status", [EditionStatus.SETUP, EditionStatus.CLOSED])
+def test_detalhe_com_os_campos_fica_fechado_sem_publicacao(api_client, status):
+    # Em configuração, ou encerrada sem resultado homologado (P-28).
+    edition = (
+        closed_edition()
+        if status == EditionStatus.CLOSED
+        else EditionFactory(status=status)
+    )
+    project = ProjectFactory(team__edition=edition, problem="Falta de água.")
+
+    response = api_client.get(f"/api/public/projects/{project.id}")
+
+    assert response.status_code == 404
+    assert "Falta de água" not in response.content.decode()
+
+
+def test_detalhe_de_edicao_encerrada_homologada_traz_os_campos(api_client):
+    result = ProjectResultFactory(
+        project__team__edition=closed_edition(),
+        project__problem="Falta de água.",
+        project__advisor_email="carla@example.com",
+        approved_at=timezone.now(),
+    )
+
+    response = api_client.get(f"/api/public/projects/{result.project_id}")
+
+    assert response.status_code == 200
+    assert mismatches(response.json(), schema("PublicProjectDetail")) == []
+    assert response.json()["problem"] == "Falta de água."
+    assert "carla@example.com" not in response.content.decode()

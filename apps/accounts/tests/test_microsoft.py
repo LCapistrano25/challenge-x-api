@@ -17,7 +17,7 @@ from apps.accounts.exceptions import (
 from apps.accounts.factories import EmailDomainFactory, StudentFactory, UserFactory
 from apps.accounts.microsoft import fetch_identity
 from apps.accounts.models import User
-from apps.accounts.rules import ensure_microsoft_domain
+from apps.accounts.rules import TERMS_VERSION, ensure_microsoft_domain
 from apps.accounts.use_cases.authenticate_microsoft_user import (
     authenticate_microsoft_user,
 )
@@ -236,6 +236,8 @@ def test_primeiro_acesso_cria_a_sessao_com_perfil_pendente(domains, monkeypatch)
         "email": "ana@a.edu.br",
         "role": UserRole.STUDENT,
         "profile_completed": False,
+        "terms_version": TERMS_VERSION,
+        "terms_pending": False,
     }
     assert client.session["_auth_user_id"] == str(user.pk)
 

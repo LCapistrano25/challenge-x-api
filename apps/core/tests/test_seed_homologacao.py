@@ -8,7 +8,7 @@ from apps.editions.enums import EditionStatus, FieldKind
 from apps.editions.factories import EditionFactory
 from apps.editions.models import Edition
 from apps.evaluations.enums import ScoreStatus
-from apps.evaluations.models import StageScore
+from apps.evaluations.models import Evaluation, ProjectEvaluator, StageScore
 from apps.projects.models import SubmissionItem
 from apps.projects.rules import ensure_canvas_content, ensure_swot_content
 from apps.results.models import ProjectResult
@@ -47,6 +47,15 @@ def test_monta_o_banco_de_homologacao(settings):
         results = ProjectResult.objects.filter(project__edition=edition)
         assert results.filter(approved_at__isnull=False).exists()
         assert results.filter(award=1).exists()
+
+    # Quem avaliou está atribuído ao projeto: só o sorteado avalia.
+    assigned = set(
+        ProjectEvaluator.objects.filter(removed_at__isnull=True).values_list(
+            "project_id", "teacher_id"
+        )
+    )
+    evaluated = set(Evaluation.objects.values_list("project_id", "teacher_id"))
+    assert evaluated and evaluated <= assigned
 
     edition = Edition.objects.get(status=EditionStatus.PUBLISHED)
     teams = Team.objects.filter(edition=edition)
