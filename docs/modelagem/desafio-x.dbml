@@ -738,6 +738,11 @@ Table notifications_notification [headercolor: #555555] {
 	message text [ not null ]
 	link varchar(500)
 	read_at timestamptz
+	dedupe_key varchar(120) [ not null, note: 'chave contra repetição' ]
+
+	indexes {
+		(user_id, dedupe_key) [ unique, name: 'unique_notification_dedupe_key_per_user', note: 'onde NOT dedupe_key = \'\'' ]
+	}
 
 	Note: 'notificação (notifications.Notification)'
 }
