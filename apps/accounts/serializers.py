@@ -18,13 +18,18 @@ class MicrosoftLoginSerializer(serializers.Serializer):
     code = serializers.CharField()
 
 
-class StudentProfileSerializer(serializers.Serializer):
+class TermsAcceptanceSerializer(serializers.Serializer):
+    # A versão atual é conferida em rules.py, chamada pelo caso de uso.
+    accepted_terms_version = serializers.CharField(max_length=20)
+
+
+class StudentProfileSerializer(TermsAcceptanceSerializer):
     registration_number = serializers.CharField(max_length=30)
     course_id = serializers.IntegerField()
     term = serializers.IntegerField(min_value=1)
 
 
-class TeacherProfileSerializer(serializers.Serializer):
+class TeacherProfileSerializer(TermsAcceptanceSerializer):
     course_ids = serializers.ListField(
         child=serializers.IntegerField(), allow_empty=False
     )

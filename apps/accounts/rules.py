@@ -27,6 +27,9 @@ PROFILE_BY_ROLE = {
 PASSWORD_ROLES = {UserRole.ADMIN, UserRole.EXTERNAL_REVIEWER}
 MICROSOFT_ROLES = {UserRole.STUDENT, UserRole.TEACHER}
 
+# Uma versão cobre os Termos de uso e a Política de privacidade: mude com o texto.
+TERMS_VERSION = "1"
+
 
 def ensure_institutional_domain(email: str, role: str) -> None:
     """Exige domínio ativo associado ao perfil informado (RF02, RN02 do Admin)."""
@@ -68,6 +71,24 @@ def has_role_profile(user) -> bool:
     """O papel do usuário vem acompanhado do perfil que ele exige."""
     profile = PROFILE_BY_ROLE.get(user.role)
     return profile is None or hasattr(user, profile)
+
+
+def ensure_current_terms(version: str) -> None:
+    """Recusa o aceite de uma versão dos termos diferente da atual (#418)."""
+    if version != TERMS_VERSION:
+        raise ValidationError(
+            {
+                "accepted_terms_version": "Os termos mudaram. Recarregue a página "
+                "e aceite a versão atual."
+            }
+        )
+
+
+def has_pending_terms(user) -> bool:
+    """Aluno ou professor com perfil e sem aceite da versão atual (#418)."""
+    if user.role not in MICROSOFT_ROLES or not has_role_profile(user):
+        return False
+    return not user.terms_acceptances.filter(version=TERMS_VERSION).exists()
 
 
 def ensure_term_within_course(course, term: int) -> None:

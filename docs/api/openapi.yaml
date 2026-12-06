@@ -5166,6 +5166,8 @@ paths:
                 email: avaliador@instituicao.com
                 role: STUDENT
                 profile_completed: true
+                terms_version: '1'
+                terms_pending: false
         '401':
           $ref: '#/components/responses/Unauthorized'
   /api/auth/sessions/microsoft:
@@ -5225,6 +5227,8 @@ paths:
                 email: ana@a.catolica-to.edu.br
                 role: STUDENT
                 profile_completed: false
+                terms_version: '1'
+                terms_pending: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -5299,6 +5303,8 @@ paths:
                 email: avaliador@instituicao.com
                 role: STUDENT
                 profile_completed: true
+                terms_version: '1'
+                terms_pending: false
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -5326,6 +5332,7 @@ paths:
         - O curso deve existir e estar ativo.
         - registration_number é única.
         - term deve estar entre 1 e course.term_count.
+        - accepted_terms_version é obrigatória e precisa ser a atual (400 validation_error em accepted_terms_version); o aceite é gravado junto com o perfil (#418).
         - Operação transacional; não retorna senha nem tokens do provedor.
 
         **Pendências relacionadas (api-pendencias.md):** P-02
@@ -5346,6 +5353,7 @@ paths:
               course_id: 1
               registration_number: '202600123'
               term: 4
+              accepted_terms_version: '1'
       responses:
         '201':
           description: Perfil criado.
@@ -5403,6 +5411,7 @@ paths:
         **Regras de negócio:**
         - Todos os cursos devem existir e estar ativos (400 registration_rejected); não há vínculos duplicados.
         - Operação transacional.
+        - accepted_terms_version é obrigatória e precisa ser a atual (400 validation_error em accepted_terms_version); o aceite é gravado junto com o perfil (#418).
         - A escolha é única, no primeiro acesso: os vínculos já nascem ativos e concedem o escopo de avaliação. Depois disso, só o ADMIN altera os cursos (P-04, #68).
 
         **Pendências relacionadas (api-pendencias.md):** P-02
@@ -5422,6 +5431,7 @@ paths:
             example:
               course_ids:
               - 1
+              accepted_terms_version: '1'
       responses:
         '201':
           description: Perfil criado.
@@ -5452,6 +5462,50 @@ paths:
                       code: teacher_profile_exists
                       message: O perfil de professor já foi configurado.
                       details: null
+  /api/auth/terms-acceptance:
+    post:
+      tags:
+      - auth
+      operationId: authAcceptTerms
+      summary: Aceitar os Termos de uso e a Política de privacidade
+      description: |-
+        Grava o aceite da versão atual para quem já tem perfil e está com terms_pending verdadeiro (#418). No primeiro acesso, o aceite vai no próprio cadastro.
+
+        **Requisitos:** RF19, RF36.1
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** STUDENT, TEACHER
+
+        **Autorização adicional:** Somente o próprio usuário autenticado, com perfil de aluno ou de professor.
+
+        **Regras de negócio:**
+        - A versão precisa ser a atual (400 validation_error em accepted_terms_version): recarregue a página.
+        - Repetir o aceite responde 204 e não cria outro registro.
+      x-status: confirmed
+      x-requirements:
+      - RF19
+      - RF36.1
+      x-roles:
+      - STUDENT
+      - TEACHER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TermsAcceptanceCreate'
+            example:
+              accepted_terms_version: '1'
+      responses:
+        '204':
+          description: Aceite registrado.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/courses:
     get:
       tags:
@@ -10278,12 +10332,26 @@ components:
           description: Indica se o perfil acadêmico (student) ou docente (teacher) já foi configurado. Proposta (P-42).
           examples:
           - false
+        terms_version:
+          type: string
+          description: Versão atual dos Termos de uso e da Política de privacidade (#418).
+          maxLength: 20
+          examples:
+          - '1'
+        terms_pending:
+          type: boolean
+          description: 'true só para aluno ou professor com perfil e sem aceite da versão atual: o frontend pede o aceite
+            (#418).'
+          examples:
+          - false
       required:
       - user_id
       - name
       - email
       - role
       - profile_completed
+      - terms_version
+      - terms_pending
     PasswordSessionRequest:
       type: object
       properties:
@@ -10329,12 +10397,26 @@ components:
             (#368).
           examples:
           - true
+        terms_version:
+          type: string
+          description: Versão atual dos Termos de uso e da Política de privacidade (#418).
+          maxLength: 20
+          examples:
+          - '1'
+        terms_pending:
+          type: boolean
+          description: 'true só para aluno ou professor com perfil e sem aceite da versão atual: o frontend pede o aceite
+            (#418).'
+          examples:
+          - false
       required:
       - user_id
       - name
       - email
       - role
       - profile_completed
+      - terms_version
+      - terms_pending
     StudentProfileCreate:
       type: object
       properties:
@@ -10356,10 +10438,18 @@ components:
           minimum: 1
           examples:
           - 4
+        accepted_terms_version:
+          type: string
+          description: Versão dos termos aceita; precisa ser a atual, a terms_version da sessão (#418).
+          minLength: 1
+          maxLength: 20
+          examples:
+          - '1'
       required:
       - course_id
       - registration_number
       - term
+      - accepted_terms_version
       additionalProperties: false
     StudentProfileCreated:
       type: object
@@ -10388,8 +10478,29 @@ components:
           description: Cursos aos quais o professor declara vínculo.
           uniqueItems: true
           minItems: 1
+        accepted_terms_version:
+          type: string
+          description: Versão dos termos aceita; precisa ser a atual, a terms_version da sessão (#418).
+          minLength: 1
+          maxLength: 20
+          examples:
+          - '1'
       required:
       - course_ids
+      - accepted_terms_version
+      additionalProperties: false
+    TermsAcceptanceCreate:
+      type: object
+      properties:
+        accepted_terms_version:
+          type: string
+          description: Versão dos termos aceita; precisa ser a atual, a terms_version da sessão (#418).
+          minLength: 1
+          maxLength: 20
+          examples:
+          - '1'
+      required:
+      - accepted_terms_version
       additionalProperties: false
     TeacherProfileCreated:
       type: object

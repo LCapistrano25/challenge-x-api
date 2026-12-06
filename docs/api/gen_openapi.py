@@ -200,26 +200,34 @@ SC["ChallengeSummary"] = obj({"id": INT(ex=15), "description": TXT(ex="Propor um
                              ["id", "description", "course", "sdg"])
 
 # ---------------------------------------------------------------- auth
+def TERMS_VERSION(): return STR("Versão atual dos Termos de uso e da Política de privacidade (#418).", "1", maxLength=20)
+def TERMS_PENDING(): return BOOL("true só para aluno ou professor com perfil e sem aceite da versão atual: o frontend pede o aceite (#418).", False)
+def ACCEPTED_TERMS(): return STR("Versão dos termos aceita; precisa ser a atual, a terms_version da sessão (#418).", "1", minLength=1, maxLength=20)
 SC["MicrosoftSessionRequest"] = obj({"code": STR("Authorization code recebido da Microsoft pelo frontend.", "0.AQ8A3x...")}, ["code"], strict=True)
 SC["MicrosoftSessionResponse"] = obj({
     "user_id": USER_ID(), "name": STR(ex="Ana Ribeiro"), "email": EMAIL(ex="ana@a.catolica-to.edu.br"),
     "role": ref("UserRole"),
     "profile_completed": BOOL("Indica se o perfil acadêmico (student) ou docente (teacher) já foi configurado. Proposta (P-42).", False),
-}, ["user_id", "name", "email", "role", "profile_completed"],
+    "terms_version": TERMS_VERSION(), "terms_pending": TERMS_PENDING(),
+}, ["user_id", "name", "email", "role", "profile_completed", "terms_version", "terms_pending"],
     "Usuário da sessão, como em SessionResponse. A credencial vai no cookie de sessão, não no corpo (#70, P-03).")
 SC["PasswordSessionRequest"] = obj({"email": EMAIL(ex="avaliador@instituicao.com"), "password": STR(ex="********", format="password")}, ["email", "password"], strict=True)
 SC["SessionResponse"] = obj({"user_id": USER_ID(), "name": STR(ex="Ana Ribeiro"), "email": EMAIL(ex="avaliador@instituicao.com"),
                             "role": ref("UserRole"),
-                            "profile_completed": BOOL("Indica se o perfil acadêmico (student) ou docente (teacher) já foi configurado. Sempre true para administrador (#368).", True)},
-                           ["user_id", "name", "email", "role", "profile_completed"],
+                            "profile_completed": BOOL("Indica se o perfil acadêmico (student) ou docente (teacher) já foi configurado. Sempre true para administrador (#368).", True),
+                            "terms_version": TERMS_VERSION(), "terms_pending": TERMS_PENDING()},
+                           ["user_id", "name", "email", "role", "profile_completed", "terms_version", "terms_pending"],
                            "Usuário da sessão. A credencial vai no cookie de sessão, não no corpo (#70, P-03).")
 SC["StudentProfileCreate"] = obj({
     "course_id": INT("Curso ativo do aluno.", 1),
     "registration_number": STR("Matrícula (única).", "202600123", minLength=1, maxLength=30),
     "term": INT("Período do aluno (1..term_count do curso).", 4, minimum=1),
-}, ["course_id", "registration_number", "term"], strict=True)
+    "accepted_terms_version": ACCEPTED_TERMS(),
+}, ["course_id", "registration_number", "term", "accepted_terms_version"], strict=True)
 SC["StudentProfileCreated"] = obj({"student": obj({"user_id": USER_ID()}, ["user_id"])}, ["student"])
-SC["TeacherProfileCreate"] = obj({"course_ids": arr(INT(ex=1), description="Cursos aos quais o professor declara vínculo.", uniqueItems=True, minItems=1)}, ["course_ids"], strict=True)
+SC["TeacherProfileCreate"] = obj({"course_ids": arr(INT(ex=1), description="Cursos aos quais o professor declara vínculo.", uniqueItems=True, minItems=1),
+                                   "accepted_terms_version": ACCEPTED_TERMS()}, ["course_ids", "accepted_terms_version"], strict=True)
+SC["TermsAcceptanceCreate"] = obj({"accepted_terms_version": ACCEPTED_TERMS()}, ["accepted_terms_version"], strict=True)
 SC["TeacherProfileCreated"] = obj({"teacher": obj({"user_id": USER_ID()}, ["user_id"])}, ["teacher"])
 
 # ---------------------------------------------------------------- accounts
@@ -924,6 +932,7 @@ op("post", "/api/auth/students", "authCompleteStudentProfile", "auth", "Concluir
    authz="Somente o próprio usuário autenticado; o user_id vem do token, nunca do corpo.",
    body=ref("StudentProfileCreate"), ok=ref("StudentProfileCreated"), ok_code="201", ok_desc="Perfil criado.",
    rules=["O curso deve existir e estar ativo.", "registration_number é única.", "term deve estar entre 1 e course.term_count.",
+          "accepted_terms_version é obrigatória e precisa ser a atual (400 validation_error em accepted_terms_version); o aceite é gravado junto com o perfil (#418).",
           "Operação transacional; não retorna senha nem tokens do provedor."],
    conflicts=[("student_profile_exists", "O perfil de aluno já foi configurado."), ("registration_number_taken", "Matrícula já cadastrada.")],
    pend=["P-02"])
@@ -932,8 +941,15 @@ op("post", "/api/auth/teachers", "authCompleteTeacherProfile", "auth", "Configur
    authz="Somente o próprio usuário autenticado.",
    body=ref("TeacherProfileCreate"), ok=ref("TeacherProfileCreated"), ok_code="201", ok_desc="Perfil criado.",
    rules=["Todos os cursos devem existir e estar ativos (400 registration_rejected); não há vínculos duplicados.", "Operação transacional.",
+          "accepted_terms_version é obrigatória e precisa ser a atual (400 validation_error em accepted_terms_version); o aceite é gravado junto com o perfil (#418).",
           "A escolha é única, no primeiro acesso: os vínculos já nascem ativos e concedem o escopo de avaliação. Depois disso, só o ADMIN altera os cursos (P-04, #68)."],
    conflicts=[("teacher_profile_exists", "O perfil de professor já foi configurado.")], pend=["P-02"])
+op("post", "/api/auth/terms-acceptance", "authAcceptTerms", "auth", "Aceitar os Termos de uso e a Política de privacidade",
+   ["RF19", "RF36.1"], ["STUDENT", "TEACHER"], "Grava o aceite da versão atual para quem já tem perfil e está com terms_pending verdadeiro (#418). No primeiro acesso, o aceite vai no próprio cadastro.",
+   authz="Somente o próprio usuário autenticado, com perfil de aluno ou de professor.",
+   body=ref("TermsAcceptanceCreate"), ok_code="204", ok_desc="Aceite registrado.",
+   rules=["A versão precisa ser a atual (400 validation_error em accepted_terms_version): recarregue a página.",
+          "Repetir o aceite responde 204 e não cria outro registro."])
 
 # ---------- accounts
 op("get", "/api/admin/email-domains", "accountsListEmailDomains", "accounts", "Listar domínios institucionais",
