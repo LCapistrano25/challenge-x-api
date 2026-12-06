@@ -1,3 +1,4 @@
+from http import HTTPStatus
 from unittest.mock import patch
 
 import pytest
@@ -19,6 +20,7 @@ from apps.teams.factories import (
     TeamMemberFactory,
 )
 from apps.teams.use_cases.review_leadership_request import (
+    LeadershipRequestReviewPermissionDenied,
     LeadershipRequestReviewRejected,
     review_leadership_request,
 )
@@ -168,15 +170,20 @@ def test_review_leadership_request_rejects_teacher_without_course_link():
     other_teacher = TeacherFactory()
 
     with pytest.raises(
-        LeadershipRequestReviewRejected,
+        LeadershipRequestReviewPermissionDenied,
         match="O professor não está vinculado ao curso do desafio desta equipe.",
-    ):
+    ) as error:
         review_leadership_request(
             actor=other_teacher.user,
             leadership_request_id=leadership_request.id,
             status=RequestStatus.APPROVED,
             decision_justification="Pedido aprovado.",
         )
+
+    assert error.value.code == "permission_denied"
+    assert error.value.http_status == HTTPStatus.FORBIDDEN
+    leadership_request.refresh_from_db()
+    assert leadership_request.status == RequestStatus.PENDING
 
 
 def test_review_leadership_request_rejects_nonexistent_request():
