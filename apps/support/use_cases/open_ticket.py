@@ -3,7 +3,10 @@
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from apps.accounts.enums import UserRole
 from apps.accounts.models import User
+from apps.notifications.models import NotificationType
+from apps.notifications.services import create_notification
 from apps.support.enums import SupportTicketPriority, SupportTicketStatus
 from apps.support.models import SupportTicket
 from apps.support.rules import ensure_actor_can_open_ticket
@@ -32,10 +35,19 @@ def open_ticket(
     if errors:
         raise ValidationError(errors)
 
-    return SupportTicket.objects.create(
+    ticket = SupportTicket.objects.create(
         requester=actor,
         title=clean_title,
         description=clean_description,
         status=SupportTicketStatus.OPEN,
         priority=SupportTicketPriority.MEDIUM,
     )
+    for admin in User.objects.filter(role=UserRole.ADMIN, is_active=True):
+        create_notification(
+            user=admin,
+            notification_type=NotificationType.SYSTEM,
+            title="Novo chamado de suporte",
+            message=f"{actor.name} abriu o chamado: {clean_title}.",
+            link=f"/support/tickets/{ticket.pk}",
+        )
+    return ticket
