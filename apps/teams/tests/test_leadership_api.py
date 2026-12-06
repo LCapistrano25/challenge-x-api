@@ -600,11 +600,33 @@ def test_professor_sem_vinculo_nao_decide_solicitacao_de_lideranca():
         format="json",
     )
 
-    assert response.status_code == 409
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "permission_denied"
 
     leadership_request.refresh_from_db()
     assert leadership_request.status == RequestStatus.PENDING
     assert leadership_request.teacher is None
+    assert leadership_request.decided_at is None
+    assert not team.members.filter(role=MemberRole.LEADER, active=True).exists()
+
+
+def test_professor_sem_vinculo_recebe_403_mesmo_com_solicitacao_ja_decidida():
+    """A autorização vem antes do estado: não revela a situação do pedido."""
+    team, _, student = create_team_without_leader()
+    leadership_request = LeadershipRequestFactory(
+        team=team,
+        requester=student,
+        status=RequestStatus.REJECTED,
+    )
+
+    response = authenticated_client(TeacherFactory().user).post(
+        f"/api/leadership-requests/{leadership_request.id}/decide",
+        {"status": "APPROVED", "decision_justification": "Solicitação analisada."},
+        format="json",
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "permission_denied"
 
 
 def test_professor_com_vinculo_inativo_nao_decide_solicitacao():
@@ -634,7 +656,8 @@ def test_professor_com_vinculo_inativo_nao_decide_solicitacao():
         format="json",
     )
 
-    assert response.status_code == 409
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "permission_denied"
 
     leadership_request.refresh_from_db()
     assert leadership_request.status == RequestStatus.PENDING

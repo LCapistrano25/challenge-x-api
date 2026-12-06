@@ -25,6 +25,13 @@ class LeadershipRequestReviewNotFound(LeadershipRequestReviewRejected):
     http_status = HTTPStatus.NOT_FOUND
 
 
+class LeadershipRequestReviewPermissionDenied(LeadershipRequestReviewRejected):
+    """Professor sem vínculo ativo com o curso do desafio da equipe."""
+
+    code = "permission_denied"
+    http_status = HTTPStatus.FORBIDDEN
+
+
 class LeadershipRequestReviewInvalid(LeadershipRequestReviewRejected):
     code = "validation_error"
     http_status = HTTPStatus.BAD_REQUEST
@@ -82,6 +89,17 @@ def review_leadership_request(
     if leadership_request is None:
         raise LeadershipRequestReviewNotFound("Solicitação não encontrada.")
 
+    allowed = TeacherCourse.objects.filter(
+        teacher=teacher,
+        active=True,
+        course__challenges__projects__team_id=team.id,
+    ).exists()
+
+    if not allowed:
+        raise LeadershipRequestReviewPermissionDenied(
+            "O professor não está vinculado ao curso do desafio desta equipe."
+        )
+
     if leadership_request.status != RequestStatus.PENDING:
         raise LeadershipRequestReviewRejected(
             "Esta solicitação não está mais pendente."
@@ -90,17 +108,6 @@ def review_leadership_request(
     if team.status != TeamStatus.ACTIVE:
         raise LeadershipRequestReviewRejected(
             "Não é possível decidir solicitações de equipes desclassificadas."
-        )
-
-    allowed = TeacherCourse.objects.filter(
-        teacher=teacher,
-        active=True,
-        course__challenges__projects__team_id=team.id,
-    ).exists()
-
-    if not allowed:
-        raise LeadershipRequestReviewRejected(
-            "O professor não está vinculado ao curso do desafio desta equipe."
         )
 
     if TeamMember.objects.filter(
