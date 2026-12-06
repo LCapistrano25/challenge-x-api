@@ -231,7 +231,7 @@ def list_final_feedback(project: Project, *, with_names: bool) -> list[dict]:
         FinalEvaluation.objects.filter(
             project=project, status=FinalEvaluationStatus.EVALUATED
         )
-        .exclude(comment="")
+        .exclude(comment__regex=r"^\s*$")
         .select_related("reviewer__user")
         .order_by("finalized_at", "pk")
     )

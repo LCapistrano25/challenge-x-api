@@ -200,10 +200,6 @@ def test_varios_avaliadores_listam_so_os_finalizados_em_ordem(project, form):
     assert first.pk != second.pk
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="DEFEITO: list_final_feedback só exclui comment='', e '   ' chega à equipe",
-)
 def test_parecer_antigo_so_com_espacos_nao_vira_parecer_vazio_para_a_equipe(
     project, form
 ):
