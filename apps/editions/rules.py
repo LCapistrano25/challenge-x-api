@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.apps import apps
 from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.db.models import Count, Sum, Value
 from django.db.models.functions import Lower
 from django.utils import timezone
@@ -391,6 +392,33 @@ def ensure_stage_values_are_valid(stage) -> None:
         )
     if errors:
         raise ValidationError(errors)
+
+
+MAX_STAGE_VIDEOS = 10
+
+
+def ensure_stage_videos_are_valid(videos) -> None:
+    """Até 10 itens {title, url}; o link é só http ou https."""
+    if not isinstance(videos, list) or len(videos) > MAX_STAGE_VIDEOS:
+        raise ValidationError(
+            {"videos": f"Informe uma lista de até {MAX_STAGE_VIDEOS} vídeos."}
+        )
+    for video in videos:
+        if not isinstance(video, dict) or set(video) != {"title", "url"}:
+            raise ValidationError({"videos": "Cada vídeo tem só título e link."})
+        title, url = video["title"], video["url"]
+        if not isinstance(title, str) or not title.strip() or len(title) > 150:
+            raise ValidationError(
+                {"videos": "Informe um título de 1 a 150 caracteres."}
+            )
+        try:
+            if not isinstance(url, str) or len(url) > 500:
+                raise ValidationError("")
+            URLValidator(schemes=["http", "https"])(url)
+        except ValidationError as error:
+            raise ValidationError(
+                {"videos": "Informe um link http ou https de até 500 caracteres."}
+            ) from error
 
 
 def ensure_stage_position_is_free(stage) -> None:

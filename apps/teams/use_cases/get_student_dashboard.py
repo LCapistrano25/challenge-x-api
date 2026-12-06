@@ -85,6 +85,7 @@ def _get_dashboard_stages(edition, project=None):
                         str(stage.max_score) if stage.max_score is not None else None
                     ),
                     "phase_status": get_phase_status(stage),
+                    "videos": stage.videos,
                 },
                 "deliverable_status": deliverable_status,
                 "team_ends_at": team_ends_at,

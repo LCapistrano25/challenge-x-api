@@ -56,6 +56,7 @@ from apps.editions.serializers import (
     StageDeadlineExtensionSerializer,
     StageDeadlineExtensionWriteSerializer,
     StageSerializer,
+    StageVideosUpdateSerializer,
     StageWriteSerializer,
 )
 from apps.editions.use_cases.close_edition import close_edition
@@ -74,6 +75,7 @@ from apps.editions.use_cases.extend_stage_deadline import extend_stage_deadline
 from apps.editions.use_cases.link_reviewer_to_edition import link_reviewer_to_edition
 from apps.editions.use_cases.publish_regulation import publish_regulation
 from apps.editions.use_cases.set_edition_sdgs import set_edition_sdgs
+from apps.editions.use_cases.set_stage_videos import set_stage_videos
 from apps.editions.use_cases.update_category import update_category
 from apps.editions.use_cases.update_challenge import update_challenge
 from apps.editions.use_cases.update_criterion import update_criterion
@@ -121,6 +123,23 @@ class StageDetailView(APIView):
         serializer = StageWriteSerializer(data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         stage = update_stage(
+            actor=request.user, stage=stage, **serializer.validated_data
+        )
+        stage = stages_with_submission_fields().get(pk=stage.pk)
+        return Response(StageSerializer(stage).data)
+
+
+class StageVideosView(APIView):
+    """Substitui os vídeos de orientação da etapa (RF07)."""
+
+    permission_classes = [IsAdmin]
+    parser_classes = [JSONParser]
+
+    def put(self, request, stage_id):
+        stage = get_object_or_404(Stage, pk=stage_id)
+        serializer = StageVideosUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        stage = set_stage_videos(
             actor=request.user, stage=stage, **serializer.validated_data
         )
         stage = stages_with_submission_fields().get(pk=stage.pk)
