@@ -17,6 +17,7 @@ from apps.evaluations.rules import (
     ensure_same_edition,
     ensure_stage_is_evaluable,
     ensure_submission_period_closed,
+    ensure_teacher_assigned,
     ensure_teacher_in_challenge_course,
     ensure_team_is_active,
 )
@@ -43,10 +44,11 @@ def evaluate_submission(
     pontuados, o prazo de entrega da equipe encerrado e o de avaliação aberto, e
     torna a avaliação imutável.
 
-    Levanta NotTeacherActor se o actor não for professor e ValidationError se
-    ele não tiver vínculo com o curso do desafio, a etapa não for avaliável, o
-    projeto não tiver entrega válida, a avaliação já estiver finalizada, os
-    pontos passarem do máximo do critério ou faltar critério ao finalizar.
+    Levanta NotTeacherActor se o actor não for professor, TeacherNotInCourse ou
+    TeacherNotAssigned se ele não puder avaliar o projeto e ValidationError se a
+    etapa não for avaliável, o projeto não tiver entrega válida, a avaliação já
+    estiver finalizada, os pontos passarem do máximo do critério ou faltar
+    critério ao finalizar.
     """
     criteria_ids = {data["stage_criterion"].pk for data in items}
     if len(criteria_ids) != len(items):
@@ -57,6 +59,7 @@ def evaluate_submission(
         raise NotTeacherActor()
 
     ensure_teacher_in_challenge_course(teacher, project)
+    ensure_teacher_assigned(teacher, project)
     ensure_same_edition(project, stage.edition_id, "stage")
     ensure_stage_is_evaluable(stage)
     ensure_team_is_active(project)

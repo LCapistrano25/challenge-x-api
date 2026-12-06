@@ -11,18 +11,25 @@ from apps.accounts.exceptions import (
 )
 from apps.accounts.models import Student, User
 from apps.accounts.rules import ensure_institutional_domain, ensure_term_within_course
+from apps.accounts.use_cases.accept_terms import accept_terms
 from apps.core.models import Course
 
 
 @transaction.atomic
 def register_student(
-    *, actor: User, registration_number: str, course_id: int, term: int
+    *,
+    actor: User,
+    registration_number: str,
+    course_id: int,
+    term: int,
+    accepted_terms_version: str,
 ) -> Student:
     """Conclui o autocadastro do aluno autenticado (UC21, RF19).
 
     Levanta NotStudentActor, InvalidEmailDomain, DomainRoleMismatch,
     StudentProfileExists, RegistrationRejected (curso inválido),
-    ValidationError (período fora do curso) ou RegistrationNumberTaken.
+    ValidationError (período fora do curso ou versão dos termos diferente da
+    atual) ou RegistrationNumberTaken.
     """
     if actor.role != UserRole.STUDENT:
         raise NotStudentActor()
@@ -38,7 +45,7 @@ def register_student(
     if Student.objects.filter(registration_number=registration_number).exists():
         raise RegistrationNumberTaken()
     try:
-        return Student.objects.create(
+        student = Student.objects.create(
             user=actor,
             registration_number=registration_number,
             course=course,
@@ -47,3 +54,5 @@ def register_student(
     except IntegrityError:
         # Dois cadastros simultâneos passam pela checagem acima; o banco desempata.
         raise RegistrationNumberTaken() from None
+    accept_terms(actor=actor, version=accepted_terms_version)
+    return student

@@ -33,11 +33,20 @@ class Notification(TimeStampedModel):
     message = models.TextField()
     link = models.CharField(max_length=500, null=True, blank=True)
     read_at = models.DateTimeField(null=True, blank=True)
+    # Identifica o aviso que não pode repetir para a pessoa (lembretes por data).
+    dedupe_key = models.CharField("chave contra repetição", max_length=120, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
         verbose_name = "notificação"
         verbose_name_plural = "notificações"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "dedupe_key"],
+                condition=~models.Q(dedupe_key=""),
+                name="unique_notification_dedupe_key_per_user",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.title} - {self.user.email}"

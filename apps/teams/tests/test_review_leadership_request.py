@@ -13,6 +13,7 @@ from apps.accounts.factories import (
 )
 from apps.projects.factories import ProjectFactory
 from apps.teams.enums import MemberRole, RequestStatus, TeamStatus
+from apps.teams.exceptions import NotCourseCoordinator
 from apps.teams.factories import (
     LeadershipRequestFactory,
     TeamFactory,
@@ -328,3 +329,61 @@ def test_review_leadership_request_preserves_inactive_former_leader_role():
     assert requester_membership.role == MemberRole.LEADER
     assert former_membership.role == MemberRole.LEADER
     assert former_membership.active is False
+
+
+# Coordenador do curso
+
+
+def add_teacher(project, **link):
+    return TeacherCourseFactory(course=project.challenge.course, **link).teacher
+
+
+def approve(teacher, leadership_request):
+    return review_leadership_request(
+        actor=teacher.user,
+        leadership_request_id=leadership_request.id,
+        status=RequestStatus.APPROVED,
+        decision_justification="Procedente.",
+    )
+
+
+def test_com_coordenador_so_ele_decide():
+    team, project, requester, leadership_request, other = create_leadership_request()
+    coordinator = add_teacher(project, is_coordinator=True)
+
+    with pytest.raises(NotCourseCoordinator):
+        approve(other, leadership_request)
+    leadership_request.refresh_from_db()
+    assert leadership_request.status == RequestStatus.PENDING
+
+    assert approve(coordinator, leadership_request).teacher == coordinator
+
+
+def test_coordenador_com_conta_desativada_devolve_a_decisao_ao_curso():
+    team, project, requester, leadership_request, other = create_leadership_request()
+    coordinator = add_teacher(project, is_coordinator=True)
+    coordinator.user.is_active = False
+    coordinator.user.save()
+
+    assert approve(other, leadership_request).status == RequestStatus.APPROVED
+
+
+def test_coordenador_de_outro_curso_nao_decide():
+    team, project, requester, leadership_request, teacher = create_leadership_request()
+    add_teacher(project, is_coordinator=True)
+    # Coordena outro curso e também é professor deste.
+    TeacherCourseFactory(teacher=teacher, is_coordinator=True)
+
+    with pytest.raises(NotCourseCoordinator):
+        approve(teacher, leadership_request)
+
+
+def test_trocar_o_coordenador_passa_o_pedido_pendente():
+    team, project, requester, leadership_request, new = create_leadership_request()
+    previous = add_teacher(project, is_coordinator=True)
+    previous.course_links.update(is_coordinator=False)
+    new.course_links.update(is_coordinator=True)
+
+    with pytest.raises(NotCourseCoordinator):
+        approve(previous, leadership_request)
+    assert approve(new, leadership_request).teacher == new

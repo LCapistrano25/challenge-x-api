@@ -151,6 +151,32 @@ class Student(TimeStampedModel):
         return f"{self.user.email} ({self.registration_number})"
 
 
+class TermsAcceptance(models.Model):
+    """Aceite dos Termos de uso e da Política de privacidade (RF19, RF36.1, #418).
+
+    Histórico: ninguém edita nem apaga; versão nova gera registro novo.
+    """
+
+    user = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="terms_acceptances"
+    )
+    version = models.CharField("versão", max_length=20)
+    accepted_at = models.DateTimeField("aceito em", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "aceite dos termos"
+        verbose_name_plural = "aceites dos termos"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "version"],
+                name="unique_terms_acceptance_per_user_version",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user.email} - versão {self.version}"
+
+
 class Teacher(TimeStampedModel):
     """Professor, vinculado a um ou mais cursos (RF10, RF36)."""
 
@@ -184,6 +210,8 @@ class TeacherCourse(TimeStampedModel):
         "core.Course", on_delete=models.PROTECT, related_name="teacher_links"
     )
     active = models.BooleanField(default=True)
+    # Com coordenador ativo no curso, só ele decide os pedidos de liderança (RF40).
+    is_coordinator = models.BooleanField("coordenador", default=False)
 
     class Meta:
         verbose_name = "vínculo professor–curso"
@@ -191,6 +219,17 @@ class TeacherCourse(TimeStampedModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["teacher", "course"], name="unique_course_per_teacher"
+            ),
+            models.UniqueConstraint(
+                fields=["course"],
+                condition=models.Q(is_coordinator=True),
+                name="unique_coordinator_per_course",
+                violation_error_message="O curso já tem coordenador.",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(is_coordinator=False) | models.Q(active=True),
+                name="coordinator_link_is_active",
+                violation_error_message="Coordenador só em vínculo ativo.",
             ),
         ]
 

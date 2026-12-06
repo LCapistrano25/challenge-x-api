@@ -43,7 +43,7 @@ Antes, ache o id do "Desafio de outro curso": `api admin.jar GET /api/admin/edit
 |---|---|---|---|---|---|
 | 1 | aluno | `PUT /api/teams/{TEAM_A}/project/challenge` | `{"challenge_id":{CHALLENGE}}` | **200**, `challenge.course` e `challenge.sdg` preenchidos | |
 | 2 | aluno | `PUT /api/teams/{TEAM_A}/project/challenge` | `{"challenge_id":{CH_OUTRO}}` | **400** `challenge_not_eligible` (curso sem integrante) | |
-| 3 | aluno | `PUT /api/teams/{TEAM_A}/project/details` | `{"title":"Monitoramento de água","summary":"Sensores e painel web.","objective":"Reduzir desperdício."}` | **200**, campos atualizados | |
+| 3 | aluno | `PUT /api/teams/{TEAM_A}/project/details` | `{"title":"Monitoramento de água","summary":"Sensores e painel web.","objective":"Reduzir desperdício.","accept_declaration":true}` | **200**, campos atualizados | |
 | 4 | aluno | `PUT /api/teams/{TEAM_A}/project/details` | `{"title":"  projeto   b ","summary":"x"}` | **409** `project_title_taken` (ignora maiúsculas e espaços extras) | |
 | 5 | aluno | `PUT /api/teams/{TEAM_A}/project/details` | `{"title":"Sem resumo"}` | **400** `validation_error` em `summary` | |
 | 6 | aluno | `PUT /api/teams/{TEAM_A}/project/details` | `{"title":"X","summary":"Y","extra":1}` | **400** (campo extra) | |

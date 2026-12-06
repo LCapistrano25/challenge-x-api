@@ -36,6 +36,7 @@ class StageScheduleSerializer(serializers.Serializer):
         max_digits=4, decimal_places=2, allow_null=True
     )
     phase_status = serializers.SerializerMethodField()
+    videos = serializers.JSONField()
 
     def get_phase_status(self, stage):
         return get_phase_status(stage)
@@ -103,6 +104,18 @@ class PublicProjectSerializer(serializers.Serializer):
     sdg = SdgSummarySerializer(source="challenge.sdg")
     category = CategoryRefSerializer()
     members = MemberNameSerializer(source="team.active_members", many=True)
+
+
+class PublicProjectDetailSerializer(PublicProjectSerializer):
+    """Só o detalhe (#417); advisor_email é dado de terceiro e nunca entra aqui."""
+
+    objective = serializers.CharField()
+    problem = serializers.CharField()
+    methodology = serializers.CharField()
+    target_audience = serializers.CharField()
+    location = serializers.CharField()
+    advisor_name = serializers.CharField()
+    reference_url = serializers.CharField()
 
 
 class WinnerSerializer(serializers.Serializer):

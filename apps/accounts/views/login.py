@@ -9,7 +9,12 @@ from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.microsoft import fetch_identity
-from apps.accounts.rules import ensure_password_login_allowed, has_role_profile
+from apps.accounts.rules import (
+    TERMS_VERSION,
+    ensure_password_login_allowed,
+    has_pending_terms,
+    has_role_profile,
+)
 from apps.accounts.serializers import LoginSerializer, MicrosoftLoginSerializer
 from apps.accounts.use_cases.authenticate_microsoft_user import (
     authenticate_microsoft_user,
@@ -40,6 +45,9 @@ def user_data(user):
         "role": user.role,
         # profile_completed=false: o frontend leva ao autocadastro (RF19, RF36.1).
         "profile_completed": has_role_profile(user),
+        "terms_version": TERMS_VERSION,
+        # true: o frontend pede o aceite antes da área do perfil (#418).
+        "terms_pending": has_pending_terms(user),
     }
 
 

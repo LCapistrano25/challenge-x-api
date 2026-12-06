@@ -583,6 +583,190 @@ Resposta ao pedido sobre campos que o contrato não tinha. Nada foi removido.
 | Situação da equipe no painel do professor | `TeacherProjectRow.team_status`; `pending_only=true` não lista equipe desclassificada nem desfeita. Dispensa a consulta por equipe. |
 | Busca de equipes pelo código | Já funciona: `GET /api/teams?search=` procura nome e código. Equipe sem vaga não aparece; o convite dela fica sem cursos e vagas. |
 
+## 16. Campos descritivos do projeto (#417)
+
+| Campo | Limite |
+|---|---|
+| `problem`, `methodology` | 1.000 |
+| `target_audience`, `location` | 200 |
+| `advisor_name` | 150 |
+| `advisor_email` | e-mail válido |
+| `reference_url` | 1.000, só `http` ou `https` |
+
+- `PUT /api/teams/{team_id}/project/details` aceita os 7, todos opcionais. **Campo omitido fica em branco**: envie sempre os 7, com o que veio do `GET`.
+- `Project` (também no painel do aluno) devolve os 7 sempre como texto, `""` quando vazio.
+- `GET /api/public/projects/{project_id}` passa a responder `PublicProjectDetail`: o `PublicProject` mais `objective`, `problem`, `methodology`, `target_audience`, `location`, `advisor_name` (no lugar do `advisor` proposto) e `reference_url`. **`advisor_email` não sai em rota pública.** Listagem, vencedores e finalistas não mudam.
+- Avise no formulário que, menos o e-mail, esses dados aparecem na vitrine pública.
+
+---
+
+## 17. Aceite dos Termos de uso e da Política de privacidade (#418)
+
+**Publicar API e front na mesma janela:** a API recusa o cadastro do front antigo.
+
+- `POST /api/auth/students` e `/teachers` exigem `accepted_terms_version` (a `terms_version` da sessão). Sem o campo ou com versão antiga: 400 `validation_error` em `accepted_terms_version`, e nenhum perfil é criado.
+- Login (Microsoft e senha) e `GET /api/auth/me` devolvem `terms_version` (texto) e `terms_pending` (booleano). `terms_pending` só é `true` para aluno ou professor **com** perfil e sem aceite da versão atual.
+- Novo `POST /api/auth/terms-acceptance` com `{"accepted_terms_version"}` → 204 (repetir também dá 204). Só aluno e professor com perfil; os demais recebem 403. Versão diferente da atual: 400; releia a sessão e peça para recarregar.
+- Para quem já tem cadastro, a obrigação é só de tela: as outras rotas não são bloqueadas.
+
+---
+
+## 18. Declaração do projeto (#418)
+
+**Publicar API e front na mesma janela:** a API recusa o cadastro de projeto do front antigo.
+
+- `PUT /api/teams/{team_id}/project/details` aceita `accept_declaration` (booleano). Enquanto o projeto não tiver o registro (cadastro novo ou projeto já existente), precisa ir `true`; senão, 400 `validation_error` em `accept_declaration` e nada é gravado.
+- `Project` (também no painel do aluno) devolve `declaration_accepted_at` (data e hora ou nulo). Com valor, esconda a caixa e não envie o campo. Quem marcou não sai na resposta.
+
+---
+
+## 19. As 17 ODS
+
+Sem mudança no contrato. As listas de ODS passam a trazer as 17 (antes, 1, 2, 3, 9 e 16): confira telas e mocks que supõem cinco. O admin continua escolhendo as de cada edição; o regulamento de 2026 aceita 1, 2, 3, 9 e 16.
+
+---
+
+## 20. Vídeos de orientação por etapa
+
+- `Stage` (admin) e `StageSchedule` (cronograma público, entregas do projeto e painel do aluno) ganham `videos`: lista de `{title, url}`, vazia quando não há. Campo obrigatório no schema: atualize tipos e mocks.
+- Nova rota `PUT /api/admin/stages/{stage_id}/videos` com `{"videos": [{title, url}]}` → 200 `Stage`. Substitui a lista inteira; `[]` limpa. Só admin; vale em configuração e publicada; encerrada: 409 `edition_closed`.
+- Até 10 itens; `title` obrigatório (150); `url` `http`/`https` (500). Erro: 400 `validation_error` em `details.videos`. Mais de 10, título longo e link inválido vêm como lista de mensagens; título em branco, campo ausente ou extra vêm por item (`details.videos["0"].title`).
+- `POST` e `PATCH` da etapa recusam `videos` (400): o formulário da etapa não deve enviá-lo.
+- No front, só renderize link `http`/`https`.
+
+---
+
+## 21. Edição nova nasce preenchida
+
+**Publicar o front antes ou junto da API:** sem os níveis do Quadro 1, a tela mostra o texto oficial como rubrica não preenchida.
+
+- Sem mudança no contrato. `POST /api/admin/editions` passa a gravar 2 categorias ativas (sem descrição) e os 7 critérios do Quadro 1, com `tiebreak_order` 1 em "Observância das regras propostas" e 2 em "Clareza e objetividade dos resultados". Edições existentes não mudam.
+- `rubric` vem com uma linha por nível: `Insatisfatório (0 a 2,5): <texto>`, depois `Regular (2,6 a 5,0)`, `Bom (5,1 a 7,4)` e `Excelente (7,5 a 10)`.
+- Telas e mocks não podem supor edição nova sem critérios ou categorias. Cadastrar nome repetido dá 409 `criterion_name_taken` ou `category_name_taken`; usar a posição 1 ou 2 de desempate dá 409 `tiebreak_order_taken`.
+- Ligar os critérios às etapas, com o peso, continua manual.
+
+---
+
+## 22. Textos do projeto editáveis ao longo do desafio
+
+- `Project` (também no painel do aluno) ganha `details_editable_until` (data e hora ou nulo). Campo obrigatório no schema: atualize tipos e mocks.
+- Com valor, `PUT /api/teams/{team_id}/project/details` está liberado até essa data, mesmo com a formação encerrada: é o maior entre o fim da formação (ou a janela extra) e os prazos de entrega da equipe, com prorrogação. Nulo trava os textos (antes da formação, depois do último prazo, edição não publicada, equipe desclassificada ou desfeita).
+- Desafio e categoria seguem presos à formação (409 `formation_closed`): depois dela, o salvar chama só `.../details`.
+- `.../details` deixa de responder `formation_closed`: fora do prazo é 409 `project_editing_closed`; equipe desclassificada, 409 `team_disqualified`. Mantenha o texto digitado na tela.
+- `accept_declaration` continua exigido enquanto `declaration_accepted_at` for nulo, inclusive nas edições depois da formação.
+
+---
+
+## 23. Histórico de alterações do projeto
+
+- Nova rota `GET /api/projects/{project_id}/revisions` → lista (sem paginação), a mais recente primeiro: `{id, edited_by: {user_id, name}, created_at, changes: [{field, previous, current}]}`; `[]` quando nada mudou.
+- `field` é o nome do campo em `Project` (schema `ProjectTextField`): traduza para o rótulo da tela. `previous` e `current` podem ser vazios; é texto puro.
+- Leem: integrantes ativos, professores do curso do desafio e admin (403 `project_access_denied` para os demais alunos e professores). Nunca em tela pública.
+- O primeiro cadastro e salvar sem mudança não geram registro.
+
+---
+
+## 24. Professor coordenador do curso (cadastro)
+
+- `TeacherAdmin.courses[]` (`TeacherCourseLink`) ganha `is_coordinator` (booleano, obrigatório no schema: atualize tipos e mocks).
+- `PATCH /api/admin/teachers/{user_id}`: `courses[].is_coordinator` é opcional; omitido mantém. Um coordenador por curso: marcar `true` tira a marca do anterior sem aviso na resposta (avise na tela antes). `active: false` tira a marca; `active: false` com `is_coordinator: true` é 400 `validation_error` em `details.courses`.
+- A marca de um curso não mexe nos outros cursos do professor. Conta desativada guarda a marca, mas não conta como coordenador.
+
+---
+
+## 25. Pedido de liderança decidido pelo coordenador
+
+- `LeadershipRequest` (listas do professor e da equipe, criação e decisão) ganha `can_decide` (booleano) e `coordinator_name` (texto ou nulo), obrigatórios no schema.
+- `can_decide` vale para quem consulta e não olha a situação do pedido: mostre os botões só com pedido `PENDING` **e** `can_decide`. Para aluno é sempre `false`.
+- Pedido `PENDING` com `can_decide: false` e `coordinator_name`: "Somente <nome>, coordenador do curso, decide este pedido." A lista continua visível a todos os professores do curso.
+- `POST /api/leadership-requests/{id}/decide` por quem não é o coordenador: 403 `not_course_coordinator` (a marca pode ter mudado com a tela aberta: recarregue a lista).
+- Sem coordenador ativo, qualquer professor do curso decide, como antes. A notificação do pedido novo vai só a quem pode decidir.
+
+---
+
+## 26. Sorteio de avaliadores
+
+**Publicar o front junto ou logo depois da API** e rodar `draw_evaluators` no servidor após o deploy.
+
+Professor:
+
+- `GET /api/teacher/projects` traz só os projetos atribuídos a ele. Antes do sorteio vem vazio: "Seus projetos aparecem aqui depois do sorteio, ao fim da formação das equipes."
+- `GET` e `PUT .../stages/{stage_id}/evaluation` de projeto não atribuído: 403 `teacher_not_assigned` ("Este projeto não está atribuído a você."). Pode acontecer com a tela aberta, depois de uma troca: o rascunho não é mais salvo. `teacher_not_in_course` continua valendo.
+- Pedido de liderança e consulta de equipe não mudam.
+
+Admin (rotas novas; em edição encerrada a listagem responde 200 normalmente, só leitura, e a troca e o sorteio respondem 409 `edition_closed`: esconda ou desabilite esses botões):
+
+- `GET /api/admin/editions/{edition_id}/evaluator-assignments` (schema `EvaluatorAssignments`): `needed`, `projects` (sem paginação) e `teachers` com `project_count`. `available: false` é conta ou vínculo com o curso inativo; `missing` conta as vagas sem avaliador disponível. `title` pode vir vazio. Só entram projetos de equipe ativa, com desafio, com a formação encerrada ou já com avaliador.
+- `POST /api/admin/projects/{project_id}/evaluators/{user_id}/replace` com `{"teacher_id"}`: devolve a linha do projeto (`ProjectEvaluators`). 404 se `user_id` não está atribuído; 400 em `teacher_id` para professor de outro curso, inativo ou já atribuído. Substitutos: `GET /api/admin/teachers?course_id=&active=true`, tirando quem já está no projeto (já vem só quem tem vínculo ativo no curso).
+- `POST /api/admin/projects/{project_id}/evaluators/draw`, sem corpo: preenche as vagas, tirando antes os indisponíveis; devolve a linha. Sem professor suficiente é 200 com `missing > 0`. Mostre o botão só com `missing > 0` ou avaliador indisponível. 400 em `project` quando o projeto não pode ser sorteado (recarregue a lista).
+
+---
+
+## 27. Parecer final obrigatório e visível à equipe
+
+- `PUT /api/evaluator/finalists/{project_id}/final-evaluation` com `status: "EVALUATED"` e `comment` vazio, só com espaços ou nulo: 400 `validation_error` em `comment`. O rascunho (`PENDING`) continua salvando sem parecer. Rótulo "Parecer final *" e envio bloqueado vazio.
+- Rota nova `GET /api/projects/{project_id}/final-feedback` (lista de `FinalFeedback`, sem paginação): `comment`, `finalized_at` e `reviewer_name`.
+- Aluno integrante ativo: lista vazia até a homologação; depois, os pareceres com `reviewer_name` nulo. Admin: sempre, com o nome. Professor, outro aluno e avaliador externo: 403. Não há versão pública.
+- Tela de notas: "Parecer final da banca", sem nome, e nada quando a lista vier vazia. Avaliações antigas sem parecer não aparecem.
+
+---
+
+## 28. Desempate ajustável até a homologação
+
+Rotas novas, só do admin: `GET` e `PUT /api/admin/editions/{edition_id}/tiebreak`.
+
+- `GET` (schema `Tiebreak`): `criteria` (todos os critérios, `{id, name, tiebreak_order}`, os que desempatam primeiro) e `history` (mais recente primeiro: `changed_by {user_id, name}`, `created_at`, `previous` e `current` como listas `{id, name}`).
+- `PUT` com `{"criterion_ids": [...]}` na ordem desejada; `[]` limpa. Resposta (`TiebreakResult`) é o mesmo corpo mais `ranking_recalculated`. Com `true`: "Ranking recalculado. Revise os finalistas." (o pódio, se já calculado, também é refeito).
+- 409 `results_already_approved` (tela em leitura) e `edition_closed`; 400 em `criterion_ids` para id repetido ou de outra edição.
+- Vale com avaliações existentes, sem as travas de `PATCH /api/admin/criteria/{id}`. Lembrar na tela: "O regulamento (Art. 24) define o Critério 1 e depois o Critério 4."
+
+---
+
+## 29. Canvas com seis blocos
+
+**API e front precisam subir juntos:** a API recusa o formato de nove blocos em envio novo (400 `validation_error` em `items`). Substitui o formato do canvas descrito antes neste arquivo.
+
+```json
+{
+  "field_id": 31,
+  "content": {
+    "value_propositions": "Reduzir o desperdício de água",
+    "target_audience": "Gestores de condomínios e escolas",
+    "channels_relationships": "Aplicativo, site e suporte por chat",
+    "key_activities_resources": "Desenvolver e testar o sensor; servidor",
+    "key_partnerships": "Laboratório do campus",
+    "costs_sustainability": "Hardware e hospedagem, pagos por assinatura"
+  }
+}
+```
+
+- Contrato: `CanvasContent` (6 blocos, envio e leitura) e `LegacyCanvasContent` (9 blocos, só leitura). O `content` da leitura é `oneOf` dos dois e do `SwotContent`: escolha o formato pelas chaves.
+- Entregas antigas continuam válidas, legíveis e avaliáveis. Reenvio de entrega antiga começa em branco.
+
+---
+
+## 30. Notificações para todos os perfis
+
+Sem rota nova: `GET /api/notifications` e `POST /api/notifications/{id}/read` já servem a todos os perfis; o sino pode aparecer para aluno, professor, avaliador externo e admin. Só no sistema (sem e-mail).
+
+Novos avisos e o `link` de cada um (o front deve mapear para uma rota que o perfil abre; link desconhecido não vira link):
+
+| Aviso | Para | `type` | `link` |
+|---|---|---|---|
+| Etapa aberta; Faltam 3 dias / Último dia para a entrega | equipe | `DELIVERABLE` | `/equipes/{team_id}` (etapa aberta), `/projects/{id}/deliverables` (prazos) |
+| Reenvio autorizado | equipe | `DELIVERABLE` | `/projects/{id}/deliverables` |
+| Prazo prorrogado | equipe | `DELIVERABLE` | `/equipes/{team_id}` |
+| Parecer final disponível | equipe finalista | `EVALUATION` | `/projects/{id}/scores` |
+| Projeto atribuído a você; Entrega pronta para avaliar; Faltam 3 dias para o fim da avaliação | professor | `EVALUATION` | `/teacher/projects` |
+| Pedido de liderança aguardando você (novo coordenador) | professor | `TEAM` | `/equipes/{team_id}` |
+| Convite para a etapa final; Formulário final publicado | avaliador externo | `EVALUATION` | `/evaluator/finalists` |
+| Novo chamado de suporte | admin | `SYSTEM` | `/support/tickets/{id}` |
+| Avaliações atrasadas; Projeto sem avaliador; Curso sem professores suficientes; Curso sem coordenador | admin | `SYSTEM` | `/admin/editions/{id}/evaluator-assignments` ou `/admin/editions/{id}` |
+
+Os lembretes por data dependem do comando `send_reminders` agendado no servidor (decisão do dono). Não há aviso ao avaliador externo por prazo: o formulário final não tem prazo.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -601,6 +785,20 @@ Resposta ao pedido sobre campos que o contrato não tinha. Nada foi removido.
 - [ ] Entrega: tipos `CANVAS` e `SWOT`, item com `content`, limites de 5000 caracteres e 20 itens, texto puro
 - [ ] Trocar os nomes de campo das entregas e do comprovante (item 11)
 - [ ] Usar `leader`, `expires_at`, `min_members` e `max_members` e tirar das telas o que não entra (item 14)
+- [ ] Enviar, recarregar e mostrar os campos descritivos do projeto (item 16)
+- [ ] Enviar `accepted_terms_version` no cadastro e criar a tela de aceite para `terms_pending` (item 17)
+- [ ] Enviar `accept_declaration` enquanto `declaration_accepted_at` for nulo (item 18)
+- [ ] Mostrar os vídeos da etapa e criar o bloco de cadastro no admin (item 20)
+- [ ] Níveis e faixas do Quadro 1 na tela de rubricas; edição nova já vem preenchida (item 21)
+- [ ] Liberar os textos do projeto por `details_editable_until` e tratar `project_editing_closed` (item 22)
+- [ ] "Histórico de alterações" no projeto da equipe, na avaliação do professor e no detalhe da equipe no admin (item 23)
+- [ ] Opção "Coordenador" por curso no cadastro do professor (item 24)
+- [ ] Botões de decidir só com `can_decide`, aviso do coordenador e `not_course_coordinator` (item 25)
+- [ ] Lista do professor só com os atribuídos, tratar `teacher_not_assigned` e criar a tela "Avaliadores dos projetos" no admin (item 26)
+- [ ] Parecer final obrigatório ao finalizar e visível nas notas da equipe e no admin (item 27)
+- [ ] Tela de desempate no admin com histórico e aviso de ranking recalculado (item 28)
+- [ ] Canvas de seis blocos com dicas, exibindo também o formato antigo; publicar junto com a API (item 29)
+- [ ] Sino de notificações para todos os perfis, com os links do item 30
 
 ## Pontos em aberto (confirmar com o backend)
 

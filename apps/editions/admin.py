@@ -15,6 +15,7 @@ from apps.editions.models import (
     StageCriterion,
     StageDeadlineExtension,
     StageSubmissionField,
+    TiebreakChange,
 )
 from apps.editions.rules import (
     courses_short_of_teachers,
@@ -162,3 +163,10 @@ class StageDeadlineExtensionAdmin(ReadOnlyMixin, admin.ModelAdmin):
     list_display = ("stage", "previous_ends_at", "ends_at", "granted_by", "granted_at")
     list_filter = ("stage__edition",)
     list_select_related = ("stage__edition", "granted_by")
+
+
+@admin.register(TiebreakChange)
+class TiebreakChangeAdmin(ReadOnlyMixin, admin.ModelAdmin):
+    list_display = ("edition", "changed_by", "created_at")
+    list_filter = ("edition",)
+    list_select_related = ("edition", "changed_by")

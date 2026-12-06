@@ -3,11 +3,14 @@
 from datetime import datetime
 
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.accounts.rules import ensure_actor_is_admin
 from apps.editions.models import Stage
 from apps.editions.rules import ensure_edition_not_closed
+from apps.notifications.models import NotificationType
+from apps.notifications.services import create_notification
 from apps.projects.exceptions import DeadlineExtensionAlreadyGranted
 from apps.projects.models import DeadlineExtension, Project
 from apps.projects.rules import ensure_no_extension_for_stage
@@ -44,4 +47,21 @@ def extend_deadline(
             extension.save()
     except IntegrityError:
         raise DeadlineExtensionAlreadyGranted() from None
+    _notify_team(extension)
     return extension
+
+
+def _notify_team(extension: DeadlineExtension) -> None:
+    until = f"{timezone.localtime(extension.ends_at):%d/%m/%Y às %H:%M}"
+    members = extension.project.team.members.filter(active=True)
+    for member in members.select_related("student__user"):
+        create_notification(
+            user=member.student.user,
+            notification_type=NotificationType.DELIVERABLE,
+            title="Reenvio autorizado",
+            message=(
+                f"Sua equipe pode enviar a entrega da etapa "
+                f"{extension.stage.name} até {until}."
+            ),
+            link=f"/projects/{extension.project_id}/deliverables",
+        )
