@@ -1556,23 +1556,19 @@ def test_prorrogacao_409_edicao_encerrada(admin, extension_ctx):
     assert error_code(response) == "edition_closed"
 
 
-def test_prorrogacao_ignora_campos_de_auditoria_no_corpo(admin, extension_ctx):
+@pytest.mark.parametrize("campo", ["extra", "granted_by", "granted_at", "project_id"])
+def test_prorrogacao_400_com_campo_extra_no_corpo(admin, extension_ctx, campo):
+    # #419: o contrato fecha o corpo; auditoria e projeto nunca vêm do cliente.
     project, _, body = extension_ctx
-    outro_projeto = ProjectFactory()
-    corpo = {
-        **body,
-        "granted_by": UserFactory(role=UserRole.ADMIN).pk,
-        "granted_at": "2020-01-01T00:00:00Z",
-        "project_id": outro_projeto.pk,
-    }
 
-    response = client_for(admin).post(extension_url(project.team), corpo, format="json")
+    response = client_for(admin).post(
+        extension_url(project.team), {**body, campo: 1}, format="json"
+    )
 
-    assert response.status_code == 201
-    saved = DeadlineExtension.objects.get()
-    assert saved.granted_by == admin
-    assert saved.project == project
-    assert saved.granted_at.year != 2020
+    assert response.status_code == 400
+    assert error_code(response) == "validation_error"
+    assert campo in response.data["error"]["details"]
+    assert DeadlineExtension.objects.count() == 0
 
 
 @pytest.mark.parametrize("metodo", ["put", "patch", "delete"])
