@@ -68,6 +68,7 @@ Table accounts_student [headercolor: #1e6b52] {
 	registration_number varchar(30) [ not null, unique ]
 	course_id bigint [ not null ]
 	term smallint [ not null ]
+	about text [ not null, note: 'sobre mim' ]
 
 	Note: '''acadêmico (accounts.Student)
 CHECK student_term_gte_1: term >= 1'''

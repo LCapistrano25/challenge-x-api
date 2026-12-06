@@ -21,6 +21,7 @@ from apps.accounts.views.login import (
     MeView,
     MicrosoftLoginView,
 )
+from apps.accounts.views.my_profile import MyProfileView
 from apps.accounts.views.student_profile import StudentProfileView
 from apps.accounts.views.teacher_profile import TeacherProfileView
 from apps.accounts.views.terms import TermsAcceptanceView
@@ -32,6 +33,7 @@ __all__ = [
     "LoginView",
     "LogoutView",
     "MeView",
+    "MyProfileView",
     "MicrosoftLoginView",
     "StudentProfileView",
     "TeacherProfileView",

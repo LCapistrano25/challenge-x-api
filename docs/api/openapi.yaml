@@ -7033,6 +7033,98 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/me/profile:
+    get:
+      tags:
+      - auth
+      operationId: authGetMyProfile
+      summary: Consultar o meu perfil de aluno
+      description: |-
+        Dados do aluno autenticado: nome, e-mail, matrícula, curso, período e apresentação.
+
+        **Requisitos:** RF19
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** STUDENT
+      x-status: confirmed
+      x-requirements:
+      - RF19
+      x-roles:
+      - STUDENT
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyProfile'
+              example:
+                name: Maria Souza
+                email: maria.souza@a.catolica-to.edu.br
+                registration_number: '20261234'
+                course:
+                  id: 1
+                  name: Engenharia de Software
+                term: 3
+                about: Gosto de dados e de trabalho de campo.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags:
+      - auth
+      operationId: authUpdateMyProfile
+      summary: Editar a minha apresentação
+      description: |-
+        Grava o texto de apresentação do aluno autenticado, a qualquer momento.
+
+        **Requisitos:** RF19
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** STUDENT
+
+        **Regras de negócio:**
+        - Só about muda; nome, e-mail, matrícula, curso e período são somente leitura.
+        - O texto é aparado; só espaços ou quebras de linha viram vazio. Mais de 500 caracteres ou valor que não seja texto: 400 validation_error.
+        - A liderança das equipes que o aluno pedir para entrar, os colegas de equipe, professores do curso do desafio e a administração leem este texto.
+      x-status: confirmed
+      x-requirements:
+      - RF19
+      x-roles:
+      - STUDENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MyProfileUpdate'
+            example:
+              about: Gosto de dados e de trabalho de campo.
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyProfile'
+              example:
+                name: Maria Souza
+                email: maria.souza@a.catolica-to.edu.br
+                registration_number: '20261234'
+                course:
+                  id: 1
+                  name: Engenharia de Software
+                term: 3
+                about: Gosto de dados e de trabalho de campo.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/notifications:
     get:
       tags:
@@ -16558,3 +16650,54 @@ components:
           - pZ1d3x...
       required:
       - csrfToken
+    MyProfile:
+      type: object
+      properties:
+        name:
+          type: string
+          examples:
+          - Maria Souza
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          examples:
+          - maria.souza@a.catolica-to.edu.br
+        registration_number:
+          type: string
+          examples:
+          - '20261234'
+        course:
+          $ref: '#/components/schemas/CourseSummary'
+        term:
+          type: integer
+          minimum: 1
+          examples:
+          - 3
+        about:
+          type: string
+          description: Apresentação do aluno, até 500 caracteres; vazio é "". Nunca sai em rota pública, na busca de equipes
+            nem na de alunos para convidar.
+          maxLength: 500
+          examples:
+          - Gosto de dados e de trabalho de campo.
+      required:
+      - name
+      - email
+      - registration_number
+      - course
+      - term
+      - about
+    MyProfileUpdate:
+      type: object
+      description: Só about é aceito; qualquer outro campo é 400.
+      properties:
+        about:
+          type: string
+          description: Texto aparado; só espaços ou quebras de linha viram vazio.
+          maxLength: 500
+          examples:
+          - Gosto de dados e de trabalho de campo.
+      required:
+      - about
+      additionalProperties: false

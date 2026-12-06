@@ -767,6 +767,15 @@ Os lembretes por data dependem do comando `send_reminders` agendado no servidor 
 
 ---
 
+## 31. Meu perfil (apresentação do aluno)
+
+- Rota nova, só aluno: `GET` e `PATCH /api/me/profile`. `MyProfile`: `name`, `email`, `registration_number`, `course {id, name}`, `term` e `about` (texto de até 500 caracteres; vazio é `""`).
+- `PATCH` aceita só `{"about": "..."}`. O texto é aparado; só espaços ou quebras de linha viram `""`. Mais de 500 caracteres, valor que não é texto ou outro campo: 400 `validation_error`. Professor e admin: 403.
+- Tela "Meu perfil" (`/academico/perfil`), editável a qualquer momento; nome, e-mail, matrícula, curso e período só leitura. Campo vazio não aparece nas telas que mostram o `about`.
+- O `about` nunca vem em rota pública, em `TeamListing` nem na busca de alunos para convidar. As respostas de equipe e de pedidos que o trazem vêm no item 32.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -799,6 +808,7 @@ Os lembretes por data dependem do comando `send_reminders` agendado no servidor 
 - [ ] Tela de desempate no admin com histórico e aviso de ranking recalculado (item 28)
 - [ ] Canvas de seis blocos com dicas, exibindo também o formato antigo; publicar junto com a API (item 29)
 - [ ] Sino de notificações para todos os perfis, com os links do item 30
+- [ ] Tela "Meu perfil" com o texto "Sobre mim" (item 31)
 
 ## Pontos em aberto (confirmar com o backend)
 

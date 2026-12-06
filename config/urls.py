@@ -28,6 +28,7 @@ urlpatterns = [
     path("api/docs/openapi.yaml", api_docs.openapi_spec, name="api-docs-spec"),
     path("api/", include("apps.core.urls")),
     path("api/auth/", include("apps.accounts.urls")),
+    path("api/me/", include("apps.accounts.me_urls")),
     path("api/admin/", include("apps.accounts.admin_urls")),
     path("api/", include("apps.teams.urls")),
     path("api/teams/", include("apps.projects.urls")),
