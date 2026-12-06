@@ -360,7 +360,7 @@ class MyJoinRequestsView(APIView):
 
         join_requests = JoinRequest.objects.filter(
             student=student,
-        ).select_related("team", "student__user")
+        ).select_related(*JOIN_REQUEST_RELATED)
 
         request_status = filter_serializer.validated_data.get("status")
 

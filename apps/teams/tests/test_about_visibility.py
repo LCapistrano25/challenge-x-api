@@ -137,9 +137,6 @@ def _count(queries, table):
     return [q for q in queries if f'FROM "{table}"' in q["sql"]]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="DEFEITO: /api/me/join-requests consulta o projeto por pedido"
-)
 def test_meus_pedidos_nao_consultam_projeto_nem_curso_por_pedido():
     student = StudentFactory()
     for _ in range(3):
@@ -193,12 +190,9 @@ def test_listagem_nao_consulta_cursos_procurados_por_equipe():
         [None],
         {"a": 1},
         [[1]],
-        pytest.param(
-            [1.5],
-            marks=pytest.mark.xfail(
-                strict=True, reason="DEFEITO: 16.5 é truncado para o curso 16"
-            ),
-        ),
+        [1.5],
+        [1.0],
+        ["1"],
     ],
 )
 def test_cursos_procurados_de_tipo_errado_sao_400(ids):
