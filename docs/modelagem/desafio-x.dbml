@@ -101,12 +101,15 @@ Table accounts_teachercourse [headercolor: #1e6b52] {
 	teacher_id bigint [ not null ]
 	course_id bigint [ not null ]
 	active boolean [ not null, default: true ]
+	is_coordinator boolean [ not null, default: false, note: 'coordenador' ]
 
 	indexes {
 		(teacher_id, course_id) [ unique, name: 'unique_course_per_teacher' ]
+		(course_id) [ unique, name: 'unique_coordinator_per_course', note: 'onde is_coordinator = True' ]
 	}
 
-	Note: 'vínculo professor–curso (accounts.TeacherCourse)'
+	Note: '''vínculo professor–curso (accounts.TeacherCourse)
+CHECK coordinator_link_is_active: (is_coordinator = False OR active = True)'''
 }
 
 Table accounts_externalreviewer [headercolor: #1e6b52] {

@@ -106,6 +106,8 @@ class StudentAdminUpdateSerializer(StrictAtLeastOneFieldSerializer):
 class TeacherCourseLinkWriteSerializer(serializers.Serializer):
     course_id = serializers.IntegerField()
     active = serializers.BooleanField()
+    # Omitido mantém a marca atual.
+    is_coordinator = serializers.BooleanField(required=False)
 
 
 class TeacherAdminUpdateSerializer(StrictAtLeastOneFieldSerializer):
@@ -116,6 +118,8 @@ class TeacherAdminUpdateSerializer(StrictAtLeastOneFieldSerializer):
         ids = [link["course_id"] for link in value]
         if len(set(ids)) != len(ids):
             raise serializers.ValidationError("Curso repetido.")
+        if any(link.get("is_coordinator") and not link["active"] for link in value):
+            raise serializers.ValidationError("Coordenador só em vínculo ativo.")
         return value
 
 

@@ -1,4 +1,5 @@
 import pytest
+from django.db import IntegrityError
 from rest_framework.test import APIClient
 
 from apps.accounts.enums import UserRole
@@ -10,6 +11,7 @@ from apps.accounts.factories import (
     UserFactory,
 )
 from apps.accounts.models import TeacherCourse
+from apps.accounts.selectors import get_course_coordinator
 from apps.core.factories import CourseFactory
 from apps.core.tests.contract import mismatches, schema
 from apps.editions.enums import EditionStatus
@@ -416,3 +418,120 @@ def test_django_admin_continua_corrigindo_o_curso():
     student.course = CourseFactory(term_count=10)
 
     student.full_clean()
+
+
+# Professor coordenador por curso
+
+
+def patch_courses(client, teacher, *links):
+    return client.patch(
+        f"/api/admin/teachers/{teacher.pk}", {"courses": list(links)}, format="json"
+    )
+
+
+def link_payload(link, **fields):
+    return {"course_id": link.course_id, "active": True, **fields}
+
+
+def is_coordinator(link):
+    link.refresh_from_db()
+    return link.is_coordinator
+
+
+def test_admin_marca_o_coordenador(admin_client):
+    link = TeacherCourseFactory()
+
+    response = patch_courses(
+        admin_client, link.teacher, link_payload(link, is_coordinator=True)
+    )
+
+    assert response.status_code == 200
+    assert mismatches(response.data, schema("TeacherAdmin")) == []
+    assert response.data["courses"][0]["is_coordinator"] is True
+    assert is_coordinator(link)
+
+
+def test_marcar_outro_no_curso_tira_o_anterior(admin_client):
+    previous = TeacherCourseFactory(is_coordinator=True)
+    new = TeacherCourseFactory(course=previous.course)
+    # Outro curso do professor que perde a marca não muda.
+    elsewhere = TeacherCourseFactory(teacher=previous.teacher, is_coordinator=True)
+
+    response = patch_courses(
+        admin_client, new.teacher, link_payload(new, is_coordinator=True)
+    )
+
+    assert response.status_code == 200
+    assert not is_coordinator(previous)
+    assert is_coordinator(new)
+    assert is_coordinator(elsewhere)
+
+
+def test_marcar_um_curso_nao_afeta_os_outros_do_professor(admin_client):
+    link = TeacherCourseFactory()
+    other = TeacherCourseFactory(teacher=link.teacher)
+
+    patch_courses(admin_client, link.teacher, link_payload(link, is_coordinator=True))
+
+    assert not is_coordinator(other)
+
+
+def test_marca_omitida_se_mantem_e_false_tira(admin_client):
+    link = TeacherCourseFactory(is_coordinator=True)
+
+    patch_courses(admin_client, link.teacher, link_payload(link))
+    assert is_coordinator(link)
+
+    patch_courses(admin_client, link.teacher, link_payload(link, is_coordinator=False))
+    assert not is_coordinator(link)
+
+
+def test_inativar_o_vinculo_tira_a_marca(admin_client):
+    link = TeacherCourseFactory(is_coordinator=True)
+
+    response = patch_courses(
+        admin_client, link.teacher, link_payload(link, active=False)
+    )
+
+    assert response.status_code == 200
+    assert not is_coordinator(link)
+    assert link.active is False
+
+
+def test_coordenador_em_vinculo_inativo_retorna_400(admin_client):
+    link = TeacherCourseFactory()
+
+    response = patch_courses(
+        admin_client,
+        link.teacher,
+        link_payload(link, active=False, is_coordinator=True),
+    )
+
+    assert response.status_code == 400
+    assert "courses" in response.data["error"]["details"]
+    link.refresh_from_db()
+    assert (link.active, link.is_coordinator) == (True, False)
+
+
+def test_banco_recusa_dois_coordenadores_no_curso():
+    link = TeacherCourseFactory(is_coordinator=True)
+
+    with pytest.raises(IntegrityError, match="unique_coordinator_per_course"):
+        TeacherCourseFactory(course=link.course, is_coordinator=True)
+
+
+def test_banco_recusa_coordenador_em_vinculo_inativo():
+    with pytest.raises(IntegrityError, match="coordinator_link_is_active"):
+        TeacherCourseFactory(active=False, is_coordinator=True)
+
+
+def test_coordenador_do_curso_exige_vinculo_marcado_e_conta_ativa():
+    plain = TeacherCourseFactory()
+    assert get_course_coordinator(plain.course_id) is None
+
+    link = TeacherCourseFactory(course=plain.course, is_coordinator=True)
+    assert get_course_coordinator(plain.course_id) == link.teacher
+
+    link.teacher.user.is_active = False
+    link.teacher.user.save()
+    assert get_course_coordinator(plain.course_id) is None

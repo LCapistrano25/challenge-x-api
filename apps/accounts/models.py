@@ -210,6 +210,8 @@ class TeacherCourse(TimeStampedModel):
         "core.Course", on_delete=models.PROTECT, related_name="teacher_links"
     )
     active = models.BooleanField(default=True)
+    # Com coordenador ativo no curso, só ele decide os pedidos de liderança (RF40).
+    is_coordinator = models.BooleanField("coordenador", default=False)
 
     class Meta:
         verbose_name = "vínculo professor–curso"
@@ -217,6 +219,17 @@ class TeacherCourse(TimeStampedModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["teacher", "course"], name="unique_course_per_teacher"
+            ),
+            models.UniqueConstraint(
+                fields=["course"],
+                condition=models.Q(is_coordinator=True),
+                name="unique_coordinator_per_course",
+                violation_error_message="O curso já tem coordenador.",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(is_coordinator=False) | models.Q(active=True),
+                name="coordinator_link_is_active",
+                violation_error_message="Coordenador só em vínculo ativo.",
             ),
         ]
 

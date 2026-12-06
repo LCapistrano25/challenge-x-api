@@ -4631,6 +4631,7 @@ paths:
                       id: 1
                       name: Engenharia de Software
                     active: true
+                    is_coordinator: false
                   created_at: '2026-10-22T16:00:00Z'
                   updated_at: '2026-10-22T16:00:00Z'
         '400':
@@ -4679,6 +4680,7 @@ paths:
                     id: 1
                     name: Engenharia de Software
                   active: true
+                  is_coordinator: false
                 created_at: '2026-10-22T16:00:00Z'
                 updated_at: '2026-10-22T16:00:00Z'
         '401':
@@ -4703,7 +4705,8 @@ paths:
 
         **Regras de negócio:**
         - Cursos devem existir; o mesmo course_id repetido na lista responde 400 validation_error.
-        - Inativar um vínculo (active=false) remove o escopo de avaliação naquele curso, preservando o histórico.
+        - Inativar um vínculo (active=false) remove o escopo de avaliação naquele curso, preservando o histórico, e tira a marca de coordenador.
+        - No máximo um coordenador por curso: marcar is_coordinator=true tira a marca de quem a tinha; omitido mantém; true com active=false responde 400 validation_error em courses.
       x-status: confirmed
       x-requirements:
       - RF54
@@ -4722,6 +4725,7 @@ paths:
               courses:
               - course_id: 1
                 active: true
+                is_coordinator: false
       responses:
         '200':
           description: Operação concluída.
@@ -4739,6 +4743,7 @@ paths:
                     id: 1
                     name: Engenharia de Software
                   active: true
+                  is_coordinator: false
                 created_at: '2026-10-22T16:00:00Z'
                 updated_at: '2026-10-22T16:00:00Z'
         '400':
@@ -10831,9 +10836,15 @@ components:
           type: boolean
           examples:
           - true
+        is_coordinator:
+          type: boolean
+          description: Coordenador do curso.
+          examples:
+          - false
       required:
       - course
       - active
+      - is_coordinator
     TeacherAdmin:
       type: object
       properties:
@@ -10889,6 +10900,11 @@ components:
           type: boolean
           examples:
           - true
+        is_coordinator:
+          type: boolean
+          description: Coordenador do curso. Omitido mantém a marca atual; true só com active=true.
+          examples:
+          - false
       required:
       - course_id
       - active
