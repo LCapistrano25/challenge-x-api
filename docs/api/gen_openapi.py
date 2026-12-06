@@ -501,8 +501,14 @@ SC["Winner"] = obj({"award": INT(ex=1, enum=[1, 2, 3]), "course": ref("CourseSum
                    ["award", "course", "category", "project"])
 
 # ---------------------------------------------------------------- teams
+SC["TeamProjectSummary"] = obj({"title": STR("Pode vir vazio até o líder cadastrar os dados.", "Monitoramento inteligente do consumo de água"),
+                                "summary": TXT(ex="Sensores de baixo custo e um painel web."), "objective": TXT(ex="Reduzir em 20% o desperdício de água."),
+                                "challenge": ref("ChallengeSummary"), "category": nul(ref("CategoryRef"))},
+                               ["title", "summary", "objective", "challenge", "category"],
+                               desc="Resumo do projeto para quem procura equipe ou analisa um pedido. Sem e-mails, entregas, notas nem integrantes.")
 SC["TeamMember"] = obj({"id": INT("Identificador do vínculo (team_member).", 101),
-                        "student": obj({"user_id": USER_ID(), "name": STR(ex="Maria Souza"), "course": ref("CourseSummary")}, ["user_id", "name", "course"]),
+                        "student": obj({"user_id": USER_ID(), "name": STR(ex="Maria Souza"), "course": ref("CourseSummary"),
+                                        "about": TXT("Apresentação do aluno (até 500 caracteres); vazia é \"\". Só para a liderança dos pedidos, colegas de equipe, professores do curso do desafio e a administração; nunca em rota pública.", "Gosto de dados e de campo.")}, ["user_id", "name", "course", "about"]),
                         "role": ref("MemberRole"), "joined_at": DT()}, ["id", "student", "role", "joined_at"])
 SC["Team"] = obj({
     "id": INT(ex=12), "edition_id": INT(ex=3), "name": STR(ex="Equipe Aurora"), "code": STR("Código de identificação da equipe.", "DXA7K2"),
@@ -531,8 +537,10 @@ SC["TeamLeader"] = obj({"name": STR(ex="Maria Souza"), "course": ref("CourseSumm
                        desc="Líder ativo da equipe.")
 SC["TeamListing"] = obj({"id": INT(ex=12), "name": STR(ex="Equipe Aurora"), "code": STR(ex="DXA7K2"), "member_count": INT(ex=3),
                          "available_slots": INT(ex=2), "courses": arr(ref("CourseSummary"), description="Cursos dos integrantes ativos."),
-                         "wanted_courses": arr(ref("CourseSummary"), description="Cursos que a equipe procura, por nome; só informativo."), "leader": nul(ref("TeamLeader"))},
-                        ["id", "name", "code", "member_count", "available_slots", "courses", "wanted_courses", "leader"])
+                         "wanted_courses": arr(ref("CourseSummary"), description="Cursos que a equipe procura, por nome; só informativo."),
+                         "project": nul(ref("TeamProjectSummary")), "leader": nul(ref("TeamLeader"))},
+                        ["id", "name", "code", "member_count", "available_slots", "courses", "wanted_courses", "project", "leader"],
+                        desc="project é nulo enquanto a equipe não escolheu o desafio. O about dos alunos nunca vem aqui.")
 SC["AdminTeamListItem"] = obj({"id": INT(ex=12), "edition_id": INT(ex=3), "name": STR(ex="Equipe Aurora"), "code": STR(ex="DXA7K2"),
                                "status": ref("TeamStatus"), "situation": nul(ref("TeamSituation")), "member_count": INT(ex=4),
                                "project": nul(ref("ProjectRef"))},
@@ -608,8 +616,11 @@ SC["Invitation"] = obj(
     ],
 )
 SC["InvitationResponse"] = obj({"status": STR(ex="ACCEPTED", enum=["ACCEPTED", "DECLINED"])}, ["status"], strict=True)
-SC["JoinRequest"] = obj({"id": INT(ex=45), "team": ref("TeamRef"),
-                         "student": obj({"user_id": USER_ID(), "name": STR(ex="Pedro Alves"), "course": ref("CourseSummary")}, ["user_id", "name", "course"]),
+SC["JoinRequestTeam"] = obj({"id": INT(ex=12), "name": STR(ex="Equipe Aurora"), "code": STR(ex="DXA7K2"), "project": nul(ref("TeamProjectSummary"))},
+                             ["id", "name", "code", "project"])
+SC["JoinRequest"] = obj({"id": INT(ex=45), "team": ref("JoinRequestTeam"),
+                         "student": obj({"user_id": USER_ID(), "name": STR(ex="Pedro Alves"), "course": ref("CourseSummary"),
+                                         "about": TXT("Apresentação do aluno (até 500 caracteres); vazia é \"\". Só para a liderança dos pedidos, colegas de equipe, professores do curso do desafio e a administração; nunca em rota pública.", "Gosto de dados e de campo.")}, ["user_id", "name", "course", "about"]),
                          "status": ref("RequestStatus"), "message": TXT("Recado de quem enviou (#399); vazio quando não há.", "Sou de Direito e quero ajudar."), "created_at": DT(), "responded_at": nul(DT(ex=None))},
                         ["id", "team", "student", "status", "message", "created_at", "responded_at"])
 SC["JoinRequestCreate"] = obj({"message": TXT("Recado opcional (#399). Espaços nas pontas são removidos.", "Sou de Direito e quero ajudar.", maxLength=300)}, strict=True,

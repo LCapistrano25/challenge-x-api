@@ -4,6 +4,7 @@ from apps.accounts.enums import UserRole
 from apps.accounts.models import TeacherCourse
 from apps.accounts.selectors import get_course_coordinator
 from apps.core.models import Course
+from apps.projects.serializers import CategoryRefSerializer, ChallengeSerializer
 from apps.teams.enums import InvitationStatus, MemberRole, RequestStatus, TeamStatus
 from apps.teams.models import (
     Invitation,
@@ -38,6 +39,27 @@ def _wanted_courses(team):
     return [{"id": course.pk, "name": course.name} for course in courses]
 
 
+def project_summary(team):
+    """Resumo do projeto para quem procura equipe; nulo antes de escolher o desafio.
+
+    Sem e-mails, entregas, notas nem integrantes (item 4 de perfil e equipes).
+    """
+    project = getattr(team, "project", None)
+    if project is None or project.challenge_id is None:
+        return None
+    return {
+        "title": project.title,
+        "summary": project.summary,
+        "objective": project.objective,
+        "challenge": ChallengeSerializer(project.challenge).data,
+        "category": (
+            CategoryRefSerializer(project.category).data
+            if project.category_id
+            else None
+        ),
+    }
+
+
 class TeamLeaveSerializer(serializers.Serializer):
     # Confirma a saída que deixa a equipe abaixo do mínimo de integrantes.
     confirm = serializers.BooleanField(default=False)
@@ -58,6 +80,7 @@ class TeamMemberSerializer(serializers.ModelSerializer):
                 "id": obj.student.course_id,
                 "name": obj.student.course.name,
             },
+            "about": obj.student.about,
         }
 
 
@@ -279,6 +302,7 @@ class JoinRequestSerializer(serializers.ModelSerializer):
             "id": obj.team.id,
             "name": obj.team.name,
             "code": obj.team.code,
+            "project": project_summary(obj.team),
         }
 
     def get_student(self, obj):
@@ -289,6 +313,7 @@ class JoinRequestSerializer(serializers.ModelSerializer):
                 "id": obj.student.course_id,
                 "name": obj.student.course.name,
             },
+            "about": obj.student.about,
         }
 
 
@@ -329,6 +354,7 @@ class TeamAvailabilitySerializer(serializers.ModelSerializer):
     available_slots = serializers.SerializerMethodField()
     courses = serializers.SerializerMethodField()
     wanted_courses = serializers.SerializerMethodField()
+    project = serializers.SerializerMethodField()
     leader = serializers.SerializerMethodField()
 
     class Meta:
@@ -341,11 +367,15 @@ class TeamAvailabilitySerializer(serializers.ModelSerializer):
             "available_slots",
             "courses",
             "wanted_courses",
+            "project",
             "leader",
         ]
 
     def get_wanted_courses(self, obj):
         return _wanted_courses(obj)
+
+    def get_project(self, obj):
+        return project_summary(obj)
 
     def get_leader(self, obj):
         return _leader(obj)

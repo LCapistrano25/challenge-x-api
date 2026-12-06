@@ -785,6 +785,15 @@ Os lembretes por data dependem do comando `send_reminders` agendado no servidor 
 
 ---
 
+## 33. Resumo do projeto e apresentação nos pedidos
+
+- `TeamListing.project` (`TeamProjectSummary`): `title`, `summary`, `objective`, `challenge` (`ChallengeSummary`, com curso e ODS) e `category` (ou `null`). É `null` enquanto a equipe não tem projeto ou desafio. Fora do desafio escolhido, `title` e `summary` podem vir `""`: mostre só os campos preenchidos. Sem e-mails, entregas, notas nem integrantes.
+- `JoinRequest.team` é agora `JoinRequestTeam`: `id`, `name`, `code` e `project` (mesmo resumo ou `null`). Vale para os pedidos recebidos pela liderança (`GET /api/teams/{id}/join-requests`), para `GET /api/me/join-requests` e para as respostas de criar e responder o pedido.
+- `about` (apresentação do aluno, `""` quando vazia) em `JoinRequest.student` e em `Team.members[].student`: liderança, colegas, professor do curso do desafio e admin. Não mostre nada quando vazio. **Nunca vem** em `TeamListing`, nas buscas de alunos para convidar nem em rota pública.
+- Tela: "Ver projeto" no cartão da equipe e no pedido enviado (sem projeto: "A equipe ainda não escolheu um desafio"); `about` no pedido recebido e no cartão de integrantes. Textos longos e com várias linhas: `white-space: pre-line` e quebra de palavra.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -819,6 +828,7 @@ Os lembretes por data dependem do comando `send_reminders` agendado no servidor 
 - [ ] Sino de notificações para todos os perfis, com os links do item 30
 - [ ] Tela "Meu perfil" com o texto "Sobre mim" (item 31)
 - [ ] Cursos procurados no diálogo "Editar equipe" e na busca de equipes (item 32)
+- [ ] "Ver projeto" nos cartões e pedidos e `about` no pedido recebido e nos integrantes (item 33)
 
 ## Pontos em aberto (confirmar com o backend)
 
