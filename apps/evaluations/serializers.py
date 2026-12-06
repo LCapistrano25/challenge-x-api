@@ -381,6 +381,12 @@ class FinalEvaluationFormSerializer(serializers.Serializer):
     evaluation = FinalEvaluationSerializer(allow_null=True)
 
 
+class FinalFeedbackSerializer(serializers.Serializer):
+    comment = serializers.CharField()
+    finalized_at = serializers.DateTimeField()
+    reviewer_name = serializers.CharField(allow_null=True)
+
+
 class EvaluatorSerializer(serializers.Serializer):
     user_id = serializers.IntegerField()
     name = serializers.CharField()

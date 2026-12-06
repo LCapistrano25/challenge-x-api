@@ -808,9 +808,12 @@ SC["FinalEvaluation"] = obj({"id": INT(ex=301), "status": ref("FinalEvaluationSt
                             ["id", "status", "comment", "answers", "finalized_at", "created_at", "updated_at"])
 SC["FinalEvaluationForm"] = obj({"project": ref("PublicProject"), "form": ref("FinalForm"), "evaluation": nul(ref("FinalEvaluation"))},
                                 ["project", "form", "evaluation"])
+SC["FinalFeedback"] = obj({"comment": TXT(ex="Projeto consistente e bem apresentado.", minLength=1), "finalized_at": DT(),
+                           "reviewer_name": nul(STR("Nome do avaliador externo: só para o ADMIN; sempre nulo para a equipe.", "Ana Ribeiro"))},
+                          ["comment", "finalized_at", "reviewer_name"], desc="Parecer final de um avaliador externo (RF43).")
 SC["FinalAnswerWrite"] = obj({"question_id": INT(ex=61), "value": nul(DEC("Obrigatório para SCORE (0..max_score).", "8.50")),
                               "text": nul(TXT("Obrigatório para CONCEPT e TEXT.", None))}, ["question_id"], strict=True)
-SC["FinalEvaluationWrite"] = obj({"status": STR(ex="EVALUATED", enum=["PENDING", "EVALUATED"]), "comment": nul(TXT(ex="Apresentação objetiva.")),
+SC["FinalEvaluationWrite"] = obj({"status": STR(ex="EVALUATED", enum=["PENDING", "EVALUATED"]), "comment": nul(TXT("Parecer final: obrigatório para EVALUATED; o rascunho pode ficar sem.", "Apresentação objetiva.")),
                                   "answers": arr(ref("FinalAnswerWrite"))}, ["status", "answers"], strict=True)
 
 # ---------------------------------------------------------------- results
@@ -1529,6 +1532,13 @@ op("get", "/api/projects/{project_id}/scores", "evaluationsGetProjectScores", "e
    rules=["Nota = média aritmética das avaliações finalizadas.", "Abaixo de min_evaluations, status PENDING; valor, média por critério e feedbacks ficam ocultos.",
           "Sem entrega no prazo da equipe (com a prorrogação), nota zero: status ZERO_NO_SUBMISSION, value 0.00 e deliverable_status NOT_DELIVERED. Um job (apply_zero_scores) grava o zero (RN-ADM-24, P-27).", "Avaliações finais de avaliadores externos não aparecem."],
    pend=["P-27", "P-33", "P-44"])
+op("get", "/api/projects/{project_id}/final-feedback", "evaluationsListFinalFeedback", "evaluations", "Pareceres finais do projeto", ["RF32", "RF43"],
+   ["STUDENT", "ADMIN"], "Pareceres das avaliações finais já finalizadas, da mais antiga para a mais nova.",
+   params=["ProjectId"], ok=arr(ref("FinalFeedback")), errs=["404"],
+   authz="STUDENT: integrante ativo da equipe. ADMIN: qualquer.",
+   rules=["A equipe recebe a lista vazia até o resultado ser homologado; depois, os pareceres com reviewer_name nulo.",
+          "O ADMIN lê a qualquer momento depois de finalizada, com o nome do avaliador.",
+          "Rascunho e avaliação antiga sem parecer não aparecem. Nunca é público."])
 op("get", "/api/evaluator/finalists", "evaluationsListFinalists", "evaluations", "Painel de projetos finalistas", ["RF42"], ["EXTERNAL_REVIEWER"],
    "Lista os projetos finalistas dentro da abrangência do avaliador, com sua situação de avaliação.",
    params=["CourseFilter", "CategoryFilter"] + PAGE, ok=PFinalist,
@@ -1543,7 +1553,7 @@ op("put", "/api/evaluator/finalists/{project_id}/final-evaluation", "evaluations
    ["RF43"], ["EXTERNAL_REVIEWER"], "Cria ou atualiza a avaliação final do avaliador autenticado (uma por avaliador e projeto).",
    params=["ProjectId"], body=ref("FinalEvaluationWrite"), ok=ref("FinalEvaluation"), errs=["404"],
    authz="Projeto finalista dentro da abrangência do avaliador.",
-   rules=["SCORE exige value entre 0 e max_score; CONCEPT e TEXT exigem text.", "EVALUATED exige resposta para todas as perguntas e torna a avaliação imutável.",
+   rules=["SCORE exige value entre 0 e max_score; CONCEPT e TEXT exigem text.", "EVALUATED exige resposta para todas as perguntas e o parecer (comment) preenchido, e torna a avaliação imutável.",
           "Notas alimentam apenas a premiação; não alteram a nota acadêmica."],
    conflicts=[("final_form_not_published", "O formulário da etapa final ainda não foi publicado."), ("final_evaluation_already_finalized", "A avaliação final já foi finalizada."), CLOSED], pend=["P-30"])
 

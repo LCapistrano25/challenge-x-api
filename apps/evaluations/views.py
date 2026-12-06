@@ -4,6 +4,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.enums import UserRole
 from apps.accounts.permissions import IsAdmin, IsExternalReviewer, IsStudent, IsTeacher
 from apps.editions.models import Edition, Stage
 from apps.editions.rules import ensure_edition_not_closed
@@ -25,6 +26,7 @@ from apps.evaluations.selectors import (
     get_edition_assignments,
     get_project_assignment,
     get_project_scores,
+    list_final_feedback,
     list_finalists,
     list_finalized_evaluations,
     list_rectifications,
@@ -39,6 +41,7 @@ from apps.evaluations.serializers import (
     FinalEvaluationFormSerializer,
     FinalEvaluationSerializer,
     FinalEvaluationWriteSerializer,
+    FinalFeedbackSerializer,
     FinalFormSerializer,
     FinalFormWriteSerializer,
     FinalistQuerySerializer,
@@ -59,7 +62,10 @@ from apps.evaluations.use_cases.publish_final_form import publish_final_form
 from apps.evaluations.use_cases.rectify_score import rectify_score
 from apps.evaluations.use_cases.replace_evaluator import replace_evaluator
 from apps.projects.models import Project
-from apps.projects.rules import ensure_actor_can_view_project
+from apps.projects.rules import (
+    ensure_actor_can_view_project,
+    ensure_actor_is_team_member,
+)
 from config.pagination import DefaultPagination
 
 
@@ -143,6 +149,24 @@ class ProjectScoresView(APIView):
         ensure_actor_can_view_project(project.team, request.user)
         data = {"project": project, "stages": get_project_scores(project)}
         return Response(ProjectScoresSerializer(data).data)
+
+
+class ProjectFinalFeedbackView(APIView):
+    permission_classes = [IsStudent | IsAdmin]
+
+    def get(self, request, project_id):
+        project = (
+            Project.objects.select_related("team", "result")
+            .filter(pk=project_id)
+            .first()
+        )
+        if project is None:
+            raise NotFound("Projeto não encontrado.")
+        is_admin = request.user.role == UserRole.ADMIN
+        if not is_admin:
+            ensure_actor_is_team_member(project.team, request.user)
+        feedback = list_final_feedback(project, with_names=is_admin)
+        return Response(FinalFeedbackSerializer(feedback, many=True).data)
 
 
 class AdminProjectEvaluationListView(APIView):
