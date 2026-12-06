@@ -556,11 +556,20 @@ class InvitableStudentSerializer(serializers.Serializer):
         return {"id": obj.course_id, "name": obj.course.name}
 
 
+class StrictPrimaryKeyField(serializers.PrimaryKeyRelatedField):
+    """Só inteiro de verdade: 16.5, 16.0 e "16" dão 400 em vez de virar 16."""
+
+    def to_internal_value(self, data):
+        if not isinstance(data, int) or isinstance(data, bool):
+            self.fail("incorrect_type", data_type=type(data).__name__)
+        return super().to_internal_value(data)
+
+
 class TeamUpdateSerializer(serializers.Serializer):
     """Nome e cursos procurados são editáveis; outros campos são recusados."""
 
     name = serializers.CharField(max_length=150, trim_whitespace=True)
-    wanted_course_ids = serializers.PrimaryKeyRelatedField(
+    wanted_course_ids = StrictPrimaryKeyField(
         many=True,
         required=False,
         source="wanted_courses",
