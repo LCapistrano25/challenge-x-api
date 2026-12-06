@@ -115,6 +115,7 @@ class TeamCreateView(GenericAPIView):
                 edition__status=EditionStatus.PUBLISHED,
             )
             .select_related("edition")
+            .prefetch_related("wanted_courses")
             .annotate(
                 active_members_count=Count(
                     "members",

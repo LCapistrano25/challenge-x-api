@@ -5408,6 +5408,9 @@ paths:
                 disqualified_by: null
                 disqualified_by_name: null
                 formation_extended_until: null
+                wanted_courses:
+                - id: 1
+                  name: Engenharia de Software
                 members:
                 - id: 101
                   student:
@@ -6767,6 +6770,9 @@ paths:
                   disqualified_by: null
                   disqualified_by_name: null
                   formation_extended_until: null
+                  wanted_courses:
+                  - id: 1
+                    name: Engenharia de Software
                   members:
                   - id: 101
                     student:
@@ -8613,6 +8619,9 @@ paths:
                 disqualified_by: null
                 disqualified_by_name: null
                 formation_extended_until: null
+                wanted_courses:
+                - id: 1
+                  name: Engenharia de Software
                 members:
                 - id: 101
                   student:
@@ -8713,6 +8722,9 @@ paths:
                   courses:
                   - id: 1
                     name: Engenharia de Software
+                  wanted_courses:
+                  - id: 1
+                    name: Engenharia de Software
                   leader:
                     name: Maria Souza
                     course:
@@ -8771,6 +8783,9 @@ paths:
                 disqualified_by: null
                 disqualified_by_name: null
                 formation_extended_until: null
+                wanted_courses:
+                - id: 1
+                  name: Engenharia de Software
                 members:
                 - id: 101
                   student:
@@ -8793,9 +8808,9 @@ paths:
       tags:
       - teams
       operationId: teamsUpdate
-      summary: Editar o nome da equipe
+      summary: Editar o nome e os cursos procurados da equipe
       description: |-
-        Altera o nome da equipe durante a formação (Art. 15 § 1º: até o prazo, só o líder atualiza a inscrição).
+        Altera o nome e os cursos procurados da equipe durante a formação (Art. 15 § 1º: até o prazo, só o líder atualiza a inscrição).
 
         **Requisitos:** RF21
 
@@ -8809,6 +8824,7 @@ paths:
         - Somente durante o prazo da etapa FORMATION.
         - Nome único na edição (equipe desfeita libera o nome); de 1 a 150 caracteres, sem espaços nas pontas.
         - Equipe desclassificada não edita.
+        - wanted_course_ids: omitido mantém os cursos; [] limpa; id repetido conta uma vez; id inexistente é 400 validation_error em wanted_course_ids. Só informativo: não bloqueia pedido de outro curso.
       x-status: confirmed
       x-requirements:
       - RF21
@@ -8824,6 +8840,8 @@ paths:
               $ref: '#/components/schemas/TeamUpdate'
             example:
               name: Equipe Aurora
+              wanted_course_ids:
+              - 2
       responses:
         '200':
           description: Operação concluída.
@@ -8843,6 +8861,9 @@ paths:
                 disqualified_by: null
                 disqualified_by_name: null
                 formation_extended_until: null
+                wanted_courses:
+                - id: 1
+                  name: Engenharia de Software
                 members:
                 - id: 101
                   student:
@@ -9502,6 +9523,9 @@ paths:
                 disqualified_by: null
                 disqualified_by_name: null
                 formation_extended_until: null
+                wanted_courses:
+                - id: 1
+                  name: Engenharia de Software
                 members:
                 - id: 101
                   student:
@@ -13581,6 +13605,11 @@ components:
           format: date-time
           examples:
           - null
+        wanted_courses:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseSummary'
+          description: Cursos que a equipe procura, por nome; só informativo.
         members:
           type: array
           items:
@@ -13608,6 +13637,7 @@ components:
       - disqualified_by
       - disqualified_by_name
       - formation_extended_until
+      - wanted_courses
       - members
       - created_at
       - updated_at
@@ -13624,7 +13654,7 @@ components:
       description: Corpo opcional.
     TeamUpdate:
       type: object
-      description: Só o nome é editável; integrantes, liderança e projeto têm rotas próprias.
+      description: Nome e cursos procurados são editáveis; integrantes, liderança e projeto têm rotas próprias.
       properties:
         name:
           type: string
@@ -13632,6 +13662,16 @@ components:
           minLength: 1
           examples:
           - Equipe Aurora
+        wanted_course_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            examples:
+            - 2
+          uniqueItems: true
+          description: Cursos que a equipe procura. Omitido mantém os atuais; [] limpa; id repetido conta uma vez; id inexistente
+            é 400 em wanted_course_ids.
       required:
       - name
       additionalProperties: false
@@ -13693,6 +13733,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CourseSummary'
+          description: Cursos dos integrantes ativos.
+        wanted_courses:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseSummary'
+          description: Cursos que a equipe procura, por nome; só informativo.
         leader:
           oneOf:
           - $ref: '#/components/schemas/TeamLeader'
@@ -13704,6 +13750,7 @@ components:
       - member_count
       - available_slots
       - courses
+      - wanted_courses
       - leader
     AdminTeamListItem:
       type: object
