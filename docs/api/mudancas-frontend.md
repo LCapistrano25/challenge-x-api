@@ -779,7 +779,7 @@ Os lembretes por data dependem do comando `send_reminders` agendado no servidor 
 ## 32. Cursos que a equipe procura
 
 - `Team` e `TeamListing` ganham `wanted_courses` (lista de `{id, name}`, por nome, obrigatória no schema; vazia quando a equipe não escolheu).
-- `PATCH /api/teams/{team_id}` aceita `wanted_course_ids` (opcional) além de `name`, que continua obrigatório. Omitido mantém os cursos; `[]` limpa; id repetido conta uma vez; id inexistente ou valor que não é lista de inteiros: 400 em `wanted_course_ids`. Só a liderança, com a formação aberta (403 `not_team_leader`, 409 `formation_closed`), como no nome.
+- `PATCH /api/teams/{team_id}` aceita `wanted_course_ids` (opcional) além de `name`, que continua obrigatório. Omitido mantém os cursos; `[]` limpa; id repetido conta uma vez; id inexistente, lista com mais de 50 itens ou valor que não é lista de inteiros: 400 em `wanted_course_ids` (`maxItems: 50` no contrato). Só a liderança, com a formação aberta (403 `not_team_leader`, 409 `formation_closed`), como no nome.
 - Só informativo: não bloqueia pedido de outro curso e não se desmarca quando alguém entra. Curso excluído sai da lista.
 - Tela: seleção de cursos no diálogo "Editar equipe" (já marcados os atuais, enviando sempre `wanted_course_ids` junto do nome para não apagar nem esquecer). Na busca, "Cursos na equipe" (o campo `courses`, no lugar do rótulo "Liderança") e "Procurando" (`wanted_courses`, oculto se vazio).
 

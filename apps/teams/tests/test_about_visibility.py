@@ -225,3 +225,20 @@ def test_repetir_o_mesmo_patch_nao_muda_o_resultado():
     assert first.status_code == second.status_code == 200
     assert first.json()["wanted_courses"] == second.json()["wanted_courses"]
     assert team.wanted_courses.count() == 1
+
+
+def test_cursos_procurados_acima_de_50_itens_sao_400():
+    team = TeamFactory()
+    open_formation(team.edition)
+    ids = [CourseFactory().pk for _ in range(51)]
+    client = APIClient()
+    client.force_login(leader_of(team))
+
+    response = client.patch(
+        f"/api/teams/{team.pk}",
+        {"name": "Nova", "wanted_course_ids": ids},
+        format="json",
+    )
+
+    assert response.status_code == 400, response.content
+    assert "wanted_course_ids" in response.json()["error"]["details"]

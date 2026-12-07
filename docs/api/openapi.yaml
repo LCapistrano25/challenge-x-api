@@ -13801,8 +13801,9 @@ components:
             examples:
             - 2
           uniqueItems: true
-          description: Cursos que a equipe procura. Omitido mantém os atuais; [] limpa; id repetido conta uma vez; id inexistente
-            é 400 em wanted_course_ids.
+          maxItems: 50
+          description: Cursos que a equipe procura (até 50). Omitido mantém os atuais; [] limpa; id repetido conta uma vez;
+            id inexistente é 400 em wanted_course_ids.
       required:
       - name
       additionalProperties: false

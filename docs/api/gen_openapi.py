@@ -526,7 +526,7 @@ SC["Team"] = obj({
 SC["TeamLeave"] = obj({"confirm": BOOL("Confirma a saída que deixa a equipe abaixo do mínimo de integrantes. Corpo opcional; sem ele, confirm é false.", False)},
                       description="Corpo opcional.", strict=True)
 SC["TeamUpdate"] = obj({"name": STR(ex="Equipe Aurora", maxLength=150, minLength=1),
-                        "wanted_course_ids": arr(INT(ex=2, minimum=1), uniqueItems=True, description="Cursos que a equipe procura. Omitido mantém os atuais; [] limpa; id repetido conta uma vez; id inexistente é 400 em wanted_course_ids.")},
+                        "wanted_course_ids": arr(INT(ex=2, minimum=1), uniqueItems=True, maxItems=50, description="Cursos que a equipe procura (até 50). Omitido mantém os atuais; [] limpa; id repetido conta uma vez; id inexistente é 400 em wanted_course_ids.")},
                        ["name"], strict=True,
                        desc="Nome e cursos procurados são editáveis; integrantes, liderança e projeto têm rotas próprias.")
 SC["TeamCreate"] = obj({"name": STR(ex="Equipe Aurora", maxLength=150),

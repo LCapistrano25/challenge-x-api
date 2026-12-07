@@ -576,6 +576,15 @@ class TeamUpdateSerializer(serializers.Serializer):
         queryset=Course.objects.all(),
     )
 
+    def to_internal_value(self, data):
+        # Antes de resolver os ids: o campo faz uma consulta por item.
+        ids = data.get("wanted_course_ids") if hasattr(data, "get") else None
+        if isinstance(ids, list) and len(ids) > 50:
+            raise serializers.ValidationError(
+                {"wanted_course_ids": "Informe no máximo 50 cursos."}
+            )
+        return super().to_internal_value(data)
+
     def validate(self, attrs):
         extra = set(self.initial_data) - set(self.fields)
         if extra:
