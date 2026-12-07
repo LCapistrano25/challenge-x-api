@@ -12,6 +12,7 @@ from apps.evaluations.exceptions import NotExternalReviewerActor
 from apps.evaluations.models import FinalAnswer, FinalEvaluation, FinalForm
 from apps.evaluations.rules import (
     ensure_all_questions_answered,
+    ensure_final_comment_filled,
     ensure_final_evaluation_is_draft,
     ensure_final_form_published,
     ensure_reviewer_covers_finalist,
@@ -38,7 +39,7 @@ def evaluate_finalist(
     FinalistNotFound se o projeto não for finalista da abrangência dele,
     EditionClosed, FinalFormNotPublished, FinalEvaluationAlreadyFinalized e
     ValidationError se a resposta não bater com a pergunta ou faltar pergunta
-    ao finalizar.
+    ou parecer ao finalizar.
     """
     question_ids = {data["question"].pk for data in answers}
     if len(question_ids) != len(answers):
@@ -71,6 +72,7 @@ def evaluate_finalist(
     evaluation.answers.exclude(question__in=question_ids).delete()
 
     if finalize:
+        ensure_final_comment_filled(evaluation)
         ensure_all_questions_answered(evaluation)
         evaluation.status = FinalEvaluationStatus.EVALUATED
         evaluation.finalized_at = timezone.now()

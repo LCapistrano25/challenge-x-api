@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.enums import UserRole
 from apps.accounts.factories import UserFactory
+from apps.core.factories import CourseFactory
 from apps.core.tests.contract import mismatches, schema
 from apps.editions.factories import StageFactory
 from apps.teams.enums import TeamStatus
@@ -135,3 +136,97 @@ def test_corpo_invalido_recebe_400(team, body):
 
 def test_sem_login_recebe_401(team):
     assert patch(None, team, {"name": "Outra"}).status_code == 401
+
+
+# Cursos que a equipe procura (item 3 de perfil e equipes)
+
+
+def courses_of(response):
+    return [c["name"] for c in response.json()["wanted_courses"]]
+
+
+def test_grava_cursos_procurados_ordenados_por_nome(team):
+    zeta, alfa = CourseFactory(name="Zeta"), CourseFactory(name="Alfa")
+
+    response = patch(
+        leader_of(team), team, {"name": "Nova", "wanted_course_ids": [zeta.pk, alfa.pk]}
+    )
+
+    assert response.status_code == 200
+    assert courses_of(response) == ["Alfa", "Zeta"]
+    assert mismatches(response.json(), schema("Team")) == []
+    assert set(team.wanted_courses.all()) == {zeta, alfa}
+
+
+def test_id_repetido_aparece_uma_vez(team):
+    course = CourseFactory()
+
+    response = patch(
+        leader_of(team), team, {"name": "Nova", "wanted_course_ids": [course.pk] * 2}
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()["wanted_courses"]) == 1
+
+
+def test_so_o_nome_mantem_os_cursos_e_lista_vazia_limpa(team):
+    team.wanted_courses.add(CourseFactory())
+
+    assert len(courses_of(patch(leader_of(team), team, {"name": "Outro"}))) == 1
+    response = patch(leader_of(team), team, {"name": "Outro", "wanted_course_ids": []})
+    assert response.json()["wanted_courses"] == []
+    assert not team.wanted_courses.exists()
+
+
+@pytest.mark.parametrize("ids", [[999999], ["a"], "1", [0]])
+def test_curso_invalido_e_400_e_nada_muda(team, ids):
+    kept = CourseFactory()
+    team.wanted_courses.add(kept)
+
+    response = patch(leader_of(team), team, {"name": "Nova", "wanted_course_ids": ids})
+
+    assert response.status_code == 400
+    assert "wanted_course_ids" in response.json()["error"]["details"]
+    team.refresh_from_db()
+    assert team.name == "Equipe Antiga"
+    assert list(team.wanted_courses.all()) == [kept]
+
+
+def test_nao_lider_e_fora_da_formacao_nao_mexem_nos_cursos(team):
+    course = CourseFactory()
+    member = TeamMemberFactory(team=team)
+    body = {"name": "Nova", "wanted_course_ids": [course.pk]}
+
+    assert patch(member.student.user, team, body).status_code == 403
+    closed = TeamFactory()
+    response = patch(leader_of(closed), closed, body)
+    assert response.status_code == 409
+    assert error_code(response) == "formation_closed"
+    assert not team.wanted_courses.exists()
+    assert not closed.wanted_courses.exists()
+
+
+def test_curso_apenas_procurado_ainda_pode_ser_excluido(team):
+    course = CourseFactory()
+    team.wanted_courses.add(course)
+    client = APIClient()
+    client.force_login(UserFactory(role=UserRole.ADMIN))
+
+    response = client.delete(f"/api/admin/courses/{course.pk}")
+
+    assert response.status_code == 204
+    assert not team.wanted_courses.exists()
+
+
+def test_listagem_traz_cursos_procurados_e_segue_o_contrato(team):
+    team.wanted_courses.add(CourseFactory(name="Curso Procurado"))
+    client = APIClient()
+    client.force_login(TeamMemberFactory().student.user)
+
+    response = client.get("/api/teams")
+
+    assert response.status_code == 200
+    rows = response.json()["results"]
+    row = next(r for r in rows if r["id"] == team.pk)
+    assert [c["name"] for c in row["wanted_courses"]] == ["Curso Procurado"]
+    assert mismatches(row, schema("TeamListing")) == []

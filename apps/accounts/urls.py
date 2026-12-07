@@ -15,6 +15,11 @@ urlpatterns = [
     path("students", views.StudentProfileView.as_view(), name="student-profile"),
     path("teachers", views.TeacherProfileView.as_view(), name="teacher-profile"),
     path(
+        "terms-acceptance",
+        views.TermsAcceptanceView.as_view(),
+        name="terms-acceptance",
+    ),
+    path(
         "external-evaluators",
         views.ExternalReviewProfileView.as_view(),
         name="external-evaluators-profile",

@@ -3,6 +3,7 @@
 from datetime import datetime
 
 from django.db import transaction
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.accounts.rules import ensure_actor_is_admin
@@ -13,6 +14,9 @@ from apps.editions.rules import (
     ensure_edition_not_closed,
     ensure_stage_deadline_can_be_extended,
 )
+from apps.editions.selectors import list_active_team_members
+from apps.notifications.models import NotificationType
+from apps.notifications.services import create_notification
 
 
 @transaction.atomic
@@ -56,4 +60,17 @@ def extend_stage_deadline(
     stage.ends_at = extension.ends_at
     stage.evaluation_ends_at = extension.evaluation_ends_at
     stage.save(update_fields=["ends_at", "evaluation_ends_at", "updated_at"])
+    _notify_teams(stage)
     return extension
+
+
+def _notify_teams(stage: Stage) -> None:
+    until = f"{timezone.localtime(stage.ends_at):%d/%m/%Y às %H:%M}"
+    for member in list_active_team_members(stage.edition_id):
+        create_notification(
+            user=member.student.user,
+            notification_type=NotificationType.DELIVERABLE,
+            title="Prazo prorrogado",
+            message=f"O prazo da etapa {stage.name} agora vai até {until}.",
+            link=f"/equipes/{member.team_id}",
+        )

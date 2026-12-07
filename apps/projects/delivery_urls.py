@@ -4,6 +4,11 @@ from apps.projects import views
 
 urlpatterns = [
     path(
+        "<int:project_id>/revisions",
+        views.ProjectRevisionsView.as_view(),
+        name="project-revisions",
+    ),
+    path(
         "<int:project_id>/deliverables",
         views.ProjectDeliverablesView.as_view(),
         name="project-deliverables",

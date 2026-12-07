@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from apps.editions.enums import EditionStatus, StageKind
 from apps.editions.models import Stage
+from apps.teams.exceptions import NotCourseCoordinator
 
 # Saída que deixa a equipe abaixo do mínimo nas últimas horas do prazo dá tempo extra
 # para repor a vaga (RF22, RF26). shortcut: valores fixos; mover para a edição se o
@@ -61,6 +62,19 @@ def ensure_member_edition_matches_team(team, edition_id: int) -> None:
     """Exige que a edição repetida no integrante seja a da equipe."""
     if team.edition_id != edition_id:
         raise ValidationError({"edition": "A edição não é a da equipe."})
+
+
+def ensure_teacher_can_decide_leadership(teacher, course_id: int) -> None:
+    """Com coordenador ativo no curso, só ele decide o pedido de liderança (RF40).
+
+    Não confere o vínculo do professor com o curso: quem chama confere antes.
+    """
+    # Import aqui: os models de teams importam este módulo.
+    from apps.accounts.selectors import get_course_coordinator
+
+    coordinator = get_course_coordinator(course_id)
+    if coordinator is not None and coordinator.pk != teacher.pk:
+        raise NotCourseCoordinator()
 
 
 def compute_unmet_requirements(team) -> list[str]:

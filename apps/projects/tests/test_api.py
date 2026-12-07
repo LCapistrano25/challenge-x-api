@@ -32,7 +32,8 @@ from apps.projects.factories import (
 )
 from apps.projects.files import get_delivery_storage
 from apps.projects.models import DeadlineExtension
-from apps.projects.tests.conftest import stored_keys, valid_canvas
+from apps.projects.tests.conftest import legacy_canvas, stored_keys, valid_canvas
+from apps.projects.use_cases.invalidate_challenge import invalidate_challenge
 from apps.teams.enums import MemberRole
 from apps.teams.factories import TeamFactory, TeamMemberFactory
 
@@ -310,7 +311,13 @@ def test_escolher_em_equipe_inexistente(leader, challenge):
 
 # PUT /api/teams/{team_id}/project/details (RF30)
 
-DETAILS = {"title": "Água limpa", "summary": "Sensores no campus."}
+DETAILS = {
+    "title": "Água limpa",
+    "summary": "Sensores no campus.",
+    "accept_declaration": True,
+}
+# Corpo sem a declaração: só passa depois do registro (#418).
+NO_DECLARATION = {"title": "Água limpa", "summary": "Sensores no campus."}
 
 
 @pytest.fixture
@@ -341,6 +348,126 @@ def test_lider_atualiza_os_dados(team, leader, project):
     assert response.status_code == 200
     assert response.data["title"] == "Novo"
     assert response.data["objective"] == ""
+
+
+EXTRAS = {
+    "problem": "Falta de água.\nEm dois blocos.",
+    "methodology": "Protótipo e piloto.",
+    "target_audience": "Alunos",
+    "location": "Campus sede",
+    "advisor_name": "Carla Mendes",
+    "advisor_email": "carla@example.com",
+    "reference_url": "https://example.com/repo",
+}
+
+
+def test_lider_grava_os_campos_descritivos(team, leader, project):
+    response = client_for(leader).put(
+        url(team, "/details"), {**DETAILS, **EXTRAS}, format="json"
+    )
+    assert response.status_code == 200
+    assert {key: response.data[key] for key in EXTRAS} == EXTRAS
+    assert mismatches(response.json(), schema("Project")) == []
+    project.refresh_from_db()
+    assert {key: getattr(project, key) for key in EXTRAS} == EXTRAS
+
+
+def test_campo_omitido_ou_so_com_espacos_fica_vazio(team, leader, project):
+    client = client_for(leader)
+    client.put(url(team, "/details"), {**DETAILS, **EXTRAS}, format="json")
+    response = client.put(
+        url(team, "/details"), {**DETAILS, "location": "   "}, format="json"
+    )
+    assert {response.data[key] for key in EXTRAS} == {""}
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("problem", "x" * 1001),
+        ("methodology", "x" * 1001),
+        ("target_audience", "x" * 201),
+        ("location", "x" * 201),
+        ("advisor_name", "x" * 151),
+        ("advisor_email", "sem-arroba"),
+        ("reference_url", "javascript:alert(1)"),
+        ("reference_url", "ftp://example.com/a"),
+        ("reference_url", "https://example.com/" + "x" * 1000),
+        ("reference_url", "ftps://example.com/a"),
+        ("reference_url", "data:text/html,oi"),
+        ("reference_url", "example.com/repo"),
+        ("advisor_email", "a" * 64 + "@" + "b" * 63 + ("." + "c" * 63) * 2 + ".com"),
+        ("problem", None),
+    ],
+)
+def test_campo_descritivo_invalido(team, leader, project, field, value):
+    response = client_for(leader).put(
+        url(team, "/details"), {**DETAILS, field: value}, format="json"
+    )
+    assert response.status_code == 400
+    assert field in response.data["error"]["details"]
+
+
+def test_campos_descritivos_no_limite_sem_contar_os_espacos(team, leader, project):
+    url_no_limite = "https://example.com/".ljust(1000, "x")
+    limits = {
+        "problem": "á" * 1000,
+        "methodology": "x" * 1000,
+        "target_audience": "x" * 200,
+        "location": "x" * 200,
+        "advisor_name": "x" * 150,
+        "reference_url": url_no_limite,
+    }
+    body = {key: f"  {value}  " for key, value in limits.items()}
+
+    response = client_for(leader).put(
+        url(team, "/details"), {**DETAILS, **body}, format="json"
+    )
+
+    assert response.status_code == 200
+    project.refresh_from_db()
+    assert {key: getattr(project, key) for key in limits} == limits
+
+
+def test_envio_recusado_nao_apaga_o_que_estava_salvo(team, leader, project):
+    client = client_for(leader)
+    client.put(url(team, "/details"), {**DETAILS, **EXTRAS}, format="json")
+
+    response = client.put(
+        url(team, "/details"),
+        {**DETAILS, "reference_url": "javascript:alert(1)"},
+        format="json",
+    )
+
+    assert response.status_code == 400
+    project.refresh_from_db()
+    assert {key: getattr(project, key) for key in EXTRAS} == EXTRAS
+
+
+def test_lider_de_outra_equipe_nao_grava_os_campos(team, project):
+    outro = TeamFactory(edition=team.edition).members.get(role=MemberRole.LEADER)
+
+    response = client_for(outro.student.user).put(
+        url(team, "/details"), {**DETAILS, **EXTRAS}, format="json"
+    )
+
+    assert response.status_code == 403
+    project.refresh_from_db()
+    assert {getattr(project, key) for key in EXTRAS} == {""}
+
+
+def test_integrante_consulta_os_campos_e_perder_o_desafio_nao_apaga(
+    team, leader, member, project
+):
+    client_for(leader).put(url(team, "/details"), {**DETAILS, **EXTRAS}, format="json")
+    project.refresh_from_db()
+
+    invalidate_challenge(project=project)
+    response = client_for(member).get(url(team))
+
+    assert response.status_code == 200
+    assert response.data["challenge"] is None
+    assert {key: response.data[key] for key in EXTRAS} == EXTRAS
 
 
 @pytest.mark.parametrize(
@@ -382,7 +509,7 @@ def test_dados_fora_do_prazo(team, leader, project):
     team.edition.stages.all().delete()
     response = client_for(leader).put(url(team, "/details"), DETAILS, format="json")
     assert response.status_code == 409
-    assert error_code(response) == "formation_closed"
+    assert error_code(response) == "project_editing_closed"
 
 
 def test_dados_sem_desafio_escolhido(team, leader, project):
@@ -395,7 +522,7 @@ def test_dados_sem_desafio_escolhido(team, leader, project):
 
 def test_dados_com_titulo_repetido_na_edicao(team, leader, project):
     ProjectFactory(team=TeamFactory(edition=team.edition), title="ÁGUA LIMPA")
-    body = {"title": "água  limpa", "summary": "x"}
+    body = {**DETAILS, "title": "água  limpa"}
 
     response = client_for(leader).put(url(team, "/details"), body, format="json")
 
@@ -408,6 +535,95 @@ def test_dados_em_equipe_inexistente(leader):
         "/api/teams/999999/project/details", DETAILS, format="json"
     )
     assert response.status_code == 404
+
+
+# Declaração do projeto (#418)
+
+
+@pytest.mark.parametrize("extra", [{}, {"accept_declaration": False}])
+def test_primeiro_envio_sem_declaracao_nao_grava_nada(team, leader, project, extra):
+    response = client_for(leader).put(
+        url(team, "/details"), {**NO_DECLARATION, **extra}, format="json"
+    )
+
+    assert response.status_code == 400
+    assert "accept_declaration" in response.data["error"]["details"]
+    project.refresh_from_db()
+    assert (project.title, project.summary) == ("", "")
+    assert project.declaration_accepted_at is None
+    assert project.declaration_accepted_by is None
+
+
+def test_declaracao_grava_data_e_lider_sem_expor_quem_marcou(team, leader, project):
+    before = timezone.now()
+
+    response = client_for(leader).put(url(team, "/details"), DETAILS, format="json")
+
+    assert response.status_code == 200
+    project.refresh_from_db()
+    assert before <= project.declaration_accepted_at <= timezone.now()
+    assert project.declaration_accepted_by == leader
+    assert response.data["declaration_accepted_at"] is not None
+    assert "declaration_accepted_by" not in response.data
+    assert mismatches(response.json(), schema("Project")) == []
+
+
+def test_projeto_sem_registro_devolve_declaracao_nula(team, member, project):
+    response = client_for(member).get(url(team))
+
+    assert response.json()["declaration_accepted_at"] is None
+    assert mismatches(response.json(), schema("Project")) == []
+
+
+def test_declaracao_registrada_nao_muda_com_outro_lider(team, leader, member, project):
+    client_for(leader).put(url(team, "/details"), DETAILS, format="json")
+    project.refresh_from_db()
+    accepted_at = project.declaration_accepted_at
+    team.members.filter(student__user=leader).update(role=MemberRole.MEMBER)
+    team.members.filter(student__user=member).update(role=MemberRole.LEADER)
+
+    for body in (NO_DECLARATION, DETAILS):
+        response = client_for(member).put(url(team, "/details"), body, format="json")
+
+        assert response.status_code == 200
+        project.refresh_from_db()
+        assert project.declaration_accepted_at == accepted_at
+        assert project.declaration_accepted_by == leader
+
+
+def test_envio_recusado_depois_da_declaracao_nao_registra(team, leader, project):
+    ProjectFactory(team=TeamFactory(edition=team.edition), title="Água limpa")
+
+    response = client_for(leader).put(url(team, "/details"), DETAILS, format="json")
+
+    assert response.status_code == 409
+    project.refresh_from_db()
+    assert project.declaration_accepted_at is None
+    assert project.declaration_accepted_by is None
+
+
+def test_quem_nao_e_lider_nao_registra_a_declaracao(team, member, project):
+    response = client_for(member).put(url(team, "/details"), DETAILS, format="json")
+
+    assert response.status_code == 403
+    assert error_code(response) == "not_team_leader"
+    project.refresh_from_db()
+    assert project.declaration_accepted_at is None
+
+
+def test_rotas_publicas_nao_trazem_a_declaracao():
+    project = ProjectFactory(
+        team__edition__status=EditionStatus.PUBLISHED,
+        declaration_accepted_at=timezone.now(),
+        declaration_accepted_by=UserFactory(),
+    )
+
+    detail = APIClient().get(f"/api/public/projects/{project.pk}").json()
+    listed = APIClient().get("/api/public/projects").json()["results"][0]
+
+    for body in (detail, listed):
+        assert body["id"] == project.pk
+        assert not [key for key in body if key.startswith("declaration")]
 
 
 # Fluxo completo: escolher o desafio e depois cadastrar os dados
@@ -1253,10 +1469,21 @@ def test_canvas_incompleto_responde_400(dproject, dleader, dstage, canvas_field)
         dleader,
         dproject,
         dstage,
-        content_payload(canvas_field, {"channels": "só um bloco"}),
+        content_payload(canvas_field, {"channels_relationships": "só um bloco"}),
     )
 
     assert response.status_code == 400
+
+
+def test_envio_com_os_nove_blocos_antigos_responde_400(
+    dproject, dleader, dstage, canvas_field
+):
+    response = post_version(
+        dleader, dproject, dstage, content_payload(canvas_field, legacy_canvas())
+    )
+
+    assert response.status_code == 400
+    assert not dproject.submissions.exists()
 
 
 def test_item_com_link_e_content_responde_400(dproject, dleader, dstage, canvas_field):
@@ -1556,23 +1783,19 @@ def test_prorrogacao_409_edicao_encerrada(admin, extension_ctx):
     assert error_code(response) == "edition_closed"
 
 
-def test_prorrogacao_ignora_campos_de_auditoria_no_corpo(admin, extension_ctx):
+@pytest.mark.parametrize("campo", ["extra", "granted_by", "granted_at", "project_id"])
+def test_prorrogacao_400_com_campo_extra_no_corpo(admin, extension_ctx, campo):
+    # #419: o contrato fecha o corpo; auditoria e projeto nunca vêm do cliente.
     project, _, body = extension_ctx
-    outro_projeto = ProjectFactory()
-    corpo = {
-        **body,
-        "granted_by": UserFactory(role=UserRole.ADMIN).pk,
-        "granted_at": "2020-01-01T00:00:00Z",
-        "project_id": outro_projeto.pk,
-    }
 
-    response = client_for(admin).post(extension_url(project.team), corpo, format="json")
+    response = client_for(admin).post(
+        extension_url(project.team), {**body, campo: 1}, format="json"
+    )
 
-    assert response.status_code == 201
-    saved = DeadlineExtension.objects.get()
-    assert saved.granted_by == admin
-    assert saved.project == project
-    assert saved.granted_at.year != 2020
+    assert response.status_code == 400
+    assert error_code(response) == "validation_error"
+    assert campo in response.data["error"]["details"]
+    assert DeadlineExtension.objects.count() == 0
 
 
 @pytest.mark.parametrize("metodo", ["put", "patch", "delete"])

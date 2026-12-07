@@ -4,7 +4,7 @@ Atualizado em 21/11/2026. Resume as decisões tomadas e o que existe, para quem 
 
 ## O que existe
 
-- **core:** `TimeStampedModel`, `Course` (`name` único, `term_count` 8 ou 10), `Sdg` (1 a 17). Seeds por migração: ODS 1, 2, 3, 9 e 16 e os 15 cursos da UniCatólica (ensalamento 2026/2).
+- **core:** `TimeStampedModel`, `Course` (`name` único, `term_count` 8 ou 10), `Sdg` (1 a 17). Seeds por migração: as 17 ODS (a edição 2026 aceita 1, 2, 3, 9 e 16) e os 15 cursos da UniCatólica (ensalamento 2026/2).
 - **accounts:** `User` (login por e-mail, `name` único, `role`: ADMIN, STUDENT, TEACHER, EXTERNAL_REVIEWER), `EmailDomain`, `Student`, `Teacher`, `TeacherCourse`, `ExternalReviewer`. Autenticação por sessão + CSRF (`/api/auth/sessions/password`, `logout`, `me`, `csrf`): senha só para ADMIN e EXTERNAL_REVIEWER (este, vinculado à edição publicada); aluno e professor entram pela Microsoft (#93). Autocadastro do aluno logado em `/api/auth/students` (caso de uso `register_student`). Comando `seed_users`.
 - **editions:** `Edition`, `EditionSdg`, `Category`, `Challenge`, `Stage`, `StageSubmissionField`, `Criterion`, `StageCriterion`, `EditionReviewer`, com as unicidades da issue e do DBML e regras em `rules.py`.
 - **projects:** `Project`, `DeadlineExtension`, `Submission`, `SubmissionVersion`, `SubmissionItem`, `SubmissionReceipt`.

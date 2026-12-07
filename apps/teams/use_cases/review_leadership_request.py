@@ -10,6 +10,7 @@ from apps.notifications.models import NotificationType
 from apps.notifications.services import create_notification
 from apps.teams.enums import MemberRole, RequestStatus, TeamStatus
 from apps.teams.models import LeadershipRequest, Team, TeamMember
+from apps.teams.rules import ensure_teacher_can_decide_leadership
 
 
 class LeadershipRequestReviewRejected(AppError):
@@ -25,6 +26,13 @@ class LeadershipRequestReviewNotFound(LeadershipRequestReviewRejected):
     http_status = HTTPStatus.NOT_FOUND
 
 
+class LeadershipRequestReviewPermissionDenied(LeadershipRequestReviewRejected):
+    """Professor sem vínculo ativo com o curso do desafio da equipe."""
+
+    code = "permission_denied"
+    http_status = HTTPStatus.FORBIDDEN
+
+
 class LeadershipRequestReviewInvalid(LeadershipRequestReviewRejected):
     code = "validation_error"
     http_status = HTTPStatus.BAD_REQUEST
@@ -38,7 +46,10 @@ def review_leadership_request(
     status: RequestStatus,
     decision_justification: str,
 ) -> LeadershipRequest:
-    """Aprova ou rejeita uma solicitação de liderança por um professor."""
+    """Aprova ou rejeita uma solicitação de liderança por um professor.
+
+    O professor é do curso do desafio; havendo coordenador ativo, só ele decide.
+    """
     if actor.role != UserRole.TEACHER:
         raise LeadershipRequestReviewRejected(
             "Somente professores podem decidir solicitações de liderança."
@@ -82,6 +93,19 @@ def review_leadership_request(
     if leadership_request is None:
         raise LeadershipRequestReviewNotFound("Solicitação não encontrada.")
 
+    allowed = TeacherCourse.objects.filter(
+        teacher=teacher,
+        active=True,
+        course__challenges__projects__team_id=team.id,
+    ).exists()
+
+    if not allowed:
+        raise LeadershipRequestReviewPermissionDenied(
+            "O professor não está vinculado ao curso do desafio desta equipe."
+        )
+
+    ensure_teacher_can_decide_leadership(teacher, team.project.challenge.course_id)
+
     if leadership_request.status != RequestStatus.PENDING:
         raise LeadershipRequestReviewRejected(
             "Esta solicitação não está mais pendente."
@@ -90,17 +114,6 @@ def review_leadership_request(
     if team.status != TeamStatus.ACTIVE:
         raise LeadershipRequestReviewRejected(
             "Não é possível decidir solicitações de equipes desclassificadas."
-        )
-
-    allowed = TeacherCourse.objects.filter(
-        teacher=teacher,
-        active=True,
-        course__challenges__projects__team_id=team.id,
-    ).exists()
-
-    if not allowed:
-        raise LeadershipRequestReviewRejected(
-            "O professor não está vinculado ao curso do desafio desta equipe."
         )
 
     if TeamMember.objects.filter(

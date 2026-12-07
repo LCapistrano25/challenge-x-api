@@ -1,3 +1,4 @@
+from apps.evaluations.models.assignment import ProjectEvaluator
 from apps.evaluations.models.evaluation import Evaluation, EvaluationItem, StageScore
 from apps.evaluations.models.final import (
     FinalAnswer,
@@ -14,6 +15,7 @@ __all__ = [
     "FinalEvaluation",
     "FinalForm",
     "FinalQuestion",
+    "ProjectEvaluator",
     "ScoreRectification",
     "StageScore",
 ]

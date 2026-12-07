@@ -14,8 +14,155 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
-| API | `1cab80a` | 04/12/2026 | [2026-12-04](#2026-12-04--api--rodada-de-sugestões-da-homologação-399) |
-| Front | `4232733` | 03/12/2026 | anterior a este registro |
+| API | `e2c137e` | 06/12/2026 | [2026-12-06](#2026-12-06--api--plano-8-perfil-do-aluno-e-equipes) |
+| Front | `5fbe9e8` | 06/12/2026 | [2026-12-06](#2026-12-06--front--plano-8-login-novo-e-painel-público) |
+
+---
+
+## 2026-12-06 — API — Plano 8: perfil do aluno e equipes
+
+- **Repositório:** API
+- **Tipo:** feat
+- **Issue:** #451
+- **PRs:** #452 (accounts) e #453 (teams) (branches → `developer`), #450 (histórico dos planos 1 a 7), #420 e #421 (correções) e #454 (`developer` → `main`)
+- **Commit na `main`:** `e2c137e`
+- **O que mudou:**
+  - perfil do aluno com texto de apresentação (`about`, até 500 caracteres), em `GET` e `PATCH /api/me/profile`, visível só à liderança, aos colegas, ao professor do curso do desafio e ao admin, nunca em rota pública;
+  - cursos que a equipe procura (`wanted_course_ids`, até 50), editados pela liderança com a formação aberta;
+  - resumo do projeto e apresentação do aluno nos pedidos de entrada e na busca de equipes, sem consulta repetida por pedido;
+  - #420: recusa campo extra na prorrogação de prazo da equipe; #421: responde 403 `permission_denied` ao professor sem vínculo na decisão de liderança.
+- **Contrato:** mudou (rotas e campos em `docs/api/mudancas-frontend.md`)
+- **Migração:** sim. `accounts/0008_student_about` e `teams/0007_team_wanted_courses`
+- **Deploy na homologação:** automático (job `deploy`), 06/12/2026 (23:07, horário de Brasília)
+- **Verificação:** CI verde em cada PR e na `main` em `e2c137e`, com o deploy; nos apps `accounts` e `teams`, 847 testes; contrato regenerado, validação com 0 erros e nenhuma migração pendente.
+- **Como desfazer:** PR de reversão da #454 e as migrações de volta (`teams/0007`, depois `accounts/0008`)
+- **Pendências:**
+  - textos dos termos e da privacidade ainda provisórios;
+  - formação de equipes da edição de teste já encerrada, então a edição dos cursos procurados só pode ser vista numa edição com a formação aberta.
+
+---
+
+## 2026-12-06 — Front — Plano 8, login novo e painel público
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** challenge-x-api#451
+- **PRs:** challenge-x-frontend#112 (plano 8), #98 e #99 (login), #100 e #108 (painel público e home do acadêmico), #87, #91 e #93 (correções), #111 e #113 (infra), #84, #109 e #110 (documentação) (branches → `developer`) e #114 (`developer` → `main`)
+- **Commit na `main`:** `5fbe9e8`
+- **O que mudou:**
+  - tela "Meu perfil" com o texto de apresentação, cursos que a equipe procura, "Ver projeto" na busca de equipes e apresentação do aluno nos pedidos;
+  - login redesenhado (moldura dividida, introdução animada da marca, fonte Sora, "Avaliador externo" como link);
+  - novo painel público e home do acadêmico repaginada;
+  - SonarCloud, CodeQL e OWASP ZAP no CI, e cabeçalhos de segurança no nginx;
+  - mapeamento de fluxos de ponta a ponta em `docs/mapeamento-fluxos` (referência de 02/12, defasada em relação à `developer`).
+- **Contrato:** a cópia do front foi sincronizada com a API (limite de 50 cursos procurados)
+- **Migração:** não
+- **Deploy na homologação:** automático, 06/12/2026 (23:06, horário de Brasília)
+- **Verificação:** CI verde em cada PR e na `main` em `5fbe9e8`, com o deploy.
+- **Como desfazer:** PR de reversão da #114
+- **Pendências:**
+  - o login novo não foi testado com uma conta real depois da atualização com a `developer`, nem em `prefers-reduced-motion`;
+  - o mapeamento de fluxos (`04`, `05` e `06`) precisa ser reconferido contra a `developer`.
+
+---
+
+## 2026-12-06 — Front — Telas dos planos 1 a 7 da lista de 05/12
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** #417 (campos do projeto), #418 (aceites); os planos 3 a 7 não têm issue, por decisão do dono
+- **PRs:** challenge-x-frontend#101 a challenge-x-frontend#107 (branches → `main`, mescladas na ordem)
+- **Commit na `main`:** `6e66d7d`
+- **O que mudou:**
+  - campos descritivos do projeto e aceite dos termos e da declaração (com "Sair" em `/aceite` e `/cadastro`);
+  - selo de último dia, próximo prazo e vídeos de orientação por etapa;
+  - níveis e faixas do Quadro 1 nas rubricas;
+  - edição do projeto ao longo do desafio, com histórico, e coordenador do curso nos pedidos de liderança;
+  - distribuição dos avaliadores (só consulta em edição encerrada);
+  - parecer final, desempate, canvas de seis blocos e sino de avisos para todos os perfis.
+- **Contrato:** a cópia do front foi sincronizada com as branches da API em cada plano
+- **Migração:** não
+- **Deploy na homologação:** automático, 06/12/2026
+- **Verificação:** CI verde em cada PR e na `main` em `6e66d7d`, com o deploy. No topo da pilha, 804 testes, typecheck, lint e build. Implementação, testes, segurança e QA aprovados por plano.
+- **Como desfazer:** PR de reversão das #101 a #107
+- **Pendências:**
+  - textos de `/termos` e `/privacidade` (as páginas ainda são provisórias);
+  - defeitos baixos: Esc do sino, desempate homologado editável até o primeiro 409, tabela de avaliadores a 375 px, botão "Editar projeto" e projeto sem eixo com a edição encerrada.
+
+---
+
+## 2026-12-06 — API — Planos 1 a 7 da lista de 05/12
+
+- **Repositório:** API
+- **Tipo:** feat
+- **Issue:** #417 (campos do projeto), #418 (aceites); os planos 3 a 7 não têm issue, por decisão do dono
+- **PRs:** #424 a #447 (branches → `developer`, mescladas na ordem), #448 (fix), #449 (`developer` → `main`)
+- **Commit na `main`:** `052d039`
+- **O que mudou:**
+  - campos descritivos do projeto, aceite dos termos e declaração do projeto;
+  - as 17 ODS e vídeos de orientação por etapa;
+  - pré-carga do Quadro 1 e das categorias na edição nova;
+  - edição do projeto ao longo do desafio, com histórico, e professor coordenador que decide os pedidos de liderança;
+  - sorteio dos avaliadores (só o sorteado avalia) e distribuição pelo admin;
+  - parecer final, desempate ajustável, canvas de seis blocos, avisos e lembretes de prazo.
+- **Também foi junto na #449:** `filelock` 4.3.3 (#423), critérios da etapa na ordem de cadastro (#448) e o registro da entrega anterior neste arquivo (#416).
+- **Contrato:** mudou (decisões #417 e #418 e os planos da lista de 05/12; rotas e campos em `docs/api/mudancas-frontend.md`)
+- **Migração:** sim. `accounts/0006_terms_acceptance`, `accounts/0007_teacher_course_coordinator`, `core/0005_seed_remaining_sdgs`, `editions/0009_stage_videos`, `editions/0010_tiebreak_change`, `evaluations/0004_project_evaluator`, `notifications/0002_notification_dedupe_key`, `projects/0008_project_detail_fields`, `projects/0009_project_declaration` e `projects/0010_project_revision`. A carga das ODS ativa 12 ODS em bancos existentes.
+- **Deploy na homologação:** automático (job `deploy`), 06/12/2026
+- **Verificação:**
+  - CI verde em cada PR, na `developer` e na `main` em `052d039`, com o deploy;
+  - no topo do plano 7, 3031 testes; depois da #448, 3032;
+  - contrato regenerado igual ao YAML, validação com 0 erros e nenhuma migração pendente.
+- **Como desfazer:** PR de reversão da #449 e as migrações de volta, app por app, na ordem inversa
+- **Pendências:**
+  - rodar `draw_evaluators` no servidor e agendar `draw_evaluators` e `send_reminders` de hora em hora (o cron documentado usa `~/challenge-x-api`; a homologação roda em `/srv/desafiox/homolog/api`);
+  - quando os textos dos termos entrarem, trocar `TERMS_VERSION` para `"2"`;
+  - plano 8 (perfil e equipes) ainda não publicado.
+
+---
+
+## 2026-12-04 — Front — Telas da rodada de sugestões (#399)
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** #399 (decisão, itens 1 a 6)
+- **PRs:** challenge-x-frontend#94, challenge-x-frontend#95, challenge-x-frontend#96, challenge-x-frontend#97 (branches → `main`)
+- **Commit na `main`:** `4510d41` (telas, até a #96) e `7461089` (contrato, #97)
+- **O que mudou:**
+  - o admin preenche "O que entregar" na etapa, e o aluno lê o texto;
+  - o chamado mostra "Respondido em";
+  - recado opcional no convite e no pedido de entrada;
+  - qualquer integrante registra observação sobre os colegas;
+  - a etapa pode pedir uma entrega em texto;
+  - "Criar equipe" busca colegas pelo nome;
+  - o início da etapa nova vem preenchido, o acervo filtra por edição e o site pode ser instalado como app (sem uso offline).
+- **Contrato:** a cópia do front foi sincronizada com a `main` da API (#94 e #97)
+- **Migração:** não
+- **Deploy na homologação:** automático, 04/12/2026
+- **Verificação:** CI e job de deploy verdes na `main` em `4510d41` e `7461089`. Os runs dos merges da #94 e da #95 foram cancelados, e o código delas foi no deploy da #96. Na #96, a suíte local deu 531 de 532; a falha foi um timeout em `SubmitDeliveryPage.test.tsx`, que passa rodando sozinho.
+- **Como desfazer:** PR de reversão das #94 a #97
+- **Pendências:** Refs #399 (item 7)
+
+---
+
+## 2026-12-04 — API — Rodada de sugestões da homologação, parte 2 (#399)
+
+- **Repositório:** API
+- **Tipo:** feat
+- **Issue:** #399 (decisão, itens 5 e 6, e notificações)
+- **PRs:** #410, #411, #412 (branches → `developer`), #413 (`developer` → `main`)
+- **Commit na `main`:** `d8d0cb1`
+- **O que mudou:**
+  - a etapa pode pedir um texto digitado no sistema, de até 5.000 caracteres;
+  - o aluno sem equipe busca colegas antes de criá-la;
+  - os integrantes são notificados quando a nota é publicada e quando a equipe é desclassificada.
+- **Também foi junto na #413:** o registro da entrega anterior neste arquivo (#406).
+- **Contrato:** mudou, conforme a decisão #399: `FieldType` ganha `TEXT`, campo `text` na entrega e rota `GET /api/me/invitable-students`. Ver `docs/api/mudancas-frontend.md`.
+- **Migração:** sim. `editions/0008_field_kind_text` e `projects/0007_field_kind_text` (opção nova e constraint recriada). Reversíveis enquanto não houver item de entrega do tipo `TEXT` gravado.
+- **Deploy na homologação:** automático (job `deploy`), 04/12/2026
+- **Verificação:** CI e job `deploy` verdes na `main`. Na `developer`, contrato regenerado igual ao YAML, validação com 0 erros e nenhuma migração pendente.
+- **Como desfazer:** PR de reversão da #413; as migrações voltam com `migrate projects 0006` e `migrate editions 0007`
+- **Pendências:** Refs #399 (item 7)
 
 ---
 

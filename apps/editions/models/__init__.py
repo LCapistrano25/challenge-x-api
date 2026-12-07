@@ -7,6 +7,7 @@ from apps.editions.models.stage import (
     StageDeadlineExtension,
     StageSubmissionField,
 )
+from apps.editions.models.tiebreak import TiebreakChange
 
 __all__ = [
     "Category",
@@ -19,4 +20,5 @@ __all__ = [
     "StageCriterion",
     "StageDeadlineExtension",
     "StageSubmissionField",
+    "TiebreakChange",
 ]

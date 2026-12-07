@@ -151,6 +151,7 @@ enum("EditionStatus", ["SETUP", "PUBLISHED", "CLOSED"], "Situação da edição 
 enum("TeamStatus", ["ACTIVE", "DISQUALIFIED", "DISBANDED"], "Situação disciplinar da equipe (enum TeamStatus). DISBANDED: o líder saiu sozinho e a equipe foi desfeita.")
 enum("TeamSituation", ["COMPLETE", "INCOMPLETE", "REQUIREMENTS_NOT_MET"], "Situação da equipe apurada no encerramento da formação (enum TeamSituation, RF51, P-23).")
 enum("MemberRole", ["LEADER", "MEMBER"], "Papel do integrante na equipe (enum MemberRole).")
+enum("ProjectTextField", ["title", "summary", "objective", "problem", "methodology", "target_audience", "location", "advisor_name", "advisor_email", "reference_url"], "Texto do projeto que entra no histórico de alterações.")
 enum("ProjectStatus", ["IN_PROGRESS", "COMPLETED", "DISQUALIFIED"], "Situação do projeto (enum ProjectStatus).")
 enum("StageType", ["FORMATION", "SUBMISSION", "FINAL"], "Tipo da etapa (enum StageKind).")
 enum("FieldType", ["LINK", "FILE", "CANVAS", "SWOT", "TEXT"], "Tipo do campo de entrega (enum FieldKind). CANVAS (Business Model Canvas) e SWOT (matriz SWOT) são preenchidos no sistema, com modelo fixo (P-47). TEXT é texto livre digitado no sistema, até 5000 caracteres (#399); formats e max_size_mb não se aplicam.")
@@ -200,26 +201,34 @@ SC["ChallengeSummary"] = obj({"id": INT(ex=15), "description": TXT(ex="Propor um
                              ["id", "description", "course", "sdg"])
 
 # ---------------------------------------------------------------- auth
+def TERMS_VERSION(): return STR("Versão atual dos Termos de uso e da Política de privacidade (#418).", "1", maxLength=20)
+def TERMS_PENDING(): return BOOL("true só para aluno ou professor com perfil e sem aceite da versão atual: o frontend pede o aceite (#418).", False)
+def ACCEPTED_TERMS(): return STR("Versão dos termos aceita; precisa ser a atual, a terms_version da sessão (#418).", "1", minLength=1, maxLength=20)
 SC["MicrosoftSessionRequest"] = obj({"code": STR("Authorization code recebido da Microsoft pelo frontend.", "0.AQ8A3x...")}, ["code"], strict=True)
 SC["MicrosoftSessionResponse"] = obj({
     "user_id": USER_ID(), "name": STR(ex="Ana Ribeiro"), "email": EMAIL(ex="ana@a.catolica-to.edu.br"),
     "role": ref("UserRole"),
     "profile_completed": BOOL("Indica se o perfil acadêmico (student) ou docente (teacher) já foi configurado. Proposta (P-42).", False),
-}, ["user_id", "name", "email", "role", "profile_completed"],
+    "terms_version": TERMS_VERSION(), "terms_pending": TERMS_PENDING(),
+}, ["user_id", "name", "email", "role", "profile_completed", "terms_version", "terms_pending"],
     "Usuário da sessão, como em SessionResponse. A credencial vai no cookie de sessão, não no corpo (#70, P-03).")
 SC["PasswordSessionRequest"] = obj({"email": EMAIL(ex="avaliador@instituicao.com"), "password": STR(ex="********", format="password")}, ["email", "password"], strict=True)
 SC["SessionResponse"] = obj({"user_id": USER_ID(), "name": STR(ex="Ana Ribeiro"), "email": EMAIL(ex="avaliador@instituicao.com"),
                             "role": ref("UserRole"),
-                            "profile_completed": BOOL("Indica se o perfil acadêmico (student) ou docente (teacher) já foi configurado. Sempre true para administrador (#368).", True)},
-                           ["user_id", "name", "email", "role", "profile_completed"],
+                            "profile_completed": BOOL("Indica se o perfil acadêmico (student) ou docente (teacher) já foi configurado. Sempre true para administrador (#368).", True),
+                            "terms_version": TERMS_VERSION(), "terms_pending": TERMS_PENDING()},
+                           ["user_id", "name", "email", "role", "profile_completed", "terms_version", "terms_pending"],
                            "Usuário da sessão. A credencial vai no cookie de sessão, não no corpo (#70, P-03).")
 SC["StudentProfileCreate"] = obj({
     "course_id": INT("Curso ativo do aluno.", 1),
     "registration_number": STR("Matrícula (única).", "202600123", minLength=1, maxLength=30),
     "term": INT("Período do aluno (1..term_count do curso).", 4, minimum=1),
-}, ["course_id", "registration_number", "term"], strict=True)
+    "accepted_terms_version": ACCEPTED_TERMS(),
+}, ["course_id", "registration_number", "term", "accepted_terms_version"], strict=True)
 SC["StudentProfileCreated"] = obj({"student": obj({"user_id": USER_ID()}, ["user_id"])}, ["student"])
-SC["TeacherProfileCreate"] = obj({"course_ids": arr(INT(ex=1), description="Cursos aos quais o professor declara vínculo.", uniqueItems=True, minItems=1)}, ["course_ids"], strict=True)
+SC["TeacherProfileCreate"] = obj({"course_ids": arr(INT(ex=1), description="Cursos aos quais o professor declara vínculo.", uniqueItems=True, minItems=1),
+                                   "accepted_terms_version": ACCEPTED_TERMS()}, ["course_ids", "accepted_terms_version"], strict=True)
+SC["TermsAcceptanceCreate"] = obj({"accepted_terms_version": ACCEPTED_TERMS()}, ["accepted_terms_version"], strict=True)
 SC["TeacherProfileCreated"] = obj({"teacher": obj({"user_id": USER_ID()}, ["user_id"])}, ["teacher"])
 
 # ---------------------------------------------------------------- accounts
@@ -235,12 +244,14 @@ SC["StudentAdminUpdate"] = obj({
     "registration_number": STR(ex="202600124", minLength=1, maxLength=30),
     "course_id": INT(ex=1), "term": INT(ex=5, minimum=1),
 }, desc="Ao menos um campo deve ser informado.", strict=True, minProperties=1)
-SC["TeacherCourseLink"] = obj({"course": ref("CourseSummary"), "active": BOOL(ex=True)}, ["course", "active"])
+SC["TeacherCourseLink"] = obj({"course": ref("CourseSummary"), "active": BOOL(ex=True),
+                               "is_coordinator": BOOL("Coordenador do curso.", False)}, ["course", "active", "is_coordinator"])
 SC["TeacherAdmin"] = obj({
     "user_id": USER_ID(), "name": STR(ex="João Pereira"), "email": EMAIL(ex="joao.pereira@p.catolica-to.edu.br"),
     "active": BOOL(ex=True), "courses": arr(ref("TeacherCourseLink")), "created_at": DT(), "updated_at": DT(),
 }, ["user_id", "name", "email", "active", "courses", "created_at", "updated_at"])
-SC["TeacherCourseLinkWrite"] = obj({"course_id": INT(ex=1), "active": BOOL(ex=True)}, ["course_id", "active"], strict=True)
+SC["TeacherCourseLinkWrite"] = obj({"course_id": INT(ex=1), "active": BOOL(ex=True),
+                                    "is_coordinator": BOOL("Coordenador do curso. Omitido mantém a marca atual; true só com active=true.", False)}, ["course_id", "active"], strict=True)
 SC["TeacherAdminUpdate"] = obj({
     "name": STR(ex="João Pereira", minLength=1, maxLength=150),
     "courses": arr(ref("TeacherCourseLinkWrite"), description="Vínculos a criar ou atualizar. Vínculos não listados permanecem inalterados (inativação explícita com active=false)."),
@@ -364,6 +375,20 @@ SC["CriterionCreate"] = obj({"name": STR(ex="Inovação", minLength=1, maxLength
                              "tiebreak_order": nul(INT(ex=1, minimum=1, maximum=32767))}, ["name"], strict=True)
 SC["CriterionUpdate"] = obj({"name": STR(ex="Inovação", minLength=1, maxLength=150), "rubric": nul(TXT(ex="Faixas revisadas.")), "tiebreak_order": nul(INT(ex=None, minimum=1, maximum=32767))},
                             desc="Ao menos um campo deve ser informado.", strict=True, minProperties=1)
+SC["TiebreakCriterion"] = obj({"id": INT(ex=21), "name": STR(ex="Inovação"),
+                               "tiebreak_order": nul(INT("Posição no desempate; nulo quando não desempata.", 1, minimum=1))},
+                              ["id", "name", "tiebreak_order"])
+SC["TiebreakChange"] = obj({"changed_by": ref("UserSummary"), "created_at": DT(),
+                            "previous": arr(ref("CriterionRef"), description="Ordem anterior, com os nomes da época."),
+                            "current": arr(ref("CriterionRef"), description="Ordem nova.")},
+                           ["changed_by", "created_at", "previous", "current"])
+_TIEBREAK = {"criteria": arr(ref("TiebreakCriterion"), description="Todos os critérios da edição; os que desempatam vêm primeiro, na ordem."),
+             "history": arr(ref("TiebreakChange"), description="Da mudança mais recente para a mais antiga.")}
+SC["Tiebreak"] = obj(_TIEBREAK, ["criteria", "history"])
+SC["TiebreakResult"] = obj(_TIEBREAK | {"ranking_recalculated": BOOL("true quando havia ranking gravado e ele foi recalculado; os finalistas não mudam.", True)},
+                           ["criteria", "history", "ranking_recalculated"])
+SC["TiebreakWrite"] = obj({"criterion_ids": arr(INT(ex=21, minimum=1), uniqueItems=True, description="Critérios na ordem do desempate; lista vazia limpa.")},
+                          ["criterion_ids"], strict=True)
 SC["DeliverableField"] = obj({
     "id": INT(ex=31), "kind": ref("FieldType"), "label": STR(ex="Relatório técnico (PDF)"), "required": BOOL(ex=True),
     "formats": nul(STR("Formatos permitidos (somente FILE).", "pdf")), "max_size_mb": nul(INT(ex=10, minimum=1)),
@@ -373,14 +398,20 @@ SC["DeliverableFieldWrite"] = obj({
     "kind": ref("FieldType"), "label": STR(ex="Relatório técnico (PDF)", maxLength=150), "required": BOOL(ex=True, default=True),
     "formats": nul(STR(ex="pdf", maxLength=200)), "max_size_mb": nul(INT(ex=10, minimum=1)),
 }, ["kind"], strict=True)
+SC["StageVideo"] = obj({
+    "title": STR(ex="Como montar o pitch", minLength=1, maxLength=150),
+    "url": URL("Link http ou https.", "https://www.youtube.com/watch?v=exemplo", maxLength=500),
+}, ["title", "url"], strict=True)
+SC["StageVideosUpdate"] = obj({"videos": arr(ref("StageVideo"), maxItems=10, description="Lista completa; vazia remove todos.")}, ["videos"], strict=True)
 SC["Stage"] = obj({
     "id": INT(ex=7), "edition_id": INT(ex=3), "order": INT(ex=3), "name": STR(ex="Entrega Preliminar"), "description": TXT("O que a etapa pede na entrega, para o aluno (#399).", "Vídeo de 2 a 5 minutos mostrando o protótipo."), "kind": ref("StageType"),
     "starts_at": DT(ex="2026-04-01T00:00:00Z"), "ends_at": DT(ex="2026-04-20T23:59:00Z"),
     "evaluation_ends_at": nul(DT("Prazo limite para avaliação dos professores; obrigatório em etapa pontuada (P-19).", "2026-04-27T23:59:00Z")),
     "scored": BOOL(ex=True),
     "max_score": nul(DEC(ex="3.00")), "min_evaluations": INT(ex=2, minimum=1),
-    "submission_fields": arr(ref("DeliverableField")), "created_at": DT(), "updated_at": DT(),
-}, ["id", "edition_id", "order", "name", "description", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "min_evaluations", "submission_fields", "created_at", "updated_at"])
+    "submission_fields": arr(ref("DeliverableField")),
+    "videos": arr(ref("StageVideo"), description="Orientações em vídeo; vazia quando não há."), "created_at": DT(), "updated_at": DT(),
+}, ["id", "edition_id", "order", "name", "description", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "min_evaluations", "submission_fields", "videos", "created_at", "updated_at"])
 SC["StageCreate"] = obj({
     "order": INT(ex=3, minimum=1), "name": STR(ex="Entrega Preliminar", maxLength=100), "description": TXT("Opcional; vazio por padrão. Espaços nas pontas são removidos.", "Vídeo de 2 a 5 minutos mostrando o protótipo.", maxLength=2000), "kind": ref("StageType"),
     "starts_at": DT(ex="2026-04-01T00:00:00Z"), "ends_at": DT(ex="2026-04-20T23:59:00Z"),
@@ -440,7 +471,8 @@ SC["StageSchedule"] = obj({
     "starts_at": DT(ex="2026-04-01T00:00:00Z"), "ends_at": DT(ex="2026-04-20T23:59:00Z"),
     "evaluation_ends_at": nul(DT(ex="2026-04-27T23:59:00Z")),
     "scored": BOOL(ex=True), "max_score": nul(DEC(ex="3.00")), "phase_status": ref("PhaseStatus"),
-}, ["id", "order", "name", "description", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "phase_status"])
+    "videos": arr(ref("StageVideo"), description="Orientações em vídeo; vazia quando não há."),
+}, ["id", "order", "name", "description", "kind", "starts_at", "ends_at", "evaluation_ends_at", "scored", "max_score", "phase_status", "videos"])
 SC["PublicChallenge"] = obj({"id": INT(ex=15),
                              "description": TXT(ex="Propor uma solução para reduzir o desperdício de água nas instalações da universidade."),
                              "course": ref("CourseSummary"), "sdg": ref("SdgSummary")}, ["id", "description", "course", "sdg"])
@@ -456,12 +488,27 @@ SC["PublicProject"] = obj({
     "members": arr(obj({"name": STR(ex="Maria Souza")}, ["name"])),
 }, ["id", "edition", "title", "summary", "course", "sdg", "category", "members"],
     desc="Identidade pública do projeto. course é o curso do desafio. Nunca inclui entregas, notas, feedbacks ou observações.")
+SC["PublicProjectDetail"] = obj({
+    **SC["PublicProject"]["properties"],
+    "objective": TXT(ex="Reduzir em 20% o desperdício de água no campus."),
+    "problem": TXT(ex="Vazamentos passam semanas sem ser percebidos."),
+    "methodology": TXT(ex="Protótipo dos sensores e piloto em um bloco."),
+    "target_audience": STR(ex="Alunos e equipe de manutenção"), "location": STR(ex="Campus sede"),
+    "advisor_name": STR(ex="Carla Mendes"), "reference_url": STR("Link http ou https; em branco se não informado.", ex="https://example.com/repositorio"),
+}, SC["PublicProject"]["required"] + ["objective", "problem", "methodology", "target_audience", "location", "advisor_name", "reference_url"],
+    desc="PublicProject com os dados descritivos; campo não preenchido vem em branco. O e-mail da orientação nunca sai em rota pública.")
 SC["Winner"] = obj({"award": INT(ex=1, enum=[1, 2, 3]), "course": ref("CourseSummary"), "category": ref("CategoryRef"), "project": ref("PublicProject")},
                    ["award", "course", "category", "project"])
 
 # ---------------------------------------------------------------- teams
+SC["TeamProjectSummary"] = obj({"title": STR("Pode vir vazio até o líder cadastrar os dados.", "Monitoramento inteligente do consumo de água"),
+                                "summary": TXT(ex="Sensores de baixo custo e um painel web."), "objective": TXT(ex="Reduzir em 20% o desperdício de água."),
+                                "challenge": ref("ChallengeSummary"), "category": nul(ref("CategoryRef"))},
+                               ["title", "summary", "objective", "challenge", "category"],
+                               desc="Resumo do projeto para quem procura equipe ou analisa um pedido. Sem e-mails, entregas, notas nem integrantes.")
 SC["TeamMember"] = obj({"id": INT("Identificador do vínculo (team_member).", 101),
-                        "student": obj({"user_id": USER_ID(), "name": STR(ex="Maria Souza"), "course": ref("CourseSummary")}, ["user_id", "name", "course"]),
+                        "student": obj({"user_id": USER_ID(), "name": STR(ex="Maria Souza"), "course": ref("CourseSummary"),
+                                        "about": TXT("Apresentação do aluno (até 500 caracteres); vazia é \"\". Só para a liderança dos pedidos, colegas de equipe, professores do curso do desafio e a administração; nunca em rota pública.", "Gosto de dados e de campo.")}, ["user_id", "name", "course", "about"]),
                         "role": ref("MemberRole"), "joined_at": DT()}, ["id", "student", "role", "joined_at"])
 SC["Team"] = obj({
     "id": INT(ex=12), "edition_id": INT(ex=3), "name": STR(ex="Equipe Aurora"), "code": STR("Código de identificação da equipe.", "DXA7K2"),
@@ -471,14 +518,17 @@ SC["Team"] = obj({
     "disqualified_by": nul(USER_ID("Administrador responsável pela desclassificação (P-22).", None)),
     "disqualified_by_name": nul(STR("Nome do responsável pela desclassificação; preenchido só para ADMIN.", None)),
     "formation_extended_until": nul(DT(ex=None)),
+    "wanted_courses": arr(ref("CourseSummary"), description="Cursos que a equipe procura, por nome; só informativo."),
     "members": arr(ref("TeamMember"), description="Somente vínculos ativos."),
     "created_at": DT(), "updated_at": DT(),
-}, ["id", "edition_id", "name", "code", "status", "situation", "disqualification_reason", "disqualified_at", "disqualified_by", "disqualified_by_name", "formation_extended_until", "members", "created_at", "updated_at"],
+}, ["id", "edition_id", "name", "code", "status", "situation", "disqualification_reason", "disqualified_at", "disqualified_by", "disqualified_by_name", "formation_extended_until", "wanted_courses", "members", "created_at", "updated_at"],
     desc="formation_extended_until: fim da janela extra para repor a vaga, concedida uma vez quando uma saída nas últimas 24 horas do prazo deixa a equipe abaixo do mínimo; nulo se não houve.")
 SC["TeamLeave"] = obj({"confirm": BOOL("Confirma a saída que deixa a equipe abaixo do mínimo de integrantes. Corpo opcional; sem ele, confirm é false.", False)},
                       description="Corpo opcional.", strict=True)
-SC["TeamUpdate"] = obj({"name": STR(ex="Equipe Aurora", maxLength=150, minLength=1)}, ["name"], strict=True,
-                       desc="Só o nome é editável; integrantes, liderança e projeto têm rotas próprias.")
+SC["TeamUpdate"] = obj({"name": STR(ex="Equipe Aurora", maxLength=150, minLength=1),
+                        "wanted_course_ids": arr(INT(ex=2, minimum=1), uniqueItems=True, maxItems=50, description="Cursos que a equipe procura (até 50). Omitido mantém os atuais; [] limpa; id repetido conta uma vez; id inexistente é 400 em wanted_course_ids.")},
+                       ["name"], strict=True,
+                       desc="Nome e cursos procurados são editáveis; integrantes, liderança e projeto têm rotas próprias.")
 SC["TeamCreate"] = obj({"name": STR(ex="Equipe Aurora", maxLength=150),
                         "invitations": arr(ref("InvitationCreate"), minItems=1,
                                            description="Alunos a convidar, por student_id ou email. De min_members - 1 a max_members - 1 (nunca menos de 1).")},
@@ -486,8 +536,11 @@ SC["TeamCreate"] = obj({"name": STR(ex="Equipe Aurora", maxLength=150),
 SC["TeamLeader"] = obj({"name": STR(ex="Maria Souza"), "course": ref("CourseSummary")}, ["name", "course"],
                        desc="Líder ativo da equipe.")
 SC["TeamListing"] = obj({"id": INT(ex=12), "name": STR(ex="Equipe Aurora"), "code": STR(ex="DXA7K2"), "member_count": INT(ex=3),
-                         "available_slots": INT(ex=2), "courses": arr(ref("CourseSummary")), "leader": nul(ref("TeamLeader"))},
-                        ["id", "name", "code", "member_count", "available_slots", "courses", "leader"])
+                         "available_slots": INT(ex=2), "courses": arr(ref("CourseSummary"), description="Cursos dos integrantes ativos."),
+                         "wanted_courses": arr(ref("CourseSummary"), description="Cursos que a equipe procura, por nome; só informativo."),
+                         "project": nul(ref("TeamProjectSummary")), "leader": nul(ref("TeamLeader"))},
+                        ["id", "name", "code", "member_count", "available_slots", "courses", "wanted_courses", "project", "leader"],
+                        desc="project é nulo enquanto a equipe não escolheu o desafio. O about dos alunos nunca vem aqui.")
 SC["AdminTeamListItem"] = obj({"id": INT(ex=12), "edition_id": INT(ex=3), "name": STR(ex="Equipe Aurora"), "code": STR(ex="DXA7K2"),
                                "status": ref("TeamStatus"), "situation": nul(ref("TeamSituation")), "member_count": INT(ex=4),
                                "project": nul(ref("ProjectRef"))},
@@ -563,8 +616,11 @@ SC["Invitation"] = obj(
     ],
 )
 SC["InvitationResponse"] = obj({"status": STR(ex="ACCEPTED", enum=["ACCEPTED", "DECLINED"])}, ["status"], strict=True)
-SC["JoinRequest"] = obj({"id": INT(ex=45), "team": ref("TeamRef"),
-                         "student": obj({"user_id": USER_ID(), "name": STR(ex="Pedro Alves"), "course": ref("CourseSummary")}, ["user_id", "name", "course"]),
+SC["JoinRequestTeam"] = obj({"id": INT(ex=12), "name": STR(ex="Equipe Aurora"), "code": STR(ex="DXA7K2"), "project": nul(ref("TeamProjectSummary"))},
+                             ["id", "name", "code", "project"])
+SC["JoinRequest"] = obj({"id": INT(ex=45), "team": ref("JoinRequestTeam"),
+                         "student": obj({"user_id": USER_ID(), "name": STR(ex="Pedro Alves"), "course": ref("CourseSummary"),
+                                         "about": TXT("Apresentação do aluno (até 500 caracteres); vazia é \"\". Só para a liderança dos pedidos, colegas de equipe, professores do curso do desafio e a administração; nunca em rota pública.", "Gosto de dados e de campo.")}, ["user_id", "name", "course", "about"]),
                          "status": ref("RequestStatus"), "message": TXT("Recado de quem enviou (#399); vazio quando não há.", "Sou de Direito e quero ajudar."), "created_at": DT(), "responded_at": nul(DT(ex=None))},
                         ["id", "team", "student", "status", "message", "created_at", "responded_at"])
 SC["JoinRequestCreate"] = obj({"message": TXT("Recado opcional (#399). Espaços nas pontas são removidos.", "Sou de Direito e quero ajudar.", maxLength=300)}, strict=True,
@@ -576,7 +632,9 @@ SC["LeadershipRequest"] = obj({
     "id": INT(ex=9), "team": ref("TeamRef"), "requester": ref("UserSummary"), "justification": TXT(ex="O líder anterior deixou a instituição sem transferir a liderança."),
     "status": ref("RequestStatus"), "teacher": nul(ref("UserSummary")), "decision_justification": nul(TXT(ex=None)),
     "created_at": DT(), "decided_at": nul(DT(ex=None)),
-}, ["id", "team", "requester", "justification", "status", "teacher", "decision_justification", "created_at", "decided_at"])
+    "can_decide": BOOL("Quem consulta pode decidir pedidos desta equipe: professor do curso do desafio e, havendo coordenador, só ele. Não considera a situação do pedido; para aluno é sempre false.", True),
+    "coordinator_name": nul(STR("Coordenador ativo do curso do desafio; nulo quando não há.", ex="João Pereira")),
+}, ["id", "team", "requester", "justification", "status", "teacher", "decision_justification", "created_at", "decided_at", "can_decide", "coordinator_name"])
 SC["LeadershipDecision"] = obj({"status": STR(ex="APPROVED", enum=["APPROVED", "REJECTED"]),
                                 "decision_justification": TXT(ex="Integrante ativo e com participação regular.", minLength=1)},
                                ["status", "decision_justification"], strict=True)
@@ -598,16 +656,39 @@ SC["Project"] = obj({
     "id": INT(ex=40), "team_id": INT(ex=12), "edition_id": INT(ex=3), "challenge": nul(ref("ChallengeSummary")), "category": nul(ref("CategoryRef")),
     "title": STR("Em branco até o líder cadastrar os dados do projeto (RF30).", ex="Monitoramento inteligente do consumo de água"),
     "summary": TXT("Em branco até o líder cadastrar os dados do projeto (RF30).", ex="Sensores de baixo custo e um painel web para identificar vazamentos no campus."),
-    "objective": TXT(ex="Reduzir em 20% o desperdício de água no campus."), "status": ref("ProjectStatus"),
+    "objective": TXT(ex="Reduzir em 20% o desperdício de água no campus."),
+    "problem": TXT(ex="Vazamentos passam semanas sem ser percebidos."),
+    "methodology": TXT(ex="Protótipo dos sensores e piloto em um bloco."),
+    "target_audience": STR(ex="Alunos e equipe de manutenção"), "location": STR(ex="Campus sede"),
+    "advisor_name": STR(ex="Carla Mendes"),
+    "advisor_email": STR("E-mail da orientação; em branco se não informado.", ex="carla.mendes@catolica-to.edu.br"),
+    "reference_url": STR("Link http ou https; em branco se não informado.", ex="https://example.com/repositorio"),
+    "declaration_accepted_at": nul(DT("Quando a liderança aceitou a declaração do projeto; nulo enquanto não houver registro (#418).")),
+    "details_editable_until": nul(DT("Até quando a liderança pode editar título, resumo, objetivo e dados descritivos; nulo quando fechado. Desafio e categoria seguem o prazo de formação.")),
+    "status": ref("ProjectStatus"),
     "courses": arr(ref("CourseSummary"), description="Cursos participantes (derivados dos integrantes ativos)."),
     "created_at": DT(), "updated_at": DT(),
-}, ["id", "team_id", "edition_id", "challenge", "category", "title", "summary", "objective", "status", "courses", "created_at", "updated_at"])
+}, ["id", "team_id", "edition_id", "challenge", "category", "title", "summary", "objective", "problem", "methodology",
+    "target_audience", "location", "advisor_name", "advisor_email", "reference_url", "declaration_accepted_at", "details_editable_until", "status", "courses",
+    "created_at", "updated_at"])
+SC["ProjectRevisionChange"] = obj({"field": ref("ProjectTextField"), "previous": TXT("Texto antes da alteração; pode ser vazio.", "Reduzir o desperdício."),
+                                  "current": TXT("Texto gravado; pode ser vazio.", "Reduzir em 20% o desperdício.")}, ["field", "previous", "current"])
+SC["ProjectRevision"] = obj({"id": INT(ex=5), "edited_by": ref("UserSummary"), "created_at": DT(),
+                            "changes": arr(ref("ProjectRevisionChange"), description="Um item por texto alterado.")}, ["id", "edited_by", "created_at", "changes"])
 SC["ChallengeSelection"] = obj({"challenge_id": INT(ex=15)}, ["challenge_id"], strict=True)
 SC["CategorySelection"] = obj({"category_id": INT(ex=2)}, ["category_id"], strict=True)
 SC["ProjectDetailsWrite"] = obj({
     "title": STR(ex="Monitoramento inteligente do consumo de água", maxLength=200, minLength=1),
     "summary": TXT(ex="Sensores de baixo custo e um painel web para identificar vazamentos no campus.", minLength=1),
     "objective": TXT(ex="Reduzir em 20% o desperdício de água no campus."),
+    "problem": TXT(ex="Vazamentos passam semanas sem ser percebidos.", maxLength=1000),
+    "methodology": TXT(ex="Protótipo dos sensores e piloto em um bloco.", maxLength=1000),
+    "target_audience": STR(ex="Alunos e equipe de manutenção", maxLength=200),
+    "location": STR(ex="Campus sede", maxLength=200),
+    "advisor_name": STR(ex="Carla Mendes", maxLength=150),
+    "advisor_email": STR("E-mail válido ou em branco.", ex="carla.mendes@catolica-to.edu.br", maxLength=254),
+    "reference_url": STR("Link http ou https, ou em branco.", ex="https://example.com/repositorio", maxLength=1000),
+    "accept_declaration": BOOL("Declaração do projeto (#418). Precisa ser true enquanto o projeto não tiver o registro.", True, default=False),
 }, ["title", "summary"], strict=True)
 SC["ProjectOptions"] = obj({"challenges": arr(ref("PublicChallenge"), description="Desafios ativos dos cursos dos integrantes ativos."),
                             "categories": arr(obj({"id": INT(ex=2), "name": STR(ex="Protótipos e Artefatos"), "description": nul(TXT(ex="Categoria A do Art. 2."))},
@@ -617,7 +698,7 @@ SC["DeliverableItem"] = obj({"id": INT(ex=301), "field_id": nul(INT(ex=31)), "ty
                              "file_url": nul(P("string", "Caminho autenticado de download (GET projectsDownloadDeliverableFile), nunca uma URL pública do armazenamento. Nulo para link.",
                                                "/api/deliverable-items/301/file", format="uri-reference")),
                              "file_name": nul(STR(ex="relatorio.pdf")), "size_bytes": nul(INT(ex=1048576, minimum=1, format="int64")),
-                             "content": nul({"oneOf": [ref("CanvasContent"), ref("SwotContent")],
+                             "content": nul({"oneOf": [ref("CanvasContent"), ref("LegacyCanvasContent"), ref("SwotContent")],
                                              "description": "Conteúdo preenchido no sistema (campo CANVAS ou SWOT). Nulo para link, arquivo e texto (P-47)."}),
                              "text": nul(TXT("Texto do campo TEXT (#399). Nulo nos demais tipos.", None))},
                             ["id", "field_id", "type", "link", "file_url", "file_name", "size_bytes", "content", "text"])
@@ -632,10 +713,12 @@ SC["StageDeliverable"] = obj({
     "official_version_id": nul(INT("Versão vigente no encerramento do prazo (nula enquanto aberto ou sem envio).", None)),
     "versions": arr(ref("DeliverableVersion"), description="Histórico completo, da mais recente para a mais antiga."),
 }, ["stage", "fields", "status", "team_ends_at", "official_version_id", "versions"])
-_CANVAS_BLOCKS = ["customer_segments", "value_propositions", "channels", "customer_relationships", "revenue_streams",
-                  "key_resources", "key_activities", "key_partnerships", "cost_structure"]
+_CANVAS_BLOCKS = ["value_propositions", "target_audience", "channels_relationships", "key_activities_resources", "key_partnerships", "costs_sustainability"]
 SC["CanvasContent"] = obj({b: STR(ex="Texto do bloco.", minLength=1, maxLength=5000) for b in _CANVAS_BLOCKS}, _CANVAS_BLOCKS, strict=True,
-                          desc="Business Model Canvas (campo CANVAS): um texto não vazio por bloco, de até 5000 caracteres, todos obrigatórios (P-47).")
+                          desc="Business Model Canvas (campo CANVAS), formato de envio: um texto não vazio por bloco, de até 5000 caracteres, os seis obrigatórios (P-47).")
+_LEGACY_CANVAS_BLOCKS = ["customer_segments", "value_propositions", "channels", "customer_relationships", "revenue_streams", "key_resources", "key_activities", "key_partnerships", "cost_structure"]
+SC["LegacyCanvasContent"] = obj({b: STR(ex="Texto do bloco.", minLength=1, maxLength=5000) for b in _LEGACY_CANVAS_BLOCKS}, _LEGACY_CANVAS_BLOCKS, strict=True,
+                                desc="Canvas de nove blocos das entregas enviadas antes da troca. Só leitura: envio novo com este formato é recusado.")
 _SWOT_QUADRANTS = ["strengths", "weaknesses", "opportunities", "threats"]
 SC["SwotContent"] = obj({q: arr(STR(ex="Texto do item.", minLength=1, maxLength=5000), minItems=1, maxItems=20) for q in _SWOT_QUADRANTS}, _SWOT_QUADRANTS, strict=True,
                         desc="Matriz SWOT (campo SWOT): de 1 a 20 textos não vazios por quadrante, de até 5000 caracteres cada (P-47).")
@@ -756,9 +839,12 @@ SC["FinalEvaluation"] = obj({"id": INT(ex=301), "status": ref("FinalEvaluationSt
                             ["id", "status", "comment", "answers", "finalized_at", "created_at", "updated_at"])
 SC["FinalEvaluationForm"] = obj({"project": ref("PublicProject"), "form": ref("FinalForm"), "evaluation": nul(ref("FinalEvaluation"))},
                                 ["project", "form", "evaluation"])
+SC["FinalFeedback"] = obj({"comment": TXT(ex="Projeto consistente e bem apresentado.", minLength=1), "finalized_at": DT(),
+                           "reviewer_name": nul(STR("Nome do avaliador externo: só para o ADMIN; sempre nulo para a equipe.", "Ana Ribeiro"))},
+                          ["comment", "finalized_at", "reviewer_name"], desc="Parecer final de um avaliador externo (RF43).")
 SC["FinalAnswerWrite"] = obj({"question_id": INT(ex=61), "value": nul(DEC("Obrigatório para SCORE (0..max_score).", "8.50")),
                               "text": nul(TXT("Obrigatório para CONCEPT e TEXT.", None))}, ["question_id"], strict=True)
-SC["FinalEvaluationWrite"] = obj({"status": STR(ex="EVALUATED", enum=["PENDING", "EVALUATED"]), "comment": nul(TXT(ex="Apresentação objetiva.")),
+SC["FinalEvaluationWrite"] = obj({"status": STR(ex="EVALUATED", enum=["PENDING", "EVALUATED"]), "comment": nul(TXT("Parecer final: obrigatório para EVALUATED; o rascunho pode ficar sem.", "Apresentação objetiva.")),
                                   "answers": arr(ref("FinalAnswerWrite"))}, ["status", "answers"], strict=True)
 
 # ---------------------------------------------------------------- results
@@ -805,6 +891,21 @@ SC["Notification"] = obj({"id": UUID(ex="c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f"),
                          ["id", "type", "title", "message", "link", "read_at", "created_at"])
 
 # ---------------------------------------------------------------- paginated
+SC["ProjectEvaluators"] = obj({
+    "project_id": INT(ex=40), "title": STR("Vazio quando a equipe ainda não deu título ao projeto.", "Monitoramento inteligente do consumo de água"),
+    "team": ref("TeamRef"), "course": ref("CourseSummary"),
+    "evaluators": arr(obj({"user_id": USER_ID(), "name": STR(ex="Maria Souza"),
+                           "available": BOOL("false com a conta ou o vínculo com o curso inativo.", True)},
+                          ["user_id", "name", "available"])),
+    "missing": INT("Vagas sem avaliador disponível.", 0, minimum=0),
+}, ["project_id", "title", "team", "course", "evaluators", "missing"], desc="Projeto e seus avaliadores atribuídos.")
+SC["EvaluatorAssignments"] = obj({
+    "needed": INT("Avaliadores por projeto: o maior min_evaluations das etapas pontuadas.", 2, minimum=0),
+    "projects": arr(ref("ProjectEvaluators")),
+    "teachers": arr(obj({"user_id": USER_ID(), "name": STR(ex="Maria Souza"), "project_count": INT("Projetos da lista atribuídos ao professor.", 3, minimum=0)},
+                        ["user_id", "name", "project_count"])),
+}, ["needed", "projects", "teachers"])
+SC["EvaluatorReplace"] = obj({"teacher_id": USER_ID("user_id do professor substituto.", 43)}, ["teacher_id"])
 PStudent = paginated("StudentAdmin"); PTeacher = paginated("TeacherAdmin"); PEval = paginated("ExternalEvaluatorAdmin")
 PPublicProject = paginated("PublicProject"); PTeamListing = paginated("TeamListing"); PAdminTeam = paginated("AdminTeamListItem")
 PInvitable = paginated("InvitableStudent"); PTeacherRow = paginated("TeacherProjectRow"); PFinalist = paginated("FinalistRow"); PLeader = paginated("LeadershipRequest")
@@ -900,16 +1001,37 @@ op("post", "/api/auth/students", "authCompleteStudentProfile", "auth", "Concluir
    authz="Somente o próprio usuário autenticado; o user_id vem do token, nunca do corpo.",
    body=ref("StudentProfileCreate"), ok=ref("StudentProfileCreated"), ok_code="201", ok_desc="Perfil criado.",
    rules=["O curso deve existir e estar ativo.", "registration_number é única.", "term deve estar entre 1 e course.term_count.",
+          "accepted_terms_version é obrigatória e precisa ser a atual (400 validation_error em accepted_terms_version); o aceite é gravado junto com o perfil (#418).",
           "Operação transacional; não retorna senha nem tokens do provedor."],
    conflicts=[("student_profile_exists", "O perfil de aluno já foi configurado."), ("registration_number_taken", "Matrícula já cadastrada.")],
    pend=["P-02"])
+SC["MyProfile"] = obj({"name": STR(ex="Maria Souza"), "email": EMAIL(), "registration_number": STR(ex="20261234"),
+                       "course": ref("CourseSummary"), "term": INT(ex=3, minimum=1),
+                       "about": TXT("Apresentação do aluno, até 500 caracteres; vazio é \"\". Nunca sai em rota pública, na busca de equipes nem na de alunos para convidar.", "Gosto de dados e de trabalho de campo.", maxLength=500)},
+                      ["name", "email", "registration_number", "course", "term", "about"])
+SC["MyProfileUpdate"] = obj({"about": TXT("Texto aparado; só espaços ou quebras de linha viram vazio.", "Gosto de dados e de trabalho de campo.", maxLength=500)},
+                            ["about"], strict=True, desc="Só about é aceito; qualquer outro campo é 400.")
+op("get", "/api/me/profile", "authGetMyProfile", "auth", "Consultar o meu perfil de aluno", ["RF19"], ["STUDENT"],
+   "Dados do aluno autenticado: nome, e-mail, matrícula, curso, período e apresentação.", ok=ref("MyProfile"))
+op("patch", "/api/me/profile", "authUpdateMyProfile", "auth", "Editar a minha apresentação", ["RF19"], ["STUDENT"],
+   "Grava o texto de apresentação do aluno autenticado, a qualquer momento.", body=ref("MyProfileUpdate"), ok=ref("MyProfile"),
+   rules=["Só about muda; nome, e-mail, matrícula, curso e período são somente leitura.",
+          "O texto é aparado; só espaços ou quebras de linha viram vazio. Mais de 500 caracteres ou valor que não seja texto: 400 validation_error.",
+          "A liderança das equipes que o aluno pedir para entrar, os colegas de equipe, professores do curso do desafio e a administração leem este texto."])
 op("post", "/api/auth/teachers", "authCompleteTeacherProfile", "auth", "Configurar perfil do professor",
    ["RF36.1"], ["TEACHER"], "Cria o perfil de professor (teacher) e os vínculos teacher_course com os cursos informados.",
    authz="Somente o próprio usuário autenticado.",
    body=ref("TeacherProfileCreate"), ok=ref("TeacherProfileCreated"), ok_code="201", ok_desc="Perfil criado.",
    rules=["Todos os cursos devem existir e estar ativos (400 registration_rejected); não há vínculos duplicados.", "Operação transacional.",
+          "accepted_terms_version é obrigatória e precisa ser a atual (400 validation_error em accepted_terms_version); o aceite é gravado junto com o perfil (#418).",
           "A escolha é única, no primeiro acesso: os vínculos já nascem ativos e concedem o escopo de avaliação. Depois disso, só o ADMIN altera os cursos (P-04, #68)."],
    conflicts=[("teacher_profile_exists", "O perfil de professor já foi configurado.")], pend=["P-02"])
+op("post", "/api/auth/terms-acceptance", "authAcceptTerms", "auth", "Aceitar os Termos de uso e a Política de privacidade",
+   ["RF19", "RF36.1"], ["STUDENT", "TEACHER"], "Grava o aceite da versão atual para quem já tem perfil e está com terms_pending verdadeiro (#418). No primeiro acesso, o aceite vai no próprio cadastro.",
+   authz="Somente o próprio usuário autenticado, com perfil de aluno ou de professor.",
+   body=ref("TermsAcceptanceCreate"), ok_code="204", ok_desc="Aceite registrado.",
+   rules=["A versão precisa ser a atual (400 validation_error em accepted_terms_version): recarregue a página.",
+          "Repetir o aceite responde 204 e não cria outro registro."])
 
 # ---------- accounts
 op("get", "/api/admin/email-domains", "accountsListEmailDomains", "accounts", "Listar domínios institucionais",
@@ -938,7 +1060,8 @@ for kind, plural, sch, upd, ptype, rfname, extra_rules in [
     ("aluno", "students", "StudentAdmin", "StudentAdminUpdate", PStudent, "RF53 — Atualizar cadastro de aluno",
      ["registration_number continua única.", "term entre 1 e term_count do curso informado ou atual.", "Preserva vínculos com equipes, projetos, entregas e avaliações.", "Não troca o curso de aluno em equipe ativa de edição não encerrada (400 em details.course_id, #322); o Django admin continua permitindo, para corrigir cadastro errado."]),
     ("professor", "teachers", "TeacherAdmin", "TeacherAdminUpdate", PTeacher, "RF54 — Atualizar cadastro de professor",
-     ["Cursos devem existir; o mesmo course_id repetido na lista responde 400 validation_error.", "Inativar um vínculo (active=false) remove o escopo de avaliação naquele curso, preservando o histórico."]),
+     ["Cursos devem existir; o mesmo course_id repetido na lista responde 400 validation_error.", "Inativar um vínculo (active=false) remove o escopo de avaliação naquele curso, preservando o histórico, e tira a marca de coordenador.",
+      "No máximo um coordenador por curso: marcar is_coordinator=true tira a marca de quem a tinha; omitido mantém; true com active=false responde 400 validation_error em courses."]),
     ("avaliador externo", "external-evaluators", "ExternalEvaluatorAdmin", "ExternalEvaluatorAdminUpdate", PEval, "RF55 — Atualizar cadastro de avaliador externo",
      ["Preserva avaliações já realizadas.", "Não existe exclusão física de avaliador; usa-se a desativação."]),
 ]:
@@ -1075,6 +1198,16 @@ op("patch", "/api/admin/criteria/{criterion_id}", "editionsUpdateCriterion", "ed
 op("delete", "/api/admin/criteria/{criterion_id}", "editionsDeleteCriterion", "editions", "Excluir critério sem vínculo com etapa", ["RF06"], ["ADMIN"],
    "Exclui critério não vinculado a nenhuma etapa.", params=["CriterionId"], ok_code="204", ok_desc="Critério excluído.", errs=["404"],
    conflicts=[("criterion_linked_to_stage", "O critério está vinculado a uma etapa."), CLOSED])
+op("get", "/api/admin/editions/{edition_id}/tiebreak", "editionsGetTiebreak", "editions", "Consultar o desempate", ["RF06", "RF15"], ["ADMIN"],
+   "Critérios da edição com a ordem de desempate e o histórico das mudanças.", params=["EditionId"], ok=ref("Tiebreak"), errs=["404"])
+op("put", "/api/admin/editions/{edition_id}/tiebreak", "editionsSetTiebreak", "editions", "Definir o desempate", ["RF06", "RF15"], ["ADMIN"],
+   "Substitui a ordem inteira do desempate.", params=["EditionId"], body=ref("TiebreakWrite"), ok=ref("TiebreakResult"), errs=["404"],
+   rules=["Vale com a edição publicada e com avaliações existentes, até a homologação do resultado.",
+          "Critério fora da lista fica sem ordem. Id repetido ou de outra edição: 400 validation_error em criterion_ids.",
+          "Ranking já calculado (e o pódio, se calculado) é refeito; os finalistas escolhidos não mudam.",
+          "Cada mudança grava quem, quando, a ordem anterior e a nova; salvar a mesma ordem não grava nada.",
+          "O regulamento (Art. 24) define o Critério 1 e depois o Critério 4."],
+   conflicts=[("results_already_approved", "O resultado da edição já foi homologado."), CLOSED])
 op("get", "/api/admin/editions/{edition_id}/stages", "editionsListStages", "editions", "Listar etapas da edição", ["RF07"], ["ADMIN"],
    "Lista o cronograma com campos de entrega.", params=["EditionId"], ok=arr(ref("Stage")), errs=["404"])
 op("post", "/api/admin/editions/{edition_id}/stages", "editionsCreateStage", "editions", "Cadastrar etapa", ["RF07"], ["ADMIN"],
@@ -1090,6 +1223,12 @@ op("patch", "/api/admin/stages/{stage_id}", "editionsUpdateStage", "editions", "
    "Atualiza a etapa e, opcionalmente, substitui seus campos de entrega.", params=["StageId"], body=ref("StageUpdate"), ok=ref("Stage"), errs=["404"],
    rules=["Mesmas validações do cadastro.", "Congelada após a publicação; o prazo é adiado por POST /api/admin/stages/{stage_id}/deadline-extensions e a prorrogação individual é escopo do RF14 (P-21)."],
    conflicts=[("stage_position_taken", "Já existe etapa nesta posição."), FROZEN, CLOSED], pend=["P-21"])
+op("put", "/api/admin/stages/{stage_id}/videos", "editionsSetStageVideos", "editions", "Definir os vídeos de orientação da etapa", ["RF07"], ["ADMIN"],
+   "Substitui a lista de vídeos de orientação que o aluno vê na etapa.", params=["StageId"], body=ref("StageVideosUpdate"), ok=ref("Stage"), errs=["404"],
+   rules=["Vale em edição em configuração ou publicada; encerrada recusa (409 edition_closed).",
+          "Até 10 vídeos; título obrigatório (150) e link http ou https (500).",
+          "A lista enviada substitui a anterior; [] remove todos. O PATCH da etapa não altera nem aceita videos."],
+   conflicts=[CLOSED])
 op("get", "/api/admin/stages/{stage_id}/deadline-extensions", "editionsListStageDeadlineExtensions", "editions", "Histórico de adiamentos da etapa", ["RF14", "RF16"], ["ADMIN"],
    "Lista os adiamentos de prazo da etapa, do mais antigo para o mais novo.",
    params=["StageId"], ok=arr(ref("StageDeadlineExtension")), errs=["404"],
@@ -1147,7 +1286,8 @@ op("get", "/api/public/projects", "publicListProjects", "public", "Vitrine e ace
    rules=["Exclui equipes desclassificadas.", "Nunca retorna entregas, notas, feedbacks ou observações.",
           "Para edições encerradas, retorna apenas projetos considerados públicos (P-28)."], pend=["P-28"])
 op("get", "/api/public/projects/{project_id}", "publicGetProject", "public", "Detalhe público do projeto", ["RF34", "RF45"], [],
-   "Retorna a identidade pública de um projeto.", public=True, params=["ProjectId"], ok=ref("PublicProject"), errs=["404"],
+   "Retorna a identidade pública de um projeto e os dados descritivos dele. O e-mail da orientação nunca sai.",
+   public=True, params=["ProjectId"], ok=ref("PublicProjectDetail"), errs=["404"],
    rules=["Projeto de equipe desclassificada retorna 404."])
 op("get", "/api/public/editions/{edition_id}/regulation/{token}", "publicDownloadRegulation", "public", "Baixar o edital da edição", ["RF09"], [],
    "Devolve o PDF do edital publicado. É o endereço do regulation_url da edição.", public=True, params=["EditionId", "RegulationToken"],
@@ -1188,11 +1328,12 @@ op("get", "/api/teams", "teamsListAvailable", "teams", "Consultar equipes com va
 op("get", "/api/teams/{team_id}", "teamsGet", "teams", "Consultar equipe", ["RF13", "RF20"], ["STUDENT", "TEACHER", "ADMIN"],
    "Retorna a equipe com integrantes ativos e situação.", params=["TeamId"], ok=ref("Team"), errs=["404"],
    authz="STUDENT: integrante ativo. TEACHER: vínculo ativo com o curso do desafio do projeto da equipe. ADMIN: qualquer equipe. Sem acesso retorna 404.")
-op("patch", "/api/teams/{team_id}", "teamsUpdate", "teams", "Editar o nome da equipe", ["RF21"], ["STUDENT"],
-   "Altera o nome da equipe durante a formação (Art. 15 § 1º: até o prazo, só o líder atualiza a inscrição).",
+op("patch", "/api/teams/{team_id}", "teamsUpdate", "teams", "Editar o nome e os cursos procurados da equipe", ["RF21"], ["STUDENT"],
+   "Altera o nome e os cursos procurados da equipe durante a formação (Art. 15 § 1º: até o prazo, só o líder atualiza a inscrição).",
    params=["TeamId"], body=ref("TeamUpdate"), ok=ref("Team"), errs=["404"], authz=LEADER + " Erro 403: not_team_leader.",
    rules=["Somente durante o prazo da etapa FORMATION.", "Nome único na edição (equipe desfeita libera o nome); de 1 a 150 caracteres, sem espaços nas pontas.",
-          "Equipe desclassificada não edita."],
+          "Equipe desclassificada não edita.",
+          "wanted_course_ids: omitido mantém os cursos; [] limpa; id repetido conta uma vez; id inexistente é 400 validation_error em wanted_course_ids. Só informativo: não bloqueia pedido de outro curso."],
    conflicts=[FORM_CLOSED, ("team_name_taken", "Já existe equipe com este nome na edição."), ("team_disqualified", "A equipe está desclassificada.")])
 op("post", "/api/teams/{team_id}/invitations", "teamsCreateInvitation", "teams", "Enviar convite", ["RF22"], ["STUDENT"],
    "Convida um aluno (por identificador ou e-mail institucional).", params=["TeamId"], body=ref("InvitationCreate"),
@@ -1258,7 +1399,8 @@ op("post", "/api/teams/{team_id}/leadership-requests", "teamsCreateLeadershipReq
    body=ref("LeadershipRequestCreate"), ok=ref("LeadershipRequest"), ok_code="201", ok_desc="Solicitação registrada.", errs=["404"],
    authz="Integrante ativo da equipe.",
    rules=["Somente quando a equipe não possui LEADER ativo.", "No máximo uma solicitação PENDING por equipe.", "Permitida após a formação se a equipe estiver ativa.",
-          "A equipe precisa ter desafio escolhido: quem decide é professor do curso do desafio (409 challenge_not_selected, #285)."],
+          "A equipe precisa ter desafio escolhido: quem decide é professor do curso do desafio (409 challenge_not_selected, #285).",
+          "Notifica quem pode decidir: o coordenador do curso do desafio ou, sem coordenador ativo, os professores do curso."],
    conflicts=[("team_has_leader", "A equipe já possui líder ativo."), ("leadership_request_pending_exists", "Já existe solicitação pendente."),
               ("challenge_not_selected", "A equipe precisa possuir um desafio selecionado para solicitar liderança."), CLOSED],
    pend=["P-24"])
@@ -1271,7 +1413,7 @@ op("get", "/api/teacher/leadership-requests", "teamsListTeacherLeadershipRequest
 op("post", "/api/leadership-requests/{leadership_request_id}/decide", "teamsDecideLeadershipRequest", "teams", "Aprovar ou recusar solicitação de liderança",
    ["RF28", "RF40"], ["TEACHER"], "Registra a decisão do professor; na aprovação o solicitante vira LEADER.",
    params=["LeadershipRequestId"], body=ref("LeadershipDecision"), ok=ref("LeadershipRequest"), errs=["404"],
-   authz="Professor com vínculo ativo no curso do desafio do projeto da equipe.",
+   authz="Professor com vínculo ativo no curso do desafio do projeto da equipe. Havendo coordenador ativo (vínculo e conta) no curso, só ele (403 not_course_coordinator).",
    rules=["Registra professor, data e hora.", "Recusa mantém a equipe sem líder; nova solicitação pode ser feita depois.", "Notifica o solicitante (TEAM)."],
    conflicts=[("leadership_request_not_pending", "A solicitação não está pendente."), ("team_has_leader", "A equipe já possui líder ativo.")],
    pend=["P-24"])
@@ -1317,13 +1459,24 @@ op("put", "/api/teams/{team_id}/project/category", "projectsSelectCategory", "pr
           "Pode trocar de categoria até o fim da formação; não é possível limpá-la."],
    conflicts=[FORM_CLOSED, ("project_not_found", "A equipe ainda não tem projeto. Escolha o desafio primeiro.")])
 op("put", "/api/teams/{team_id}/project/details", "projectsSaveProjectDetails", "projects", "Cadastrar ou atualizar os dados do projeto", ["RF30"], ["STUDENT"],
-   "Grava título, resumo e objetivo do projeto; serve para cadastrar e para atualizar. Exige desafio já escolhido.",
+   "Grava título, resumo, objetivo e os dados descritivos do projeto; serve para cadastrar e para atualizar. Exige desafio já escolhido.",
    params=["TeamId"], body=ref("ProjectDetailsWrite"), ok=ref("Project"), errs=["404"], authz=LEADER + " Erro 403: not_team_leader.",
-   rules=["Somente durante a formação; depois os dados ficam congelados (409 formation_closed).",
+   rules=["Com a formação aberta e, depois dela, até o último prazo de entrega da equipe (com prorrogação), só em edição publicada; antes da formação ou depois desse prazo: 409 project_editing_closed. Desafio e categoria seguem presos à formação.",
+          "Equipe desclassificada não edita (409 team_disqualified).",
           "O desafio deve ter sido escolhido antes (409 challenge_not_selected).",
-          "Título único na edição, ignorando maiúsculas/minúsculas e espaços extras."],
-   conflicts=[FORM_CLOSED, ("challenge_not_selected", "Escolha o desafio antes de cadastrar os dados do projeto."),
+          "Título único na edição, ignorando maiúsculas/minúsculas e espaços extras.",
+          "Campo opcional omitido fica em branco.",
+          "Enquanto declaration_accepted_at for nulo, exige accept_declaration=true (400 validation_error em accept_declaration, sem gravar nada); grava data, hora e quem marcou.",
+          "Com a declaração registrada, accept_declaration é ignorado e o registro não muda, mesmo com outra liderança."],
+   conflicts=[("project_editing_closed", "O prazo para editar o projeto está encerrado."), ("team_disqualified", "A equipe está desclassificada."),
+              ("challenge_not_selected", "Escolha o desafio antes de cadastrar os dados do projeto."),
               ("project_title_taken", "Já existe projeto com título equivalente nesta edição.")])
+op("get", "/api/projects/{project_id}/revisions", "projectsListRevisions", "projects", "Histórico de alterações do projeto", ["RF30"],
+   ["STUDENT", "TEACHER", "ADMIN"], "Lista as alterações dos textos do projeto, a mais recente primeiro, sem paginação.",
+   params=["ProjectId"], ok=arr(ref("ProjectRevision")), errs=["404"],
+   authz="STUDENT: integrante ativo da equipe. TEACHER: vínculo ativo com o curso do desafio. ADMIN: qualquer. Erro 403: project_access_denied.",
+   rules=["Cada salvamento que muda algum texto gera um registro; o primeiro cadastro e salvar sem mudança (ou só com espaços nas pontas) não geram.",
+          "As alterações não são editadas, apagadas nem aparecem em rota pública."])
 op("get", "/api/projects/{project_id}/deliverables", "projectsListDeliverables", "projects", "Consultar entregas do projeto por etapa", ["RF31", "RF38"],
    ["STUDENT", "TEACHER", "ADMIN"], "Retorna, por etapa com campos de entrega, os campos exigidos, o status e o histórico de versões.",
    params=["ProjectId"], ok=arr(ref("StageDeliverable")), errs=["404"],
@@ -1339,7 +1492,7 @@ op("post", "/api/projects/{project_id}/stages/{stage_id}/versions", "projectsSub
    rules=["Somente dentro do prazo da etapa, incluindo a prorrogação da equipe (409 stage_deadline_closed); antes do início, 409 stage_not_open.",
           "Todos os campos obrigatórios (LINK, FILE, CANVAS, SWOT e TEXT) respondidos, sem repetir, cada item com o tipo do seu campo (400 validation_error).",
           "Texto (campo TEXT, #399): não vazio e de até 5000 caracteres (400 validation_error).",
-          "Canvas: um texto não vazio, de até 5000 caracteres, nos nove blocos. SWOT: de 1 a 20 textos não vazios, de até 5000 caracteres, em cada quadrante. Chave desconhecida ou bloco vazio é 400 validation_error (P-47).",
+          "Canvas: um texto não vazio, de até 5000 caracteres, nos seis blocos (o formato antigo, de nove, é recusado). SWOT: de 1 a 20 textos não vazios, de até 5000 caracteres, em cada quadrante. Chave desconhecida ou bloco vazio é 400 validation_error (P-47).",
           "Arquivo: extensão permitida pelos formatos do campo (400 file_format_not_allowed), até o tamanho máximo do campo e do servidor (400 file_too_large), não vazio e com conteúdo que combine com a extensão. Executáveis e scripts nunca entram.",
           "JSON aceita links, canvas, SWOT e texto. Arquivos exigem multipart/form-data: `items` em string JSON, com `file_index` apontando para `files[]`; arquivo sobrando ou índice inexistente é 400.",
           "Os arquivos ficam em armazenamento privado, sem URL pública; o download é por GET /api/deliverable-items/{item_id}/file.",
@@ -1381,19 +1534,21 @@ op("post", "/api/admin/teams/{team_id}/deadline-extensions", "projectsCreateDead
 op("get", "/api/teacher/projects", "evaluationsListTeacherProjects", "evaluations", "Painel de acompanhamento do curso", ["RF37"], ["TEACHER"],
    "Lista os projetos dos cursos com vínculo ativo do professor, com status das entregas e das avaliações.",
    params=["CourseFilter", "StageFilter", "PendingOnly"] + PAGE, ok=PTeacherRow,
-   authz="Somente projetos cujo desafio pertence a curso com vínculo ativo do professor. Não há atribuição individual de projetos.",
-   rules=["Uma linha por projeto e etapa pontuada de entrega, só de edição publicada.",
+   authz="Somente os projetos atribuídos ao professor no sorteio, cujo desafio pertence a curso com vínculo ativo dele.",
+   rules=["Antes do sorteio, que acontece depois do fim da formação, a lista vem vazia.",
+          "Uma linha por projeto e etapa pontuada de entrega, só de edição publicada.",
           "deliverable_status é derivado (P-27): versão no prazo da equipe = SUBMITTED; sem versão e prazo aberto = NOT_SUBMITTED; sem versão e prazo encerrado = NOT_DELIVERED.",
           "pending_only devolve só entregas SUBMITTED, de equipe ativa, que o professor autenticado ainda não finalizou.",
           "team_status informa a situação da equipe; desclassificada ou desfeita continua na lista completa, mas não pode ser avaliada."],
    pend=["P-27"])
 op("get", "/api/projects/{project_id}/stages/{stage_id}/evaluation", "evaluationsGetMyEvaluation", "evaluations", "Formulário e avaliação do professor",
    ["RF38"], ["TEACHER"], "Retorna critérios e pontuações máximas da etapa e a avaliação do professor autenticado, se existir.",
-   params=["ProjectId", "StageId"], ok=ref("EvaluationForm"), errs=["404"], authz="Vínculo ativo com o curso do desafio do projeto.",
-   rules=["Etapa sem avaliação do professor (não pontuada ou que não é SUBMISSION) responde 404: não há formulário."])
+   params=["ProjectId", "StageId"], ok=ref("EvaluationForm"), errs=["404"], authz="Vínculo ativo com o curso do desafio e atribuição ativa no projeto.",
+   rules=["Professor sem vínculo com o curso volta 403 teacher_not_in_course; do curso, mas não sorteado para o projeto, 403 teacher_not_assigned.",
+          "Etapa sem avaliação do professor (não pontuada ou que não é SUBMISSION) responde 404: não há formulário."])
 op("put", "/api/projects/{project_id}/stages/{stage_id}/evaluation", "evaluationsSaveMyEvaluation", "evaluations", "Salvar avaliação da entrega",
    ["RF38"], ["TEACHER"], "Cria ou atualiza a avaliação do professor autenticado (uma por professor, projeto e etapa).",
-   params=["ProjectId", "StageId"], body=ref("EvaluationWrite"), ok=ref("Evaluation"), errs=["404"], authz="Vínculo ativo com o curso do desafio do projeto.",
+   params=["ProjectId", "StageId"], body=ref("EvaluationWrite"), ok=ref("Evaluation"), errs=["404"], authz="Vínculo ativo com o curso do desafio e atribuição ativa no projeto.",
    rules=["Somente etapas pontuadas do tipo SUBMISSION.", "0 ≤ points ≤ max_score do critério (400 points_out_of_range).",
           "Só avalia projeto com entrega válida: versão enviada até o prazo da equipe, com a prorrogação se houver.",
           "Só avalia projeto de equipe ativa: desclassificada ou desfeita é recusada (#304).",
@@ -1403,7 +1558,7 @@ op("put", "/api/projects/{project_id}/stages/{stage_id}/evaluation", "evaluation
           "Ao finalizar, recalcula stage_score (média simples; DEFINITIVE quando evaluation_count ≥ min_evaluations). A retificação do admin (RF14) também recalcula.",
           "Quando a nota da etapa passa a DEFINITIVE, notifica os integrantes ativos (EVALUATION), uma vez por etapa (#399).",
           "Respeita o prazo de avaliação (P-19).",
-          "Violações de regra (avaliação finalizada, prazo, entrega inválida, equipe não ativa, critério repetido) voltam como 400 validation_error; professor sem vínculo com o curso volta 403 teacher_not_in_course."],
+          "Violações de regra (avaliação finalizada, prazo, entrega inválida, equipe não ativa, critério repetido) voltam como 400 validation_error; professor sem vínculo com o curso volta 403 teacher_not_in_course e o não sorteado para o projeto, 403 teacher_not_assigned."],
    conflicts=[CLOSED],
    pend=["P-19", "P-21", "P-33"])
 op("get", "/api/admin/projects/{project_id}/evaluations", "evaluationsListProjectEvaluations", "evaluations", "Avaliações finalizadas do projeto",
@@ -1432,6 +1587,13 @@ op("get", "/api/projects/{project_id}/scores", "evaluationsGetProjectScores", "e
    rules=["Nota = média aritmética das avaliações finalizadas.", "Abaixo de min_evaluations, status PENDING; valor, média por critério e feedbacks ficam ocultos.",
           "Sem entrega no prazo da equipe (com a prorrogação), nota zero: status ZERO_NO_SUBMISSION, value 0.00 e deliverable_status NOT_DELIVERED. Um job (apply_zero_scores) grava o zero (RN-ADM-24, P-27).", "Avaliações finais de avaliadores externos não aparecem."],
    pend=["P-27", "P-33", "P-44"])
+op("get", "/api/projects/{project_id}/final-feedback", "evaluationsListFinalFeedback", "evaluations", "Pareceres finais do projeto", ["RF32", "RF43"],
+   ["STUDENT", "ADMIN"], "Pareceres das avaliações finais já finalizadas, da mais antiga para a mais nova.",
+   params=["ProjectId"], ok=arr(ref("FinalFeedback")), errs=["404"],
+   authz="STUDENT: integrante ativo da equipe. ADMIN: qualquer.",
+   rules=["A equipe recebe a lista vazia até o resultado ser homologado; depois, os pareceres com reviewer_name nulo.",
+          "O ADMIN lê a qualquer momento depois de finalizada, com o nome do avaliador.",
+          "Rascunho e avaliação antiga sem parecer não aparecem. Nunca é público."])
 op("get", "/api/evaluator/finalists", "evaluationsListFinalists", "evaluations", "Painel de projetos finalistas", ["RF42"], ["EXTERNAL_REVIEWER"],
    "Lista os projetos finalistas dentro da abrangência do avaliador, com sua situação de avaliação.",
    params=["CourseFilter", "CategoryFilter"] + PAGE, ok=PFinalist,
@@ -1446,7 +1608,7 @@ op("put", "/api/evaluator/finalists/{project_id}/final-evaluation", "evaluations
    ["RF43"], ["EXTERNAL_REVIEWER"], "Cria ou atualiza a avaliação final do avaliador autenticado (uma por avaliador e projeto).",
    params=["ProjectId"], body=ref("FinalEvaluationWrite"), ok=ref("FinalEvaluation"), errs=["404"],
    authz="Projeto finalista dentro da abrangência do avaliador.",
-   rules=["SCORE exige value entre 0 e max_score; CONCEPT e TEXT exigem text.", "EVALUATED exige resposta para todas as perguntas e torna a avaliação imutável.",
+   rules=["SCORE exige value entre 0 e max_score; CONCEPT e TEXT exigem text.", "EVALUATED exige resposta para todas as perguntas e o parecer (comment) preenchido, e torna a avaliação imutável.",
           "Notas alimentam apenas a premiação; não alteram a nota acadêmica."],
    conflicts=[("final_form_not_published", "O formulário da etapa final ainda não foi publicado."), ("final_evaluation_already_finalized", "A avaliação final já foi finalizada."), CLOSED], pend=["P-30"])
 
@@ -1517,6 +1679,27 @@ op("patch", "/api/admin/support/tickets/{ticket_id}", "supportAdminUpdateTicket"
           "responded_at recebe o momento do envio quando support_response muda para outro texto não vazio; volta a nulo quando a resposta é apagada; reenviar a mesma resposta não muda a data (#399)."],
    conflicts=[("invalid_status_transition", "Transição de status não permitida.")], pend=["P-06", "P-07", "P-08", "P-10", "P-12"])
 
+op("get", "/api/admin/editions/{edition_id}/evaluator-assignments", "evaluationsListEvaluatorAssignments", "evaluations", "Avaliadores dos projetos da edição",
+   ["RF37"], ["ADMIN"], "Lista os projetos com seus avaliadores sorteados e a carga de cada professor.",
+   params=["EditionId"], ok=ref("EvaluatorAssignments"), errs=["404"],
+   rules=["Entram os projetos de equipe ativa, com desafio, com a formação encerrada para a equipe ou já com avaliador; edição em configuração devolve projects vazio.",
+          "teachers traz os professores disponíveis nos cursos dos desafios ativos e quem já tem projeto; sem paginação.",
+          "Edição encerrada também é listada (só leitura); a troca e o sorteio continuam recusados."])
+op("post", "/api/admin/projects/{project_id}/evaluators/{user_id}/replace", "evaluationsReplaceEvaluator", "evaluations", "Trocar um avaliador do projeto",
+   ["RF37"], ["ADMIN"], "Encerra a atribuição do professor user_id e atribui o substituto.",
+   params=["ProjectId", "UserId"], body=ref("EvaluatorReplace"), ok=ref("ProjectEvaluators"), errs=["404"],
+   rules=["O substituto precisa ser professor disponível do curso do desafio e ainda não atribuído ao projeto (400 em teacher_id).",
+          "Professor user_id sem atribuição ativa no projeto: 404.",
+          "Projeto sem desafio, de equipe inativa ou de edição não publicada: 400 em project.",
+          "Quem sai deixa de ver e avaliar o projeto, mesmo com rascunho; as avaliações finalizadas continuam na nota."],
+   conflicts=[CLOSED])
+op("post", "/api/admin/projects/{project_id}/evaluators/draw", "evaluationsDrawProjectEvaluators", "evaluations", "Sortear as vagas de um projeto",
+   ["RF37"], ["ADMIN"], "Encerra as atribuições indisponíveis e sorteia professores para as vagas do projeto. Sem corpo.",
+   params=["ProjectId"], ok=ref("ProjectEvaluators"), errs=["400", "404"],
+   rules=["Escolhe quem tem menos projetos na edição; empate é sorteado. Quem já avaliou o projeto e nunca foi atribuído entra antes.",
+          "Sem professor disponível suficiente: 200 com missing maior que zero.",
+          "Projeto sem desafio, de equipe inativa, de edição não publicada ou ainda em formação: 400 em project."],
+   conflicts=[CLOSED])
 # ---------- notifications
 op("get", "/api/notifications", "notificationsList", "notifications", "Listar minhas notificações", ["RF22", "RF23", "RF24", "RF25", "RF27", "RF28"], ALL,
    "Lista as notificações do painel do usuário autenticado, das mais recentes para as mais antigas.", params=["UnreadOnly"] + PAGE, ok=PNotif,

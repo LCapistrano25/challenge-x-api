@@ -4,6 +4,7 @@ from django.db import IntegrityError, transaction
 
 from apps.accounts.enums import UserRole
 from apps.accounts.models import Student, TeacherCourse, User
+from apps.accounts.selectors import get_course_coordinator
 from apps.core.exceptions import AppError
 from apps.editions.rules import ensure_edition_not_closed
 from apps.notifications.models import NotificationType
@@ -134,14 +135,22 @@ def request_leadership(
             "Não foi possível registrar a solicitação."
         ) from error
 
-    teachers = TeacherCourse.objects.filter(
-        course_id=project.challenge.course_id,
-        active=True,
-    ).select_related("teacher__user")
+    # Só é avisado quem pode decidir: o coordenador ou, sem ele, o curso todo.
+    course_id = project.challenge.course_id
+    coordinator = get_course_coordinator(course_id)
+    if coordinator is not None:
+        deciders = [coordinator]
+        forwarded_to = "ao coordenador do curso"
+    else:
+        links = TeacherCourse.objects.filter(
+            course_id=course_id, active=True
+        ).select_related("teacher__user")
+        deciders = [link.teacher for link in links]
+        forwarded_to = "aos professores"
 
-    for teacher_course in teachers:
+    for teacher in deciders:
         create_notification(
-            user=teacher_course.teacher.user,
+            user=teacher.user,
             notification_type=NotificationType.TEAM,
             title="Nova solicitação de liderança",
             message=(
@@ -156,7 +165,7 @@ def request_leadership(
         title="Solicitação de liderança enviada",
         message=(
             f"Sua solicitação de liderança para a equipe {team.name} "
-            "foi encaminhada aos professores."
+            f"foi encaminhada {forwarded_to}."
         ),
         link=f"/equipes/{team.id}",
     )

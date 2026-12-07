@@ -18,13 +18,18 @@ class MicrosoftLoginSerializer(serializers.Serializer):
     code = serializers.CharField()
 
 
-class StudentProfileSerializer(serializers.Serializer):
+class TermsAcceptanceSerializer(serializers.Serializer):
+    # A versão atual é conferida em rules.py, chamada pelo caso de uso.
+    accepted_terms_version = serializers.CharField(max_length=20)
+
+
+class StudentProfileSerializer(TermsAcceptanceSerializer):
     registration_number = serializers.CharField(max_length=30)
     course_id = serializers.IntegerField()
     term = serializers.IntegerField(min_value=1)
 
 
-class TeacherProfileSerializer(serializers.Serializer):
+class TeacherProfileSerializer(TermsAcceptanceSerializer):
     course_ids = serializers.ListField(
         child=serializers.IntegerField(), allow_empty=False
     )
@@ -101,6 +106,8 @@ class StudentAdminUpdateSerializer(StrictAtLeastOneFieldSerializer):
 class TeacherCourseLinkWriteSerializer(serializers.Serializer):
     course_id = serializers.IntegerField()
     active = serializers.BooleanField()
+    # Omitido mantém a marca atual.
+    is_coordinator = serializers.BooleanField(required=False)
 
 
 class TeacherAdminUpdateSerializer(StrictAtLeastOneFieldSerializer):
@@ -111,6 +118,8 @@ class TeacherAdminUpdateSerializer(StrictAtLeastOneFieldSerializer):
         ids = [link["course_id"] for link in value]
         if len(set(ids)) != len(ids):
             raise serializers.ValidationError("Curso repetido.")
+        if any(link.get("is_coordinator") and not link["active"] for link in value):
+            raise serializers.ValidationError("Coordenador só em vínculo ativo.")
         return value
 
 
@@ -133,3 +142,28 @@ class EmailDomainUpdateSerializer(AtLeastOneFieldSerializer):
 
 class UserStatusUpdateSerializer(serializers.Serializer):
     active = serializers.BooleanField()
+
+
+class StrictTextField(serializers.CharField):
+    """Texto de verdade: número, lista e nulo dão 400 em vez de virar texto."""
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
+class MyProfileUpdateSerializer(StrictAtLeastOneFieldSerializer):
+    about = StrictTextField(max_length=500, allow_blank=True)
+
+
+class MyProfileSerializer(serializers.Serializer):
+    name = serializers.CharField(source="user.name")
+    email = serializers.EmailField(source="user.email")
+    registration_number = serializers.CharField()
+    course = serializers.SerializerMethodField()
+    term = serializers.IntegerField()
+    about = serializers.CharField()
+
+    def get_course(self, student):
+        return {"id": student.course_id, "name": student.course.name}

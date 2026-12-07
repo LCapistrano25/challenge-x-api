@@ -70,6 +70,15 @@ from apps.teams.use_cases.transfer_leadership import transfer_leadership
 from config.authentication import SessionAuthenticationWith401
 from config.pagination import DefaultPagination
 
+# O pedido mostra o resumo do projeto da equipe e a apresentação do aluno.
+JOIN_REQUEST_RELATED = (
+    "team__project__challenge__course",
+    "team__project__challenge__sdg",
+    "team__project__category",
+    "student__user",
+    "student__course",
+)
+
 
 class StudentDashboardView(APIView):
     permission_classes = [IsAuthenticated, IsStudent]
@@ -114,7 +123,13 @@ class TeamCreateView(GenericAPIView):
                 status=TeamStatus.ACTIVE,
                 edition__status=EditionStatus.PUBLISHED,
             )
-            .select_related("edition")
+            .select_related(
+                "edition",
+                "project__challenge__course",
+                "project__challenge__sdg",
+                "project__category",
+            )
+            .prefetch_related("wanted_courses")
             .annotate(
                 active_members_count=Count(
                     "members",
@@ -222,7 +237,7 @@ class TeamInvitationView(APIView):
 
         invitations = Invitation.objects.filter(
             team_id=team_id,
-        ).select_related("team", "student__user")
+        ).select_related(*JOIN_REQUEST_RELATED)
 
         invitation_status = filter_serializer.validated_data.get("status")
 
@@ -257,7 +272,7 @@ class JoinRequestCreateView(APIView):
 
         join_requests = JoinRequest.objects.filter(
             team_id=team_id,
-        ).select_related("team", "student__user")
+        ).select_related(*JOIN_REQUEST_RELATED)
 
         request_status = filter_serializer.validated_data.get("status")
 
@@ -345,7 +360,7 @@ class MyJoinRequestsView(APIView):
 
         join_requests = JoinRequest.objects.filter(
             student=student,
-        ).select_related("team", "student__user")
+        ).select_related(*JOIN_REQUEST_RELATED)
 
         request_status = filter_serializer.validated_data.get("status")
 
@@ -442,7 +457,7 @@ class LeadershipRequestCreateView(APIView):
         leadership_requests = LeadershipRequest.objects.filter(
             team_id=team_id,
         ).select_related(
-            "team",
+            "team__project__challenge",
             "requester__user",
             "teacher__user",
         )
@@ -458,6 +473,7 @@ class LeadershipRequestCreateView(APIView):
             LeadershipRequestSerializer(
                 leadership_requests,
                 many=True,
+                context={"request": request},
             ).data,
             status=status.HTTP_200_OK,
         )
@@ -473,7 +489,9 @@ class LeadershipRequestCreateView(APIView):
         )
 
         return Response(
-            LeadershipRequestSerializer(leadership_request).data,
+            LeadershipRequestSerializer(
+                leadership_request, context={"request": request}
+            ).data,
             status=status.HTTP_201_CREATED,
         )
 
@@ -498,7 +516,7 @@ class TeacherLeadershipRequestsView(APIView):
                 team_id__in=team_ids,
             )
             .select_related(
-                "team",
+                "team__project__challenge",
                 "requester__user",
                 "teacher__user",
             )
@@ -517,7 +535,9 @@ class TeacherLeadershipRequestsView(APIView):
             leadership_requests.order_by("-created_at", "-id"), request, view=self
         )
         return paginator.get_paginated_response(
-            LeadershipRequestSerializer(page, many=True).data
+            LeadershipRequestSerializer(
+                page, many=True, context={"request": request}
+            ).data
         )
 
 
@@ -536,7 +556,9 @@ class LeadershipRequestReviewView(APIView):
         )
 
         return Response(
-            LeadershipRequestSerializer(leadership_request).data,
+            LeadershipRequestSerializer(
+                leadership_request, context={"request": request}
+            ).data,
             status=status.HTTP_200_OK,
         )
 

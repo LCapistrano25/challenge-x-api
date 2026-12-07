@@ -45,6 +45,20 @@ def teachers_queryset() -> QuerySet[Teacher]:
     )
 
 
+def get_course_coordinator(course_id: int) -> Teacher | None:
+    """Coordenador do curso, com vínculo e conta ativos; senão, None (RF40)."""
+    return (
+        Teacher.objects.select_related("user")
+        .filter(
+            user__is_active=True,
+            course_links__course_id=course_id,
+            course_links__active=True,
+            course_links__is_coordinator=True,
+        )
+        .first()
+    )
+
+
 def external_reviewers_queryset() -> QuerySet[ExternalReviewer]:
     return ExternalReviewer.objects.select_related("user").prefetch_related(
         "edition_links__edition", "edition_links__course"

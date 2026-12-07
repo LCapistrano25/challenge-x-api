@@ -14,6 +14,7 @@ from apps.core.exceptions import BusinessRuleViolation
 from apps.editions.factories import StageCriterionFactory, StageFactory
 from apps.evaluations.enums import EvaluationStatus, ScoreStatus
 from apps.evaluations.exceptions import TeacherNotInCourse
+from apps.evaluations.factories import ProjectEvaluatorFactory
 from apps.evaluations.models import Evaluation, StageScore
 from apps.evaluations.use_cases.evaluate_submission import evaluate_submission
 from apps.projects.factories import (
@@ -40,6 +41,7 @@ def ctx():
     )
     professor = TeacherFactory()
     TeacherCourseFactory(teacher=professor, course=projeto.challenge.course)
+    ProjectEvaluatorFactory(project=projeto, teacher=professor)
     return SimpleNamespace(
         actor=professor.user,
         project=projeto,
@@ -194,6 +196,7 @@ def test_nao_finaliza_depois_do_prazo_de_avaliacao():
     professor = TeacherFactory()
     projeto = versao.submission.project
     TeacherCourseFactory(teacher=professor, course=projeto.challenge.course)
+    ProjectEvaluatorFactory(project=projeto, teacher=professor)
     criterio = StageCriterionFactory(stage=etapa, max_score=Decimal("1.50"))
 
     with pytest.raises(ValidationError, match="prazo de avaliação"):
@@ -261,6 +264,7 @@ def test_nota_definitiva_notifica_os_integrantes_uma_vez(ctx):
     # Outra avaliação finalizada com a nota já definitiva não avisa de novo.
     outro = TeacherFactory()
     Link(teacher=outro, course=ctx.project.challenge.course)
+    ProjectEvaluatorFactory(project=ctx.project, teacher=outro)
     avaliar(ctx, actor=outro.user, finalize=True)
     assert Notification.objects.filter(type=NotificationType.EVALUATION).count() == len(
         membros

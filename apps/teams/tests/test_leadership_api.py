@@ -1,4 +1,6 @@
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -9,7 +11,9 @@ from apps.accounts.factories import (
     TeacherFactory,
     UserFactory,
 )
+from apps.core.tests.contract import mismatches, schema
 from apps.editions.enums import EditionStatus
+from apps.notifications.models import Notification
 from apps.projects.factories import ProjectFactory
 from apps.teams.enums import MemberRole, RequestStatus, TeamStatus
 from apps.teams.factories import (
@@ -600,11 +604,33 @@ def test_professor_sem_vinculo_nao_decide_solicitacao_de_lideranca():
         format="json",
     )
 
-    assert response.status_code == 409
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "permission_denied"
 
     leadership_request.refresh_from_db()
     assert leadership_request.status == RequestStatus.PENDING
     assert leadership_request.teacher is None
+    assert leadership_request.decided_at is None
+    assert not team.members.filter(role=MemberRole.LEADER, active=True).exists()
+
+
+def test_professor_sem_vinculo_recebe_403_mesmo_com_solicitacao_ja_decidida():
+    """A autorização vem antes do estado: não revela a situação do pedido."""
+    team, _, student = create_team_without_leader()
+    leadership_request = LeadershipRequestFactory(
+        team=team,
+        requester=student,
+        status=RequestStatus.REJECTED,
+    )
+
+    response = authenticated_client(TeacherFactory().user).post(
+        f"/api/leadership-requests/{leadership_request.id}/decide",
+        {"status": "APPROVED", "decision_justification": "Solicitação analisada."},
+        format="json",
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "permission_denied"
 
 
 def test_professor_com_vinculo_inativo_nao_decide_solicitacao():
@@ -634,7 +660,8 @@ def test_professor_com_vinculo_inativo_nao_decide_solicitacao():
         format="json",
     )
 
-    assert response.status_code == 409
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "permission_denied"
 
     leadership_request.refresh_from_db()
     assert leadership_request.status == RequestStatus.PENDING
@@ -899,3 +926,129 @@ def test_transferencia_em_equipe_desclassificada_retorna_team_disqualified():
 
     assert response.status_code == 409
     assert response.data["error"]["code"] == "team_disqualified"
+
+
+# Coordenador do curso decide
+
+
+def course_with_pending_request():
+    team, project, student = create_team_without_leader()
+    leadership_request = LeadershipRequestFactory(team=team, requester=student)
+    teacher = TeacherCourseFactory(course=project.challenge.course).teacher
+    return team, project, student, leadership_request, teacher
+
+
+def decide(user, leadership_request):
+    return authenticated_client(user).post(
+        f"/api/leadership-requests/{leadership_request.pk}/decide",
+        {"status": "APPROVED", "decision_justification": "Procedente."},
+        format="json",
+    )
+
+
+def teacher_list(user):
+    response = authenticated_client(user).get("/api/teacher/leadership-requests")
+    assert response.status_code == 200
+    assert mismatches(response.json(), schema("PaginatedLeadershipRequest")) == []
+    return response.json()["results"]
+
+
+def test_outro_professor_do_curso_recebe_403_com_coordenador():
+    team, project, student, leadership_request, other = course_with_pending_request()
+    coordinator = TeacherCourseFactory(
+        course=project.challenge.course, is_coordinator=True
+    ).teacher
+
+    response = decide(other.user, leadership_request)
+
+    assert response.status_code == 403
+    assert response.data["error"]["code"] == "not_course_coordinator"
+    accepted = decide(coordinator.user, leadership_request)
+    assert accepted.status_code == 200
+    assert accepted.data["can_decide"] is True
+    assert mismatches(accepted.json(), schema("LeadershipRequest")) == []
+
+
+def test_nao_coordenador_recebe_403_mesmo_com_pedido_ja_decidido():
+    """A autorização vem antes do estado: quem não decide não vê a situação (#408)."""
+    team, project, student, leadership_request, other = course_with_pending_request()
+    TeacherCourseFactory(course=project.challenge.course, is_coordinator=True)
+    leadership_request.status = RequestStatus.REJECTED
+    leadership_request.save()
+
+    response = decide(other.user, leadership_request)
+
+    assert response.status_code == 403
+    assert response.data["error"]["code"] == "not_course_coordinator"
+
+
+def test_lista_visivel_a_todos_com_quem_pode_decidir():
+    team, project, student, leadership_request, other = course_with_pending_request()
+
+    (row,) = teacher_list(other.user)
+    assert (row["can_decide"], row["coordinator_name"]) == (True, None)
+
+    link = TeacherCourseFactory(course=project.challenge.course, is_coordinator=True)
+    name = link.teacher.user.name
+
+    (row,) = teacher_list(other.user)
+    assert (row["can_decide"], row["coordinator_name"]) == (False, name)
+    (row,) = teacher_list(link.teacher.user)
+    assert (row["can_decide"], row["coordinator_name"]) == (True, name)
+
+    link.teacher.user.is_active = False
+    link.teacher.user.save()
+    (row,) = teacher_list(other.user)
+    assert (row["can_decide"], row["coordinator_name"]) == (True, None)
+
+
+def test_aluno_ve_o_coordenador_mas_nao_decide():
+    team, project, student, leadership_request, teacher = course_with_pending_request()
+    link = TeacherCourseFactory(course=project.challenge.course, is_coordinator=True)
+
+    response = authenticated_client(student.user).get(
+        f"/api/teams/{team.pk}/leadership-requests"
+    )
+
+    (row,) = response.json()
+    assert row["can_decide"] is False
+    assert row["coordinator_name"] == link.teacher.user.name
+    assert mismatches(row, schema("LeadershipRequest")) == []
+
+
+@pytest.mark.parametrize("has_coordinator", [True, False])
+def test_pedido_notifica_so_quem_pode_decidir(has_coordinator):
+    team, project, student = create_team_without_leader()
+    course = project.challenge.course
+    plain = TeacherCourseFactory(course=course).teacher
+    other = TeacherCourseFactory(course=course, is_coordinator=has_coordinator).teacher
+
+    response = authenticated_client(student.user).post(
+        f"/api/teams/{team.pk}/leadership-requests",
+        {"justification": "Sem líder."},
+        format="json",
+    )
+
+    assert response.status_code == 201
+    assert mismatches(response.json(), schema("LeadershipRequest")) == []
+    notified = set(
+        Notification.objects.filter(title="Nova solicitação de liderança").values_list(
+            "user_id", flat=True
+        )
+    )
+    assert notified == ({other.pk} if has_coordinator else {plain.pk, other.pk})
+
+
+def test_lista_do_professor_nao_consulta_por_pedido(django_assert_num_queries):
+    team, project, student, leadership_request, teacher = course_with_pending_request()
+    client = authenticated_client(teacher.user)
+    url = "/api/teacher/leadership-requests"
+    with CaptureQueriesContext(connection) as one:
+        client.get(url)
+    for _ in range(3):
+        another = TeamFactory(edition=team.edition, leader=False)
+        ProjectFactory(team=another, challenge=project.challenge)
+        LeadershipRequestFactory(team=another)
+
+    with django_assert_num_queries(len(one)):
+        assert client.get(url).json()["count"] == 4

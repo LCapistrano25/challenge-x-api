@@ -9,13 +9,15 @@ from django.utils.dateparse import parse_datetime
 from apps.accounts.enums import UserRole
 from apps.accounts.factories import UserFactory
 from apps.core.tests.contract import mismatches, schema
+from apps.editions.enums import FieldKind
 from apps.editions.factories import StageFactory, StageSubmissionFieldFactory
 from apps.projects.factories import (
     ProjectFactory,
     SubmissionFactory,
+    SubmissionItemFactory,
     SubmissionVersionFactory,
 )
-from apps.projects.tests.conftest import valid_canvas
+from apps.projects.tests.conftest import legacy_canvas, valid_canvas
 from apps.projects.tests.test_api import (  # noqa: F401
     canvas_field,
     client_for,
@@ -149,3 +151,32 @@ def test_comprovante_segue_o_contrato(dproject, dleader, dstage, dfield):  # noq
     assert response.status_code == 200
     assert mismatches(response.json(), schema("Receipt")) == []
     assert response.json()["stage"]["order"] == dstage.order
+
+
+def test_entrega_antiga_de_nove_blocos_continua_legivel_e_no_contrato(
+    dproject,  # noqa: F811
+    dleader,  # noqa: F811
+    dstage,  # noqa: F811
+    canvas_field,  # noqa: F811
+):
+    SubmissionItemFactory(
+        version=SubmissionVersionFactory(
+            submission=SubmissionFactory(project=dproject, stage=dstage)
+        ),
+        field=canvas_field,
+        kind=FieldKind.CANVAS,
+        link="",
+        content=legacy_canvas(),
+    )
+
+    response = client_for(dleader).get(deliverables_url(dproject))
+
+    assert response.status_code == 200
+    item = response.json()[0]["versions"][0]["items"][0]
+    assert item["content"] == legacy_canvas()
+    assert mismatches(response.json(), deliverables_schema()) == []
+    assert mismatches(item["content"], schema("LegacyCanvasContent")) == []
+
+
+def test_canvas_de_seis_blocos_segue_o_contrato():
+    assert mismatches(valid_canvas(), schema("CanvasContent")) == []

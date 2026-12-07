@@ -17,6 +17,7 @@ from apps.editions.rules import (
     ensure_stage_submission_field_is_valid,
     ensure_stage_submission_fields_are_unused,
     ensure_stage_values_are_valid,
+    ensure_stage_videos_are_valid,
 )
 
 
@@ -41,6 +42,8 @@ class Stage(TimeStampedModel):
         max_digits=4, decimal_places=2, null=True, blank=True
     )
     min_evaluations = models.PositiveSmallIntegerField(default=1)
+    # Orientações em vídeo para o aluno: lista de {title, url}.
+    videos = models.JSONField("vídeos de orientação", default=list, blank=True)
 
     class Meta:
         verbose_name = "etapa"
@@ -81,6 +84,7 @@ class Stage(TimeStampedModel):
     def clean(self):
         super().clean()
         ensure_stage_values_are_valid(self)
+        ensure_stage_videos_are_valid(self.videos)
         previous = (
             type(self).objects.filter(pk=self.pk).values("edition_id", "scored").first()
             if self.pk is not None

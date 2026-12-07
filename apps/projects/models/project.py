@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+from django.core.validators import URLValidator
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
@@ -28,6 +29,35 @@ class Project(TimeStampedModel):
     title = models.CharField(max_length=200, blank=True)
     summary = models.TextField(blank=True)
     objective = models.TextField(blank=True)
+    # Dados descritivos, todos opcionais (RF30, #417).
+    problem = models.TextField("problema identificado", blank=True)
+    methodology = models.TextField("metodologia e plano de desenvolvimento", blank=True)
+    target_audience = models.CharField(
+        "público beneficiado", max_length=200, blank=True
+    )
+    location = models.CharField("local de aplicação", max_length=200, blank=True)
+    advisor_name = models.CharField("docente orientadora", max_length=150, blank=True)
+    # Dado pessoal de terceiro: nunca sai em rota pública (#417).
+    advisor_email = models.EmailField("e-mail da orientadora", blank=True)
+    # O URLField sozinho aceita ftp, e o admin só valida pelo model (#417).
+    reference_url = models.URLField(
+        "link de referência",
+        max_length=1000,
+        blank=True,
+        validators=[URLValidator(schemes=["http", "https"])],
+    )
+    # Declaração marcada pela liderança; vale uma vez por projeto (#418).
+    declaration_accepted_at = models.DateTimeField(
+        "declaração aceita em", null=True, blank=True
+    )
+    declaration_accepted_by = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+        verbose_name="declaração aceita por",
+    )
     challenge = models.ForeignKey(
         "editions.Challenge",
         on_delete=models.PROTECT,

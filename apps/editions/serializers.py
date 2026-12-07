@@ -38,6 +38,27 @@ class CriterionSerializer(serializers.ModelSerializer):
         return data
 
 
+class TiebreakCriterionSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    tiebreak_order = serializers.IntegerField(allow_null=True)
+
+
+class TiebreakChangeSerializer(serializers.Serializer):
+    changed_by = serializers.SerializerMethodField()
+    created_at = serializers.DateTimeField()
+    previous = serializers.JSONField()
+    current = serializers.JSONField()
+
+    def get_changed_by(self, change):
+        return {"user_id": change.changed_by_id, "name": change.changed_by.name}
+
+
+class TiebreakSerializer(serializers.Serializer):
+    criteria = TiebreakCriterionSerializer(many=True)
+    history = TiebreakChangeSerializer(many=True)
+
+
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = Category
@@ -208,6 +229,12 @@ class CriterionWriteSerializer(RejectUnknownFieldsMixin, serializers.Serializer)
         return attrs
 
 
+class TiebreakWriteSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    criterion_ids = serializers.ListField(
+        child=StrictIntegerField(min_value=1), allow_empty=True
+    )
+
+
 class CategoryWriteSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
     name = StrictCharField(max_length=150)
     description = StrictCharField(
@@ -349,6 +376,7 @@ class StageSerializer(serializers.ModelSerializer):
             "max_score",
             "min_evaluations",
             "submission_fields",
+            "videos",
             "created_at",
             "updated_at",
         ]
@@ -447,6 +475,18 @@ class StageWriteSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
         if self.partial and not attrs:
             raise serializers.ValidationError("Informe ao menos um campo.")
         return attrs
+
+
+class StageVideoSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    # Tamanho, quantidade e esquema do link ficam na regra, que o admin também usa.
+    title = StrictCharField()
+    url = StrictCharField()
+
+
+class StageVideosUpdateSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    """Lista completa de vídeos da etapa (StageVideosUpdate)."""
+
+    videos = StageVideoSerializer(many=True)
 
 
 class StageDeadlineExtensionWriteSerializer(
