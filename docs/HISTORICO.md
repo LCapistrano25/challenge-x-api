@@ -15,7 +15,26 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
 | API | `e2c137e` | 06/12/2026 | [2026-12-06](#2026-12-06--api--plano-8-perfil-do-aluno-e-equipes) |
-| Front | `5fbe9e8` | 06/12/2026 | [2026-12-06](#2026-12-06--front--plano-8-login-novo-e-painel-público) |
+| Front | `1728832` | 07/12/2026 | [2026-12-07](#2026-12-07--front--formulário-da-avaliação-final-e-ajustes-de-layout-do-admin) |
+
+---
+
+## 2026-12-07 — Front — Formulário da avaliação final e ajustes de layout do admin
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** sem issue
+- **PRs:** challenge-x-frontend#115 e challenge-x-frontend#116 (branches → `developer`) e challenge-x-frontend#119 (`developer` → `main`)
+- **Commit na `main`:** `1728832`
+- **O que mudou:**
+  - formulário da avaliação final do admin reorganizado: selo "Rascunho" ou "Publicado", resumo (perguntas, nota total possível e respostas escritas), uma pergunta aberta por vez, estado de salvamento, confirmação ao remover pergunta com texto e aviso com resumo ao publicar;
+  - seletor "Edição atual" sem corte, campos alinhados em "Dados da edição" e painel de notificações sem corte pelo cabeçalho.
+- **Contrato:** não mudou
+- **Migração:** não
+- **Deploy na homologação:** automático, 07/12/2026 (12:43, horário de Brasília)
+- **Verificação:** CI e job de deploy verdes na `main` em `1728832`. No formulário, 231 testes em `src/features/admin` e conferência com a API local (salvar, publicar, edição encerrada e largura de 375 px).
+- **Como desfazer:** PR de reversão da #119
+- **Pendências:** reordenar, duplicar, controle segmentado do tipo, salvamento automático e pré-visualização do formulário ficaram fora.
 
 ---
 
