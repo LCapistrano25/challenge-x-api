@@ -501,8 +501,14 @@ SC["Winner"] = obj({"award": INT(ex=1, enum=[1, 2, 3]), "course": ref("CourseSum
                    ["award", "course", "category", "project"])
 
 # ---------------------------------------------------------------- teams
+SC["TeamProjectSummary"] = obj({"title": STR("Pode vir vazio até o líder cadastrar os dados.", "Monitoramento inteligente do consumo de água"),
+                                "summary": TXT(ex="Sensores de baixo custo e um painel web."), "objective": TXT(ex="Reduzir em 20% o desperdício de água."),
+                                "challenge": ref("ChallengeSummary"), "category": nul(ref("CategoryRef"))},
+                               ["title", "summary", "objective", "challenge", "category"],
+                               desc="Resumo do projeto para quem procura equipe ou analisa um pedido. Sem e-mails, entregas, notas nem integrantes.")
 SC["TeamMember"] = obj({"id": INT("Identificador do vínculo (team_member).", 101),
-                        "student": obj({"user_id": USER_ID(), "name": STR(ex="Maria Souza"), "course": ref("CourseSummary")}, ["user_id", "name", "course"]),
+                        "student": obj({"user_id": USER_ID(), "name": STR(ex="Maria Souza"), "course": ref("CourseSummary"),
+                                        "about": TXT("Apresentação do aluno (até 500 caracteres); vazia é \"\". Só para a liderança dos pedidos, colegas de equipe, professores do curso do desafio e a administração; nunca em rota pública.", "Gosto de dados e de campo.")}, ["user_id", "name", "course", "about"]),
                         "role": ref("MemberRole"), "joined_at": DT()}, ["id", "student", "role", "joined_at"])
 SC["Team"] = obj({
     "id": INT(ex=12), "edition_id": INT(ex=3), "name": STR(ex="Equipe Aurora"), "code": STR("Código de identificação da equipe.", "DXA7K2"),
@@ -512,14 +518,17 @@ SC["Team"] = obj({
     "disqualified_by": nul(USER_ID("Administrador responsável pela desclassificação (P-22).", None)),
     "disqualified_by_name": nul(STR("Nome do responsável pela desclassificação; preenchido só para ADMIN.", None)),
     "formation_extended_until": nul(DT(ex=None)),
+    "wanted_courses": arr(ref("CourseSummary"), description="Cursos que a equipe procura, por nome; só informativo."),
     "members": arr(ref("TeamMember"), description="Somente vínculos ativos."),
     "created_at": DT(), "updated_at": DT(),
-}, ["id", "edition_id", "name", "code", "status", "situation", "disqualification_reason", "disqualified_at", "disqualified_by", "disqualified_by_name", "formation_extended_until", "members", "created_at", "updated_at"],
+}, ["id", "edition_id", "name", "code", "status", "situation", "disqualification_reason", "disqualified_at", "disqualified_by", "disqualified_by_name", "formation_extended_until", "wanted_courses", "members", "created_at", "updated_at"],
     desc="formation_extended_until: fim da janela extra para repor a vaga, concedida uma vez quando uma saída nas últimas 24 horas do prazo deixa a equipe abaixo do mínimo; nulo se não houve.")
 SC["TeamLeave"] = obj({"confirm": BOOL("Confirma a saída que deixa a equipe abaixo do mínimo de integrantes. Corpo opcional; sem ele, confirm é false.", False)},
                       description="Corpo opcional.", strict=True)
-SC["TeamUpdate"] = obj({"name": STR(ex="Equipe Aurora", maxLength=150, minLength=1)}, ["name"], strict=True,
-                       desc="Só o nome é editável; integrantes, liderança e projeto têm rotas próprias.")
+SC["TeamUpdate"] = obj({"name": STR(ex="Equipe Aurora", maxLength=150, minLength=1),
+                        "wanted_course_ids": arr(INT(ex=2, minimum=1), uniqueItems=True, maxItems=50, description="Cursos que a equipe procura (até 50). Omitido mantém os atuais; [] limpa; id repetido conta uma vez; id inexistente é 400 em wanted_course_ids.")},
+                       ["name"], strict=True,
+                       desc="Nome e cursos procurados são editáveis; integrantes, liderança e projeto têm rotas próprias.")
 SC["TeamCreate"] = obj({"name": STR(ex="Equipe Aurora", maxLength=150),
                         "invitations": arr(ref("InvitationCreate"), minItems=1,
                                            description="Alunos a convidar, por student_id ou email. De min_members - 1 a max_members - 1 (nunca menos de 1).")},
@@ -527,8 +536,11 @@ SC["TeamCreate"] = obj({"name": STR(ex="Equipe Aurora", maxLength=150),
 SC["TeamLeader"] = obj({"name": STR(ex="Maria Souza"), "course": ref("CourseSummary")}, ["name", "course"],
                        desc="Líder ativo da equipe.")
 SC["TeamListing"] = obj({"id": INT(ex=12), "name": STR(ex="Equipe Aurora"), "code": STR(ex="DXA7K2"), "member_count": INT(ex=3),
-                         "available_slots": INT(ex=2), "courses": arr(ref("CourseSummary")), "leader": nul(ref("TeamLeader"))},
-                        ["id", "name", "code", "member_count", "available_slots", "courses", "leader"])
+                         "available_slots": INT(ex=2), "courses": arr(ref("CourseSummary"), description="Cursos dos integrantes ativos."),
+                         "wanted_courses": arr(ref("CourseSummary"), description="Cursos que a equipe procura, por nome; só informativo."),
+                         "project": nul(ref("TeamProjectSummary")), "leader": nul(ref("TeamLeader"))},
+                        ["id", "name", "code", "member_count", "available_slots", "courses", "wanted_courses", "project", "leader"],
+                        desc="project é nulo enquanto a equipe não escolheu o desafio. O about dos alunos nunca vem aqui.")
 SC["AdminTeamListItem"] = obj({"id": INT(ex=12), "edition_id": INT(ex=3), "name": STR(ex="Equipe Aurora"), "code": STR(ex="DXA7K2"),
                                "status": ref("TeamStatus"), "situation": nul(ref("TeamSituation")), "member_count": INT(ex=4),
                                "project": nul(ref("ProjectRef"))},
@@ -604,8 +616,11 @@ SC["Invitation"] = obj(
     ],
 )
 SC["InvitationResponse"] = obj({"status": STR(ex="ACCEPTED", enum=["ACCEPTED", "DECLINED"])}, ["status"], strict=True)
-SC["JoinRequest"] = obj({"id": INT(ex=45), "team": ref("TeamRef"),
-                         "student": obj({"user_id": USER_ID(), "name": STR(ex="Pedro Alves"), "course": ref("CourseSummary")}, ["user_id", "name", "course"]),
+SC["JoinRequestTeam"] = obj({"id": INT(ex=12), "name": STR(ex="Equipe Aurora"), "code": STR(ex="DXA7K2"), "project": nul(ref("TeamProjectSummary"))},
+                             ["id", "name", "code", "project"])
+SC["JoinRequest"] = obj({"id": INT(ex=45), "team": ref("JoinRequestTeam"),
+                         "student": obj({"user_id": USER_ID(), "name": STR(ex="Pedro Alves"), "course": ref("CourseSummary"),
+                                         "about": TXT("Apresentação do aluno (até 500 caracteres); vazia é \"\". Só para a liderança dos pedidos, colegas de equipe, professores do curso do desafio e a administração; nunca em rota pública.", "Gosto de dados e de campo.")}, ["user_id", "name", "course", "about"]),
                          "status": ref("RequestStatus"), "message": TXT("Recado de quem enviou (#399); vazio quando não há.", "Sou de Direito e quero ajudar."), "created_at": DT(), "responded_at": nul(DT(ex=None))},
                         ["id", "team", "student", "status", "message", "created_at", "responded_at"])
 SC["JoinRequestCreate"] = obj({"message": TXT("Recado opcional (#399). Espaços nas pontas são removidos.", "Sou de Direito e quero ajudar.", maxLength=300)}, strict=True,
@@ -990,6 +1005,19 @@ op("post", "/api/auth/students", "authCompleteStudentProfile", "auth", "Concluir
           "Operação transacional; não retorna senha nem tokens do provedor."],
    conflicts=[("student_profile_exists", "O perfil de aluno já foi configurado."), ("registration_number_taken", "Matrícula já cadastrada.")],
    pend=["P-02"])
+SC["MyProfile"] = obj({"name": STR(ex="Maria Souza"), "email": EMAIL(), "registration_number": STR(ex="20261234"),
+                       "course": ref("CourseSummary"), "term": INT(ex=3, minimum=1),
+                       "about": TXT("Apresentação do aluno, até 500 caracteres; vazio é \"\". Nunca sai em rota pública, na busca de equipes nem na de alunos para convidar.", "Gosto de dados e de trabalho de campo.", maxLength=500)},
+                      ["name", "email", "registration_number", "course", "term", "about"])
+SC["MyProfileUpdate"] = obj({"about": TXT("Texto aparado; só espaços ou quebras de linha viram vazio.", "Gosto de dados e de trabalho de campo.", maxLength=500)},
+                            ["about"], strict=True, desc="Só about é aceito; qualquer outro campo é 400.")
+op("get", "/api/me/profile", "authGetMyProfile", "auth", "Consultar o meu perfil de aluno", ["RF19"], ["STUDENT"],
+   "Dados do aluno autenticado: nome, e-mail, matrícula, curso, período e apresentação.", ok=ref("MyProfile"))
+op("patch", "/api/me/profile", "authUpdateMyProfile", "auth", "Editar a minha apresentação", ["RF19"], ["STUDENT"],
+   "Grava o texto de apresentação do aluno autenticado, a qualquer momento.", body=ref("MyProfileUpdate"), ok=ref("MyProfile"),
+   rules=["Só about muda; nome, e-mail, matrícula, curso e período são somente leitura.",
+          "O texto é aparado; só espaços ou quebras de linha viram vazio. Mais de 500 caracteres ou valor que não seja texto: 400 validation_error.",
+          "A liderança das equipes que o aluno pedir para entrar, os colegas de equipe, professores do curso do desafio e a administração leem este texto."])
 op("post", "/api/auth/teachers", "authCompleteTeacherProfile", "auth", "Configurar perfil do professor",
    ["RF36.1"], ["TEACHER"], "Cria o perfil de professor (teacher) e os vínculos teacher_course com os cursos informados.",
    authz="Somente o próprio usuário autenticado.",
@@ -1300,11 +1328,12 @@ op("get", "/api/teams", "teamsListAvailable", "teams", "Consultar equipes com va
 op("get", "/api/teams/{team_id}", "teamsGet", "teams", "Consultar equipe", ["RF13", "RF20"], ["STUDENT", "TEACHER", "ADMIN"],
    "Retorna a equipe com integrantes ativos e situação.", params=["TeamId"], ok=ref("Team"), errs=["404"],
    authz="STUDENT: integrante ativo. TEACHER: vínculo ativo com o curso do desafio do projeto da equipe. ADMIN: qualquer equipe. Sem acesso retorna 404.")
-op("patch", "/api/teams/{team_id}", "teamsUpdate", "teams", "Editar o nome da equipe", ["RF21"], ["STUDENT"],
-   "Altera o nome da equipe durante a formação (Art. 15 § 1º: até o prazo, só o líder atualiza a inscrição).",
+op("patch", "/api/teams/{team_id}", "teamsUpdate", "teams", "Editar o nome e os cursos procurados da equipe", ["RF21"], ["STUDENT"],
+   "Altera o nome e os cursos procurados da equipe durante a formação (Art. 15 § 1º: até o prazo, só o líder atualiza a inscrição).",
    params=["TeamId"], body=ref("TeamUpdate"), ok=ref("Team"), errs=["404"], authz=LEADER + " Erro 403: not_team_leader.",
    rules=["Somente durante o prazo da etapa FORMATION.", "Nome único na edição (equipe desfeita libera o nome); de 1 a 150 caracteres, sem espaços nas pontas.",
-          "Equipe desclassificada não edita."],
+          "Equipe desclassificada não edita.",
+          "wanted_course_ids: omitido mantém os cursos; [] limpa; id repetido conta uma vez; id inexistente é 400 validation_error em wanted_course_ids. Só informativo: não bloqueia pedido de outro curso."],
    conflicts=[FORM_CLOSED, ("team_name_taken", "Já existe equipe com este nome na edição."), ("team_disqualified", "A equipe está desclassificada.")])
 op("post", "/api/teams/{team_id}/invitations", "teamsCreateInvitation", "teams", "Enviar convite", ["RF22"], ["STUDENT"],
    "Convida um aluno (por identificador ou e-mail institucional).", params=["TeamId"], body=ref("InvitationCreate"),

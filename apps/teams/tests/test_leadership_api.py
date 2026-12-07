@@ -604,11 +604,33 @@ def test_professor_sem_vinculo_nao_decide_solicitacao_de_lideranca():
         format="json",
     )
 
-    assert response.status_code == 409
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "permission_denied"
 
     leadership_request.refresh_from_db()
     assert leadership_request.status == RequestStatus.PENDING
     assert leadership_request.teacher is None
+    assert leadership_request.decided_at is None
+    assert not team.members.filter(role=MemberRole.LEADER, active=True).exists()
+
+
+def test_professor_sem_vinculo_recebe_403_mesmo_com_solicitacao_ja_decidida():
+    """A autorização vem antes do estado: não revela a situação do pedido."""
+    team, _, student = create_team_without_leader()
+    leadership_request = LeadershipRequestFactory(
+        team=team,
+        requester=student,
+        status=RequestStatus.REJECTED,
+    )
+
+    response = authenticated_client(TeacherFactory().user).post(
+        f"/api/leadership-requests/{leadership_request.id}/decide",
+        {"status": "APPROVED", "decision_justification": "Solicitação analisada."},
+        format="json",
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "permission_denied"
 
 
 def test_professor_com_vinculo_inativo_nao_decide_solicitacao():
@@ -638,7 +660,8 @@ def test_professor_com_vinculo_inativo_nao_decide_solicitacao():
         format="json",
     )
 
-    assert response.status_code == 409
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "permission_denied"
 
     leadership_request.refresh_from_db()
     assert leadership_request.status == RequestStatus.PENDING
@@ -944,6 +967,19 @@ def test_outro_professor_do_curso_recebe_403_com_coordenador():
     assert accepted.status_code == 200
     assert accepted.data["can_decide"] is True
     assert mismatches(accepted.json(), schema("LeadershipRequest")) == []
+
+
+def test_nao_coordenador_recebe_403_mesmo_com_pedido_ja_decidido():
+    """A autorização vem antes do estado: quem não decide não vê a situação (#408)."""
+    team, project, student, leadership_request, other = course_with_pending_request()
+    TeacherCourseFactory(course=project.challenge.course, is_coordinator=True)
+    leadership_request.status = RequestStatus.REJECTED
+    leadership_request.save()
+
+    response = decide(other.user, leadership_request)
+
+    assert response.status_code == 403
+    assert response.data["error"]["code"] == "not_course_coordinator"
 
 
 def test_lista_visivel_a_todos_com_quem_pode_decidir():

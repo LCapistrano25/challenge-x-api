@@ -5408,6 +5408,9 @@ paths:
                 disqualified_by: null
                 disqualified_by_name: null
                 formation_extended_until: null
+                wanted_courses:
+                - id: 1
+                  name: Engenharia de Software
                 members:
                 - id: 101
                   student:
@@ -5416,6 +5419,7 @@ paths:
                     course:
                       id: 1
                       name: Engenharia de Software
+                    about: Gosto de dados e de campo.
                   role: LEADER
                   joined_at: '2026-10-22T16:00:00Z'
                 created_at: '2026-10-22T16:00:00Z'
@@ -6556,12 +6560,30 @@ paths:
                   id: 12
                   name: Equipe Aurora
                   code: DXA7K2
+                  project:
+                    title: Monitoramento inteligente do consumo de água
+                    summary: Sensores de baixo custo e um painel web.
+                    objective: Reduzir em 20% o desperdício de água.
+                    challenge:
+                      id: 15
+                      description: Propor uma solução para reduzir o desperdício de água nas instalações da universidade.
+                      course:
+                        id: 1
+                        name: Engenharia de Software
+                      sdg:
+                        id: 9
+                        number: 9
+                        title: Indústria, Inovação e Infraestrutura
+                    category:
+                      id: 2
+                      name: Protótipos e Artefatos
                 student:
                   user_id: 42
                   name: Pedro Alves
                   course:
                     id: 1
                     name: Engenharia de Software
+                  about: Gosto de dados e de campo.
                 status: PENDING
                 message: Sou de Direito e quero ajudar.
                 created_at: '2026-10-22T16:00:00Z'
@@ -6767,6 +6789,9 @@ paths:
                   disqualified_by: null
                   disqualified_by_name: null
                   formation_extended_until: null
+                  wanted_courses:
+                  - id: 1
+                    name: Engenharia de Software
                   members:
                   - id: 101
                     student:
@@ -6775,6 +6800,7 @@ paths:
                       course:
                         id: 1
                         name: Engenharia de Software
+                      about: Gosto de dados e de campo.
                     role: LEADER
                     joined_at: '2026-10-22T16:00:00Z'
                   created_at: '2026-10-22T16:00:00Z'
@@ -7017,16 +7043,126 @@ paths:
                   id: 12
                   name: Equipe Aurora
                   code: DXA7K2
+                  project:
+                    title: Monitoramento inteligente do consumo de água
+                    summary: Sensores de baixo custo e um painel web.
+                    objective: Reduzir em 20% o desperdício de água.
+                    challenge:
+                      id: 15
+                      description: Propor uma solução para reduzir o desperdício de água nas instalações da universidade.
+                      course:
+                        id: 1
+                        name: Engenharia de Software
+                      sdg:
+                        id: 9
+                        number: 9
+                        title: Indústria, Inovação e Infraestrutura
+                    category:
+                      id: 2
+                      name: Protótipos e Artefatos
                 student:
                   user_id: 42
                   name: Pedro Alves
                   course:
                     id: 1
                     name: Engenharia de Software
+                  about: Gosto de dados e de campo.
                 status: PENDING
                 message: Sou de Direito e quero ajudar.
                 created_at: '2026-10-22T16:00:00Z'
                 responded_at: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/me/profile:
+    get:
+      tags:
+      - auth
+      operationId: authGetMyProfile
+      summary: Consultar o meu perfil de aluno
+      description: |-
+        Dados do aluno autenticado: nome, e-mail, matrícula, curso, período e apresentação.
+
+        **Requisitos:** RF19
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** STUDENT
+      x-status: confirmed
+      x-requirements:
+      - RF19
+      x-roles:
+      - STUDENT
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyProfile'
+              example:
+                name: Maria Souza
+                email: maria.souza@a.catolica-to.edu.br
+                registration_number: '20261234'
+                course:
+                  id: 1
+                  name: Engenharia de Software
+                term: 3
+                about: Gosto de dados e de trabalho de campo.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags:
+      - auth
+      operationId: authUpdateMyProfile
+      summary: Editar a minha apresentação
+      description: |-
+        Grava o texto de apresentação do aluno autenticado, a qualquer momento.
+
+        **Requisitos:** RF19
+
+        **Autenticação:** obrigatória (sessão por cookie; POST, PUT, PATCH e DELETE exigem o cabeçalho X-CSRFToken).
+
+        **Perfis permitidos:** STUDENT
+
+        **Regras de negócio:**
+        - Só about muda; nome, e-mail, matrícula, curso e período são somente leitura.
+        - O texto é aparado; só espaços ou quebras de linha viram vazio. Mais de 500 caracteres ou valor que não seja texto: 400 validation_error.
+        - A liderança das equipes que o aluno pedir para entrar, os colegas de equipe, professores do curso do desafio e a administração leem este texto.
+      x-status: confirmed
+      x-requirements:
+      - RF19
+      x-roles:
+      - STUDENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MyProfileUpdate'
+            example:
+              about: Gosto de dados e de trabalho de campo.
+      responses:
+        '200':
+          description: Operação concluída.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyProfile'
+              example:
+                name: Maria Souza
+                email: maria.souza@a.catolica-to.edu.br
+                registration_number: '20261234'
+                course:
+                  id: 1
+                  name: Engenharia de Software
+                term: 3
+                about: Gosto de dados e de trabalho de campo.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -8521,6 +8657,9 @@ paths:
                 disqualified_by: null
                 disqualified_by_name: null
                 formation_extended_until: null
+                wanted_courses:
+                - id: 1
+                  name: Engenharia de Software
                 members:
                 - id: 101
                   student:
@@ -8529,6 +8668,7 @@ paths:
                     course:
                       id: 1
                       name: Engenharia de Software
+                    about: Gosto de dados e de campo.
                   role: LEADER
                   joined_at: '2026-10-22T16:00:00Z'
                 created_at: '2026-10-22T16:00:00Z'
@@ -8621,6 +8761,26 @@ paths:
                   courses:
                   - id: 1
                     name: Engenharia de Software
+                  wanted_courses:
+                  - id: 1
+                    name: Engenharia de Software
+                  project:
+                    title: Monitoramento inteligente do consumo de água
+                    summary: Sensores de baixo custo e um painel web.
+                    objective: Reduzir em 20% o desperdício de água.
+                    challenge:
+                      id: 15
+                      description: Propor uma solução para reduzir o desperdício de água nas instalações da universidade.
+                      course:
+                        id: 1
+                        name: Engenharia de Software
+                      sdg:
+                        id: 9
+                        number: 9
+                        title: Indústria, Inovação e Infraestrutura
+                    category:
+                      id: 2
+                      name: Protótipos e Artefatos
                   leader:
                     name: Maria Souza
                     course:
@@ -8679,6 +8839,9 @@ paths:
                 disqualified_by: null
                 disqualified_by_name: null
                 formation_extended_until: null
+                wanted_courses:
+                - id: 1
+                  name: Engenharia de Software
                 members:
                 - id: 101
                   student:
@@ -8687,6 +8850,7 @@ paths:
                     course:
                       id: 1
                       name: Engenharia de Software
+                    about: Gosto de dados e de campo.
                   role: LEADER
                   joined_at: '2026-10-22T16:00:00Z'
                 created_at: '2026-10-22T16:00:00Z'
@@ -8701,9 +8865,9 @@ paths:
       tags:
       - teams
       operationId: teamsUpdate
-      summary: Editar o nome da equipe
+      summary: Editar o nome e os cursos procurados da equipe
       description: |-
-        Altera o nome da equipe durante a formação (Art. 15 § 1º: até o prazo, só o líder atualiza a inscrição).
+        Altera o nome e os cursos procurados da equipe durante a formação (Art. 15 § 1º: até o prazo, só o líder atualiza a inscrição).
 
         **Requisitos:** RF21
 
@@ -8717,6 +8881,7 @@ paths:
         - Somente durante o prazo da etapa FORMATION.
         - Nome único na edição (equipe desfeita libera o nome); de 1 a 150 caracteres, sem espaços nas pontas.
         - Equipe desclassificada não edita.
+        - wanted_course_ids: omitido mantém os cursos; [] limpa; id repetido conta uma vez; id inexistente é 400 validation_error em wanted_course_ids. Só informativo: não bloqueia pedido de outro curso.
       x-status: confirmed
       x-requirements:
       - RF21
@@ -8732,6 +8897,8 @@ paths:
               $ref: '#/components/schemas/TeamUpdate'
             example:
               name: Equipe Aurora
+              wanted_course_ids:
+              - 2
       responses:
         '200':
           description: Operação concluída.
@@ -8751,6 +8918,9 @@ paths:
                 disqualified_by: null
                 disqualified_by_name: null
                 formation_extended_until: null
+                wanted_courses:
+                - id: 1
+                  name: Engenharia de Software
                 members:
                 - id: 101
                   student:
@@ -8759,6 +8929,7 @@ paths:
                     course:
                       id: 1
                       name: Engenharia de Software
+                    about: Gosto de dados e de campo.
                   role: LEADER
                   joined_at: '2026-10-22T16:00:00Z'
                 created_at: '2026-10-22T16:00:00Z'
@@ -9080,12 +9251,30 @@ paths:
                   id: 12
                   name: Equipe Aurora
                   code: DXA7K2
+                  project:
+                    title: Monitoramento inteligente do consumo de água
+                    summary: Sensores de baixo custo e um painel web.
+                    objective: Reduzir em 20% o desperdício de água.
+                    challenge:
+                      id: 15
+                      description: Propor uma solução para reduzir o desperdício de água nas instalações da universidade.
+                      course:
+                        id: 1
+                        name: Engenharia de Software
+                      sdg:
+                        id: 9
+                        number: 9
+                        title: Indústria, Inovação e Infraestrutura
+                    category:
+                      id: 2
+                      name: Protótipos e Artefatos
                 student:
                   user_id: 42
                   name: Pedro Alves
                   course:
                     id: 1
                     name: Engenharia de Software
+                  about: Gosto de dados e de campo.
                 status: PENDING
                 message: Sou de Direito e quero ajudar.
                 created_at: '2026-10-22T16:00:00Z'
@@ -9171,12 +9360,30 @@ paths:
                   id: 12
                   name: Equipe Aurora
                   code: DXA7K2
+                  project:
+                    title: Monitoramento inteligente do consumo de água
+                    summary: Sensores de baixo custo e um painel web.
+                    objective: Reduzir em 20% o desperdício de água.
+                    challenge:
+                      id: 15
+                      description: Propor uma solução para reduzir o desperdício de água nas instalações da universidade.
+                      course:
+                        id: 1
+                        name: Engenharia de Software
+                      sdg:
+                        id: 9
+                        number: 9
+                        title: Indústria, Inovação e Infraestrutura
+                    category:
+                      id: 2
+                      name: Protótipos e Artefatos
                 student:
                   user_id: 42
                   name: Pedro Alves
                   course:
                     id: 1
                     name: Engenharia de Software
+                  about: Gosto de dados e de campo.
                 status: PENDING
                 message: Sou de Direito e quero ajudar.
                 created_at: '2026-10-22T16:00:00Z'
@@ -9410,6 +9617,9 @@ paths:
                 disqualified_by: null
                 disqualified_by_name: null
                 formation_extended_until: null
+                wanted_courses:
+                - id: 1
+                  name: Engenharia de Software
                 members:
                 - id: 101
                   student:
@@ -9418,6 +9628,7 @@ paths:
                     course:
                       id: 1
                       name: Engenharia de Software
+                    about: Gosto de dados e de campo.
                   role: LEADER
                   joined_at: '2026-10-22T16:00:00Z'
                 created_at: '2026-10-22T16:00:00Z'
@@ -13388,6 +13599,35 @@ components:
       - course
       - category
       - project
+    TeamProjectSummary:
+      type: object
+      description: Resumo do projeto para quem procura equipe ou analisa um pedido. Sem e-mails, entregas, notas nem integrantes.
+      properties:
+        title:
+          type: string
+          description: Pode vir vazio até o líder cadastrar os dados.
+          examples:
+          - Monitoramento inteligente do consumo de água
+        summary:
+          type: string
+          examples:
+          - Sensores de baixo custo e um painel web.
+        objective:
+          type: string
+          examples:
+          - Reduzir em 20% o desperdício de água.
+        challenge:
+          $ref: '#/components/schemas/ChallengeSummary'
+        category:
+          oneOf:
+          - $ref: '#/components/schemas/CategoryRef'
+          - type: 'null'
+      required:
+      - title
+      - summary
+      - objective
+      - challenge
+      - category
     TeamMember:
       type: object
       properties:
@@ -13410,10 +13650,17 @@ components:
               - Maria Souza
             course:
               $ref: '#/components/schemas/CourseSummary'
+            about:
+              type: string
+              description: Apresentação do aluno (até 500 caracteres); vazia é "". Só para a liderança dos pedidos, colegas
+                de equipe, professores do curso do desafio e a administração; nunca em rota pública.
+              examples:
+              - Gosto de dados e de campo.
           required:
           - user_id
           - name
           - course
+          - about
         role:
           $ref: '#/components/schemas/MemberRole'
         joined_at:
@@ -13489,6 +13736,11 @@ components:
           format: date-time
           examples:
           - null
+        wanted_courses:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseSummary'
+          description: Cursos que a equipe procura, por nome; só informativo.
         members:
           type: array
           items:
@@ -13516,6 +13768,7 @@ components:
       - disqualified_by
       - disqualified_by_name
       - formation_extended_until
+      - wanted_courses
       - members
       - created_at
       - updated_at
@@ -13532,7 +13785,7 @@ components:
       description: Corpo opcional.
     TeamUpdate:
       type: object
-      description: Só o nome é editável; integrantes, liderança e projeto têm rotas próprias.
+      description: Nome e cursos procurados são editáveis; integrantes, liderança e projeto têm rotas próprias.
       properties:
         name:
           type: string
@@ -13540,6 +13793,17 @@ components:
           minLength: 1
           examples:
           - Equipe Aurora
+        wanted_course_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            examples:
+            - 2
+          uniqueItems: true
+          maxItems: 50
+          description: Cursos que a equipe procura (até 50). Omitido mantém os atuais; [] limpa; id repetido conta uma vez;
+            id inexistente é 400 em wanted_course_ids.
       required:
       - name
       additionalProperties: false
@@ -13576,6 +13840,7 @@ components:
       - course
     TeamListing:
       type: object
+      description: project é nulo enquanto a equipe não escolheu o desafio. O about dos alunos nunca vem aqui.
       properties:
         id:
           type: integer
@@ -13601,6 +13866,16 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CourseSummary'
+          description: Cursos dos integrantes ativos.
+        wanted_courses:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseSummary'
+          description: Cursos que a equipe procura, por nome; só informativo.
+        project:
+          oneOf:
+          - $ref: '#/components/schemas/TeamProjectSummary'
+          - type: 'null'
         leader:
           oneOf:
           - $ref: '#/components/schemas/TeamLeader'
@@ -13612,6 +13887,8 @@ components:
       - member_count
       - available_slots
       - courses
+      - wanted_courses
+      - project
       - leader
     AdminTeamListItem:
       type: object
@@ -13804,6 +14081,30 @@ components:
       required:
       - status
       additionalProperties: false
+    JoinRequestTeam:
+      type: object
+      properties:
+        id:
+          type: integer
+          examples:
+          - 12
+        name:
+          type: string
+          examples:
+          - Equipe Aurora
+        code:
+          type: string
+          examples:
+          - DXA7K2
+        project:
+          oneOf:
+          - $ref: '#/components/schemas/TeamProjectSummary'
+          - type: 'null'
+      required:
+      - id
+      - name
+      - code
+      - project
     JoinRequest:
       type: object
       properties:
@@ -13812,7 +14113,7 @@ components:
           examples:
           - 45
         team:
-          $ref: '#/components/schemas/TeamRef'
+          $ref: '#/components/schemas/JoinRequestTeam'
         student:
           type: object
           properties:
@@ -13827,10 +14128,17 @@ components:
               - Pedro Alves
             course:
               $ref: '#/components/schemas/CourseSummary'
+            about:
+              type: string
+              description: Apresentação do aluno (até 500 caracteres); vazia é "". Só para a liderança dos pedidos, colegas
+                de equipe, professores do curso do desafio e a administração; nunca em rota pública.
+              examples:
+              - Gosto de dados e de campo.
           required:
           - user_id
           - name
           - course
+          - about
         status:
           $ref: '#/components/schemas/RequestStatus'
         message:
@@ -16558,3 +16866,54 @@ components:
           - pZ1d3x...
       required:
       - csrfToken
+    MyProfile:
+      type: object
+      properties:
+        name:
+          type: string
+          examples:
+          - Maria Souza
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          examples:
+          - maria.souza@a.catolica-to.edu.br
+        registration_number:
+          type: string
+          examples:
+          - '20261234'
+        course:
+          $ref: '#/components/schemas/CourseSummary'
+        term:
+          type: integer
+          minimum: 1
+          examples:
+          - 3
+        about:
+          type: string
+          description: Apresentação do aluno, até 500 caracteres; vazio é "". Nunca sai em rota pública, na busca de equipes
+            nem na de alunos para convidar.
+          maxLength: 500
+          examples:
+          - Gosto de dados e de trabalho de campo.
+      required:
+      - name
+      - email
+      - registration_number
+      - course
+      - term
+      - about
+    MyProfileUpdate:
+      type: object
+      description: Só about é aceito; qualquer outro campo é 400.
+      properties:
+        about:
+          type: string
+          description: Texto aparado; só espaços ou quebras de linha viram vazio.
+          maxLength: 500
+          examples:
+          - Gosto de dados e de trabalho de campo.
+      required:
+      - about
+      additionalProperties: false

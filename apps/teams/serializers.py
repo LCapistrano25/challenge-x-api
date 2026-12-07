@@ -3,6 +3,8 @@ from rest_framework import serializers
 from apps.accounts.enums import UserRole
 from apps.accounts.models import TeacherCourse
 from apps.accounts.selectors import get_course_coordinator
+from apps.core.models import Course
+from apps.projects.serializers import CategoryRefSerializer, ChallengeSerializer
 from apps.teams.enums import InvitationStatus, MemberRole, RequestStatus, TeamStatus
 from apps.teams.models import (
     Invitation,
@@ -31,6 +33,33 @@ def _leader(team):
     }
 
 
+def _wanted_courses(team):
+    """Cursos procurados, por nome; usa o prefetch quando a listagem o fez."""
+    courses = sorted(team.wanted_courses.all(), key=lambda c: (c.name, c.pk))
+    return [{"id": course.pk, "name": course.name} for course in courses]
+
+
+def project_summary(team):
+    """Resumo do projeto para quem procura equipe; nulo antes de escolher o desafio.
+
+    Sem e-mails, entregas, notas nem integrantes (item 4 de perfil e equipes).
+    """
+    project = getattr(team, "project", None)
+    if project is None or project.challenge_id is None:
+        return None
+    return {
+        "title": project.title,
+        "summary": project.summary,
+        "objective": project.objective,
+        "challenge": ChallengeSerializer(project.challenge).data,
+        "category": (
+            CategoryRefSerializer(project.category).data
+            if project.category_id
+            else None
+        ),
+    }
+
+
 class TeamLeaveSerializer(serializers.Serializer):
     # Confirma a saída que deixa a equipe abaixo do mínimo de integrantes.
     confirm = serializers.BooleanField(default=False)
@@ -51,6 +80,7 @@ class TeamMemberSerializer(serializers.ModelSerializer):
                 "id": obj.student.course_id,
                 "name": obj.student.course.name,
             },
+            "about": obj.student.about,
         }
 
 
@@ -95,6 +125,7 @@ class TeamSerializer(serializers.ModelSerializer):
     )
     disqualified_by_name = serializers.SerializerMethodField()
     members = serializers.SerializerMethodField()
+    wanted_courses = serializers.SerializerMethodField()
 
     class Meta:
         model = Team
@@ -110,6 +141,7 @@ class TeamSerializer(serializers.ModelSerializer):
             "disqualified_by",
             "disqualified_by_name",
             "formation_extended_until",
+            "wanted_courses",
             "members",
             "created_at",
             "updated_at",
@@ -121,6 +153,9 @@ class TeamSerializer(serializers.ModelSerializer):
         if request is None or request.user.role != UserRole.ADMIN:
             return None
         return obj.disqualified_by.name if obj.disqualified_by_id else None
+
+    def get_wanted_courses(self, obj):
+        return _wanted_courses(obj)
 
     def get_members(self, obj):
         members = obj.members.filter(active=True).select_related(
@@ -267,6 +302,7 @@ class JoinRequestSerializer(serializers.ModelSerializer):
             "id": obj.team.id,
             "name": obj.team.name,
             "code": obj.team.code,
+            "project": project_summary(obj.team),
         }
 
     def get_student(self, obj):
@@ -277,6 +313,7 @@ class JoinRequestSerializer(serializers.ModelSerializer):
                 "id": obj.student.course_id,
                 "name": obj.student.course.name,
             },
+            "about": obj.student.about,
         }
 
 
@@ -316,6 +353,8 @@ class TeamAvailabilitySerializer(serializers.ModelSerializer):
     )
     available_slots = serializers.SerializerMethodField()
     courses = serializers.SerializerMethodField()
+    wanted_courses = serializers.SerializerMethodField()
+    project = serializers.SerializerMethodField()
     leader = serializers.SerializerMethodField()
 
     class Meta:
@@ -327,8 +366,16 @@ class TeamAvailabilitySerializer(serializers.ModelSerializer):
             "member_count",
             "available_slots",
             "courses",
+            "wanted_courses",
+            "project",
             "leader",
         ]
+
+    def get_wanted_courses(self, obj):
+        return _wanted_courses(obj)
+
+    def get_project(self, obj):
+        return project_summary(obj)
 
     def get_leader(self, obj):
         return _leader(obj)
@@ -509,10 +556,34 @@ class InvitableStudentSerializer(serializers.Serializer):
         return {"id": obj.course_id, "name": obj.course.name}
 
 
+class StrictPrimaryKeyField(serializers.PrimaryKeyRelatedField):
+    """Só inteiro de verdade: 16.5, 16.0 e "16" dão 400 em vez de virar 16."""
+
+    def to_internal_value(self, data):
+        if not isinstance(data, int) or isinstance(data, bool):
+            self.fail("incorrect_type", data_type=type(data).__name__)
+        return super().to_internal_value(data)
+
+
 class TeamUpdateSerializer(serializers.Serializer):
-    """Só o nome é editável (#233); outros campos são recusados."""
+    """Nome e cursos procurados são editáveis; outros campos são recusados."""
 
     name = serializers.CharField(max_length=150, trim_whitespace=True)
+    wanted_course_ids = StrictPrimaryKeyField(
+        many=True,
+        required=False,
+        source="wanted_courses",
+        queryset=Course.objects.all(),
+    )
+
+    def to_internal_value(self, data):
+        # Antes de resolver os ids: o campo faz uma consulta por item.
+        ids = data.get("wanted_course_ids") if hasattr(data, "get") else None
+        if isinstance(ids, list) and len(ids) > 50:
+            raise serializers.ValidationError(
+                {"wanted_course_ids": "Informe no máximo 50 cursos."}
+            )
+        return super().to_internal_value(data)
 
     def validate(self, attrs):
         extra = set(self.initial_data) - set(self.fields)
