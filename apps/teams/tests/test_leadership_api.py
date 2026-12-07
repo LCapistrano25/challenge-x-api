@@ -755,6 +755,7 @@ def test_professor_nao_decide_solicitacao_ja_decidida():
     )
 
     assert response.status_code == 409
+    assert response.json()["error"]["code"] == "leadership_request_not_pending"
 
     leadership_request.refresh_from_db()
     assert leadership_request.status == RequestStatus.REJECTED
@@ -859,6 +860,7 @@ def test_professor_nao_decide_solicitacao_de_equipe_com_lider_ativo():
     )
 
     assert response.status_code == 409
+    assert response.json()["error"]["code"] == "team_has_leader"
 
     leadership_request.refresh_from_db()
     assert leadership_request.status == RequestStatus.PENDING

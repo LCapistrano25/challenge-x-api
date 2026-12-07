@@ -33,6 +33,16 @@ class LeadershipRequestReviewPermissionDenied(LeadershipRequestReviewRejected):
     http_status = HTTPStatus.FORBIDDEN
 
 
+class LeadershipRequestReviewNotPending(LeadershipRequestReviewRejected):
+    code = "leadership_request_not_pending"
+    default_message = "Esta solicitação não está mais pendente."
+
+
+class LeadershipRequestReviewTeamHasLeader(LeadershipRequestReviewRejected):
+    code = "team_has_leader"
+    default_message = "A equipe já possui um líder ativo."
+
+
 class LeadershipRequestReviewInvalid(LeadershipRequestReviewRejected):
     code = "validation_error"
     http_status = HTTPStatus.BAD_REQUEST
@@ -107,9 +117,7 @@ def review_leadership_request(
     ensure_teacher_can_decide_leadership(teacher, team.project.challenge.course_id)
 
     if leadership_request.status != RequestStatus.PENDING:
-        raise LeadershipRequestReviewRejected(
-            "Esta solicitação não está mais pendente."
-        )
+        raise LeadershipRequestReviewNotPending()
 
     if team.status != TeamStatus.ACTIVE:
         raise LeadershipRequestReviewRejected(
@@ -122,7 +130,7 @@ def review_leadership_request(
         active=True,
         student__user__is_active=True,
     ).exists():
-        raise LeadershipRequestReviewRejected("A equipe já possui um líder ativo.")
+        raise LeadershipRequestReviewTeamHasLeader()
 
     requester_membership = (
         TeamMember.objects.select_for_update()

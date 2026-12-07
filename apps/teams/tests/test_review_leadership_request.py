@@ -209,13 +209,15 @@ def test_review_leadership_request_rejects_already_decided_request():
     with pytest.raises(
         LeadershipRequestReviewRejected,
         match="Esta solicitação não está mais pendente.",
-    ):
+    ) as error:
         review_leadership_request(
             actor=teacher.user,
             leadership_request_id=leadership_request.id,
             status=RequestStatus.APPROVED,
             decision_justification="Pedido aprovado.",
         )
+
+    assert error.value.code == "leadership_request_not_pending"
 
 
 def test_review_leadership_request_rejects_disqualified_team():
@@ -293,13 +295,15 @@ def test_review_leadership_request_rejects_team_with_active_leader():
     with pytest.raises(
         LeadershipRequestReviewRejected,
         match="A equipe já possui um líder ativo.",
-    ):
+    ) as error:
         review_leadership_request(
             actor=teacher.user,
             leadership_request_id=leadership_request.id,
             status=RequestStatus.APPROVED,
             decision_justification="Pedido aprovado.",
         )
+
+    assert error.value.code == "team_has_leader"
 
 
 def test_review_leadership_request_preserves_inactive_former_leader_role():
