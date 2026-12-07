@@ -990,6 +990,19 @@ op("post", "/api/auth/students", "authCompleteStudentProfile", "auth", "Concluir
           "Operação transacional; não retorna senha nem tokens do provedor."],
    conflicts=[("student_profile_exists", "O perfil de aluno já foi configurado."), ("registration_number_taken", "Matrícula já cadastrada.")],
    pend=["P-02"])
+SC["MyProfile"] = obj({"name": STR(ex="Maria Souza"), "email": EMAIL(), "registration_number": STR(ex="20261234"),
+                       "course": ref("CourseSummary"), "term": INT(ex=3, minimum=1),
+                       "about": TXT("Apresentação do aluno, até 500 caracteres; vazio é \"\". Nunca sai em rota pública, na busca de equipes nem na de alunos para convidar.", "Gosto de dados e de trabalho de campo.", maxLength=500)},
+                      ["name", "email", "registration_number", "course", "term", "about"])
+SC["MyProfileUpdate"] = obj({"about": TXT("Texto aparado; só espaços ou quebras de linha viram vazio.", "Gosto de dados e de trabalho de campo.", maxLength=500)},
+                            ["about"], strict=True, desc="Só about é aceito; qualquer outro campo é 400.")
+op("get", "/api/me/profile", "authGetMyProfile", "auth", "Consultar o meu perfil de aluno", ["RF19"], ["STUDENT"],
+   "Dados do aluno autenticado: nome, e-mail, matrícula, curso, período e apresentação.", ok=ref("MyProfile"))
+op("patch", "/api/me/profile", "authUpdateMyProfile", "auth", "Editar a minha apresentação", ["RF19"], ["STUDENT"],
+   "Grava o texto de apresentação do aluno autenticado, a qualquer momento.", body=ref("MyProfileUpdate"), ok=ref("MyProfile"),
+   rules=["Só about muda; nome, e-mail, matrícula, curso e período são somente leitura.",
+          "O texto é aparado; só espaços ou quebras de linha viram vazio. Mais de 500 caracteres ou valor que não seja texto: 400 validation_error.",
+          "A liderança das equipes que o aluno pedir para entrar, os colegas de equipe, professores do curso do desafio e a administração leem este texto."])
 op("post", "/api/auth/teachers", "authCompleteTeacherProfile", "auth", "Configurar perfil do professor",
    ["RF36.1"], ["TEACHER"], "Cria o perfil de professor (teacher) e os vínculos teacher_course com os cursos informados.",
    authz="Somente o próprio usuário autenticado.",

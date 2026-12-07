@@ -142,3 +142,28 @@ class EmailDomainUpdateSerializer(AtLeastOneFieldSerializer):
 
 class UserStatusUpdateSerializer(serializers.Serializer):
     active = serializers.BooleanField()
+
+
+class StrictTextField(serializers.CharField):
+    """Texto de verdade: número, lista e nulo dão 400 em vez de virar texto."""
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str):
+            self.fail("invalid")
+        return super().to_internal_value(data)
+
+
+class MyProfileUpdateSerializer(StrictAtLeastOneFieldSerializer):
+    about = StrictTextField(max_length=500, allow_blank=True)
+
+
+class MyProfileSerializer(serializers.Serializer):
+    name = serializers.CharField(source="user.name")
+    email = serializers.EmailField(source="user.email")
+    registration_number = serializers.CharField()
+    course = serializers.SerializerMethodField()
+    term = serializers.IntegerField()
+    about = serializers.CharField()
+
+    def get_course(self, student):
+        return {"id": student.course_id, "name": student.course.name}

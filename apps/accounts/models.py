@@ -134,6 +134,8 @@ class Student(TimeStampedModel):
         "core.Course", on_delete=models.PROTECT, related_name="students"
     )
     term = models.PositiveSmallIntegerField()
+    # Apresentação do aluno; nunca sai em rota pública (item 8, perfil e equipes).
+    about = models.TextField("sobre mim", blank=True, max_length=500)
 
     class Meta:
         verbose_name = "acadêmico"
