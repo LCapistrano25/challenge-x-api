@@ -8,9 +8,10 @@ from rest_framework.test import APIClient
 from apps.accounts.enums import UserRole
 from apps.accounts.factories import ExternalReviewerFactory, UserFactory
 from apps.editions.enums import EditionStatus
-from apps.editions.factories import EditionReviewerFactory
+from apps.editions.factories import EditionReviewerFactory, StageCriterionFactory
 from apps.evaluations.factories import (
     EvaluationFactory,
+    EvaluationItemFactory,
     FinalFormFactory,
     FinalQuestionFactory,
 )
@@ -66,5 +67,24 @@ def test_retificacao_de_criterio_nao_pontuado():
     assert_details(
         response,
         {"stage_criterion_id": ["O critério não foi pontuado nesta avaliação."]},
+    )
+    assert not ScoreRectification.objects.exists()
+
+
+def test_retificacao_com_a_mesma_nota():
+    evaluation = EvaluationFactory(finalized=True)
+    criterion = StageCriterionFactory(stage=evaluation.stage, max_score=Decimal("2.00"))
+    EvaluationItemFactory(
+        evaluation=evaluation, stage_criterion=criterion, points=Decimal("1.00")
+    )
+
+    response = client_for(UserFactory(role=UserRole.ADMIN)).post(
+        f"/api/admin/evaluations/{evaluation.pk}/rectifications",
+        {"stage_criterion_id": criterion.pk, "new_points": "1.00", "reason": "Ajuste."},
+        format="json",
+    )
+
+    assert_details(
+        response, {"non_field_errors": ["O novo valor deve ser diferente do atual."]}
     )
     assert not ScoreRectification.objects.exists()

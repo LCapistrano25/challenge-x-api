@@ -1,9 +1,10 @@
-from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import (
+    NON_FIELD_ERRORS,
     RequestDataTooBig,
     TooManyFieldsSent,
     TooManyFilesSent,
 )
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import Http404, JsonResponse
 from django.views.csrf import csrf_failure as django_csrf_failure
@@ -28,6 +29,9 @@ def custom_exception_handler(exc, context):
             if hasattr(exc, "error_dict")
             else {"non_field_errors": exc.messages}
         )
+        # full_clean() usa "__all__" no erro sem campo; no contrato é outro nome.
+        if NON_FIELD_ERRORS in details:
+            details["non_field_errors"] = details.pop(NON_FIELD_ERRORS)
         exc = ValidationError(details)
     # Http404 (get_object_or_404) e PermissionDenied do Django não têm default_code.
     elif isinstance(exc, Http404):
