@@ -776,6 +776,24 @@ Os lembretes por data dependem do comando `send_reminders` agendado no servidor 
 
 ---
 
+## 32. Cursos que a equipe procura
+
+- `Team` e `TeamListing` ganham `wanted_courses` (lista de `{id, name}`, por nome, obrigatória no schema; vazia quando a equipe não escolheu).
+- `PATCH /api/teams/{team_id}` aceita `wanted_course_ids` (opcional) além de `name`, que continua obrigatório. Omitido mantém os cursos; `[]` limpa; id repetido conta uma vez; id inexistente, lista com mais de 50 itens ou valor que não é lista de inteiros: 400 em `wanted_course_ids` (`maxItems: 50` no contrato). Só a liderança, com a formação aberta (403 `not_team_leader`, 409 `formation_closed`), como no nome.
+- Só informativo: não bloqueia pedido de outro curso e não se desmarca quando alguém entra. Curso excluído sai da lista.
+- Tela: seleção de cursos no diálogo "Editar equipe" (já marcados os atuais, enviando sempre `wanted_course_ids` junto do nome para não apagar nem esquecer). Na busca, "Cursos na equipe" (o campo `courses`, no lugar do rótulo "Liderança") e "Procurando" (`wanted_courses`, oculto se vazio).
+
+---
+
+## 33. Resumo do projeto e apresentação nos pedidos
+
+- `TeamListing.project` (`TeamProjectSummary`): `title`, `summary`, `objective`, `challenge` (`ChallengeSummary`, com curso e ODS) e `category` (ou `null`). É `null` enquanto a equipe não tem projeto ou desafio. Fora do desafio escolhido, `title` e `summary` podem vir `""`: mostre só os campos preenchidos. Sem e-mails, entregas, notas nem integrantes.
+- `JoinRequest.team` é agora `JoinRequestTeam`: `id`, `name`, `code` e `project` (mesmo resumo ou `null`). Vale para os pedidos recebidos pela liderança (`GET /api/teams/{id}/join-requests`), para `GET /api/me/join-requests` e para as respostas de criar e responder o pedido.
+- `about` (apresentação do aluno, `""` quando vazia) em `JoinRequest.student` e em `Team.members[].student`: liderança, colegas, professor do curso do desafio e admin. Não mostre nada quando vazio. **Nunca vem** em `TeamListing`, nas buscas de alunos para convidar nem em rota pública.
+- Tela: "Ver projeto" no cartão da equipe e no pedido enviado (sem projeto: "A equipe ainda não escolheu um desafio"); `about` no pedido recebido e no cartão de integrantes. Textos longos e com várias linhas: `white-space: pre-line` e quebra de palavra.
+
+---
+
 ## Checklist rápido
 
 - [ ] Remover `PUT .../project`; criar os 3 passos (desafio, dados, categoria)
@@ -809,6 +827,8 @@ Os lembretes por data dependem do comando `send_reminders` agendado no servidor 
 - [ ] Canvas de seis blocos com dicas, exibindo também o formato antigo; publicar junto com a API (item 29)
 - [ ] Sino de notificações para todos os perfis, com os links do item 30
 - [ ] Tela "Meu perfil" com o texto "Sobre mim" (item 31)
+- [ ] Cursos procurados no diálogo "Editar equipe" e na busca de equipes (item 32)
+- [ ] "Ver projeto" nos cartões e pedidos e `about` no pedido recebido e nos integrantes (item 33)
 
 ## Pontos em aberto (confirmar com o backend)
 

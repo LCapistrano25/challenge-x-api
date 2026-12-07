@@ -38,6 +38,11 @@ class Team(TimeStampedModel):
         blank=True,
     )
 
+    # Cursos que a equipe procura: só informativo, não bloqueia nenhum pedido.
+    wanted_courses = models.ManyToManyField(
+        "core.Course", blank=True, related_name="wanted_by_teams"
+    )
+
     class Meta:
         verbose_name = "equipe"
         verbose_name_plural = "equipes"

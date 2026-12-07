@@ -370,6 +370,18 @@ Table teams_leadershiprequest [headercolor: #6b2d7a] {
 	Note: 'solicitação de liderança (teams.LeadershipRequest)'
 }
 
+Table teams_team_wanted_courses [headercolor: #6b2d7a] {
+	id bigint [ pk, increment, note: 'ID' ]
+	team_id bigint [ not null ]
+	course_id bigint [ not null ]
+
+	indexes {
+		(team_id, course_id) [ unique ]
+	}
+
+	Note: 'Relacionamento team-course (teams.Team_wanted_courses)'
+}
+
 Table teams_team [headercolor: #6b2d7a] {
 	id bigint [ pk, increment, note: 'ID' ]
 	created_at timestamptz [ not null ]
@@ -943,6 +955,8 @@ Ref: teams_joinrequest.student_id > accounts_student.user_id [ delete: restrict 
 Ref: teams_leadershiprequest.team_id > teams_team.id [ delete: restrict ]
 Ref: teams_leadershiprequest.requester_id > accounts_student.user_id [ delete: restrict ]
 Ref: teams_leadershiprequest.teacher_id > accounts_teacher.user_id [ delete: restrict ]
+Ref: teams_team_wanted_courses.team_id > teams_team.id [ delete: cascade ]
+Ref: teams_team_wanted_courses.course_id > core_course.id [ delete: cascade ]
 Ref: teams_team.edition_id > editions_edition.id [ delete: restrict ]
 Ref: teams_team.disqualified_by_id > accounts_user.id [ delete: restrict ]
 Ref: teams_teammember.team_id > teams_team.id [ delete: restrict ]
