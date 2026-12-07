@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from http import HTTPStatus
 from types import SimpleNamespace
 
 import pytest
@@ -9,6 +10,7 @@ from django.utils import timezone
 from apps.accounts.enums import UserRole
 from apps.accounts.exceptions import NotTeacherActor
 from apps.accounts.factories import TeacherCourseFactory, TeacherFactory, UserFactory
+from apps.core.exceptions import BusinessRuleViolation
 from apps.editions.factories import StageCriterionFactory, StageFactory
 from apps.evaluations.enums import EvaluationStatus, ScoreStatus
 from apps.evaluations.exceptions import TeacherNotInCourse
@@ -135,8 +137,19 @@ def test_projeto_sem_entrega_valida_e_recusado(ctx):
 
 
 def test_pontos_acima_do_maximo_do_criterio_sao_recusados(ctx):
-    with pytest.raises(ValidationError, match="Máximo do critério"):
+    with pytest.raises(BusinessRuleViolation) as erro:
         avaliar(ctx, items=itens(ctx, p1="1.51"))
+
+    assert erro.value.code == "points_out_of_range"
+    assert erro.value.http_status == HTTPStatus.BAD_REQUEST
+    assert erro.value.details == {"points": ["Máximo do critério: 1.50."]}
+    assert not Evaluation.objects.exists()
+
+
+def test_pontos_iguais_ao_maximo_do_criterio_sao_aceitos(ctx):
+    avaliacao = avaliar(ctx, items=itens(ctx, p1="1.50"), finalize=True)
+
+    assert avaliacao.status == EvaluationStatus.FINALIZED
 
 
 def test_pontos_negativos_sao_recusados(ctx):
@@ -149,6 +162,15 @@ def test_criterio_de_outra_etapa_e_recusado(ctx):
 
     with pytest.raises(ValidationError, match="outra etapa"):
         avaliar(ctx, items=[{"stage_criterion": alheio, "points": Decimal("0.50")}])
+
+
+def test_criterio_de_outra_etapa_acima_do_maximo_nao_e_nota_fora_da_faixa(ctx):
+    alheio = StageCriterionFactory(
+        stage=StageFactory(edition=ctx.project.edition), max_score=Decimal("1.00")
+    )
+
+    with pytest.raises(ValidationError, match="outra etapa"):
+        avaliar(ctx, items=[{"stage_criterion": alheio, "points": Decimal("1.50")}])
 
 
 def test_finalizar_sem_todos_os_criterios_e_recusado(ctx):
