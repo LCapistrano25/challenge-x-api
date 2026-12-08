@@ -15,7 +15,29 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
 | API | `e2c137e` | 06/12/2026 | [2026-12-06](#2026-12-06--api--plano-8-perfil-do-aluno-e-equipes) |
-| Front | `1728832` | 07/12/2026 | [2026-12-07](#2026-12-07--front--formulário-da-avaliação-final-e-ajustes-de-layout-do-admin) |
+| Front | `f4aa9a4` | 07/12/2026 | [2026-12-07](#2026-12-07--front--login-em-tema-noite-meu-perfil-ícones-de-curso-e-acervo) |
+
+---
+
+## 2026-12-07 — Front — Login em tema noite, Meu perfil, ícones de curso e acervo
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** sem issue
+- **PRs:** challenge-x-frontend#118, #120, #121, #123 (branches → `developer`), #122 (para a branch da #120) e #124 (`developer` → `main`)
+- **Commit na `main`:** `f4aa9a4`
+- **O que mudou:**
+  - login em tema noite, na linguagem do painel público, com três colunas em telas largas, o símbolo oficial e X estático sem WebGL ou com movimento reduzido;
+  - "Meu perfil" redesenhado, com o editor "Sobre mim" em destaque, sem mudar regras;
+  - ícone do curso ao lado do nome nas telas;
+  - novo design do acervo, com seletor de edições e pódio por categoria.
+- **Contrato:** não mudou
+- **Migração:** não
+- **Deploy na homologação:** automático, 07/12/2026 (22:29, horário de Brasília)
+- **Verificação:** CI verde na `main` em `f4aa9a4` (lint, testes, build, auditoria, SonarCloud) e job de deploy com sucesso.
+- **Como desfazer:** PR de reversão da #124
+- **Pendências:**
+  - com o login por senha ligado, em 896x700 e 320x640 o botão "Entrar" fica abaixo da dobra; no celular a cena acrescenta cerca de 246 kB.
 
 ---
 
