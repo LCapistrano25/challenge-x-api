@@ -1,4 +1,5 @@
 import pytest
+from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIClient, APIRequestFactory
 
@@ -630,3 +631,12 @@ def test_limite_do_login_sobrevive_a_enxurrada_de_outros_emails():
 
     _, resposta = login(admin.email)
     assert resposta.status_code == 429
+
+
+@pytest.mark.django_db
+def test_email_enorme_nao_vira_chave_enorme_no_cache():
+    # O limite roda antes do serializer: o e-mail cru vira a chave do contador.
+    resposta = APIClient().post(LOGIN_URL, {"email": "a" * 1_000_000}, format="json")
+
+    assert resposta.status_code == 400
+    assert max(len(chave) for chave in cache._cache) < 300
