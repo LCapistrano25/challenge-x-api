@@ -706,8 +706,9 @@ class Seeder:
                 reference_url=f"https://desafiox.local/referencias/{team.code.lower()}"
                 if detail.random() < 0.5
                 else "",
-                # Depois da entrada do líder (até o 20º dia), antes do fim da formação.
-                declaration_accepted_at=base + detail.uniform(20, 30) * DAY,
+                # Depois da entrada do líder (até o 20º dia) e antes da dissolução
+                # das equipes desfeitas (29º dia), dentro da formação.
+                declaration_accepted_at=base + detail.uniform(20, 28) * DAY,
                 declaration_accepted_by=members[0].user,
                 challenge=challenge,
                 category=self.rng.choice(categories),
@@ -936,7 +937,8 @@ class Seeder:
             entry.team.status = TeamStatus.DISBANDED
             entry.team.situation = None
             entry.team.save(update_fields=["status", "situation", "updated_at"])
-            entry.team.members.update(active=False, left_at=base + 10 * DAY)
+            # Saída ainda na formação (RF23), depois de todas as entradas (até o 20º).
+            entry.team.members.update(active=False, left_at=base + 29 * DAY)
             entry.left, entry.members = entry.members, []
         for entry in disqualified:
             self._disqualify(
