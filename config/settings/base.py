@@ -162,5 +162,8 @@ REST_FRAMEWORK = {
     # Tentativas de login por e-mail (EmailRateThrottle).
     # shortcut: o cache padrão é por processo, então o limite vale por processo;
     # com mais de um processo em produção, apontar CACHES para um cache compartilhado.
-    "DEFAULT_THROTTLE_RATES": {"login": "5/min"},
+    # invitable_students: busca de colegas por usuário (ScopedRateThrottle). O
+    # front espera 300 ms sem digitar; 30/min sobra para quem digita e trava a
+    # varredura de todos os alunos.
+    "DEFAULT_THROTTLE_RATES": {"login": "5/min", "invitable_students": "30/min"},
 }
