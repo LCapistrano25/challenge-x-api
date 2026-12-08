@@ -128,3 +128,17 @@ def test_busca_e_limitada_por_minuto_por_aluno(edition):
     assert response.json()["error"]["code"] == "throttled"
     # O limite é de cada aluno: outro aluno continua buscando.
     assert client_for(StudentFactory().user).get(URL).status_code == 200
+
+
+def test_limite_da_busca_sobrevive_a_enxurrada_de_logins(edition):
+    rate = settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["invitable_students"]
+    client = client_for(StudentFactory().user)
+    for _ in range(int(rate.split("/")[0])):
+        client.get(URL)
+    # Cada e-mail novo no login vira uma entrada no cache; o anônimo não pode
+    # encher o cache a ponto de apagar o contador do aluno.
+    anonymous = APIClient()
+    for n in range(400):
+        anonymous.post("/api/auth/sessions/password", {"email": f"x{n}@lixo"})
+
+    assert client.get(URL).status_code == 429

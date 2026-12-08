@@ -148,6 +148,17 @@ ENABLE_API_DOCS = env.bool("ENABLE_API_DOCS", default=False)
 SESSION_COOKIE_AGE = 1800
 SESSION_SAVE_EVERY_REQUEST = True
 
+# Os limites de tentativa (login, busca de colegas) contam neste cache. O padrão
+# guarda 300 entradas e, cheio, apaga um terço sem olhar a validade: um anônimo
+# que tenta o login com 300 e-mails zeraria os contadores dos outros.
+# shortcut: 50 mil e-mails ainda apagam; se virar ataque real, cache compartilhado.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "OPTIONS": {"MAX_ENTRIES": 50_000},
+    }
+}
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "apps.core.authentication.SessionAuthentication",
@@ -160,8 +171,8 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "config.exception.custom_exception_handler",
     "DEFAULT_PAGINATION_CLASS": "config.pagination.DefaultPagination",
     # Tentativas de login por e-mail (EmailRateThrottle).
-    # shortcut: o cache padrão é por processo, então o limite vale por processo;
-    # com mais de um processo em produção, apontar CACHES para um cache compartilhado.
+    # shortcut: CACHES é por processo, então o limite vale por processo; com mais
+    # de um processo em produção, apontar CACHES para um cache compartilhado.
     # invitable_students: busca de colegas por usuário (ScopedRateThrottle). O
     # front espera 300 ms sem digitar; 30/min sobra para quem digita e trava a
     # varredura de todos os alunos.
