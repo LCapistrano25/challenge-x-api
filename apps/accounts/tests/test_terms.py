@@ -174,15 +174,16 @@ def test_versao_nova_pede_outro_aceite_e_guarda_o_antigo(monkeypatch):
     client = client_for(user)
     accept(client)
     old = TermsAcceptance.objects.get()
-    monkeypatch.setattr("apps.accounts.rules.TERMS_VERSION", "2")
+    new_version = f"{TERMS_VERSION}-nova"
+    monkeypatch.setattr("apps.accounts.rules.TERMS_VERSION", new_version)
 
     assert client.get("/api/auth/me").json()["terms_pending"] is True
-    assert accept(client, "1").status_code == 400
-    assert accept(client, "2").status_code == 204
+    assert accept(client, TERMS_VERSION).status_code == 400
+    assert accept(client, new_version).status_code == 204
     assert client.get("/api/auth/me").json()["terms_pending"] is False
     assert list(
         user.terms_acceptances.order_by("pk").values_list("version", "accepted_at")
-    )[0] == ("1", old.accepted_at)
+    )[0] == (TERMS_VERSION, old.accepted_at)
     assert user.terms_acceptances.count() == 2
 
 

@@ -14,8 +14,74 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
-| API | `052d039` | 06/12/2026 | [2026-12-06](#2026-12-06--api--planos-1-a-7-da-lista-de-0512) |
-| Front | `6e66d7d` | 06/12/2026 | [2026-12-06](#2026-12-06--front--telas-dos-planos-1-a-7-da-lista-de-0512) |
+| API | `e2c137e` | 06/12/2026 | [2026-12-06](#2026-12-06--api--plano-8-perfil-do-aluno-e-equipes) |
+| Front | `1728832` | 07/12/2026 | [2026-12-07](#2026-12-07--front--formulário-da-avaliação-final-e-ajustes-de-layout-do-admin) |
+
+---
+
+## 2026-12-07 — Front — Formulário da avaliação final e ajustes de layout do admin
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** sem issue
+- **PRs:** challenge-x-frontend#115 e challenge-x-frontend#116 (branches → `developer`) e challenge-x-frontend#119 (`developer` → `main`)
+- **Commit na `main`:** `1728832`
+- **O que mudou:**
+  - formulário da avaliação final do admin reorganizado: selo "Rascunho" ou "Publicado", resumo (perguntas, nota total possível e respostas escritas), uma pergunta aberta por vez, estado de salvamento, confirmação ao remover pergunta com texto e aviso com resumo ao publicar;
+  - seletor "Edição atual" sem corte, campos alinhados em "Dados da edição" e painel de notificações sem corte pelo cabeçalho.
+- **Contrato:** não mudou
+- **Migração:** não
+- **Deploy na homologação:** automático, 07/12/2026 (12:43, horário de Brasília)
+- **Verificação:** CI e job de deploy verdes na `main` em `1728832`. No formulário, 231 testes em `src/features/admin` e conferência com a API local (salvar, publicar, edição encerrada e largura de 375 px).
+- **Como desfazer:** PR de reversão da #119
+- **Pendências:** reordenar, duplicar, controle segmentado do tipo, salvamento automático e pré-visualização do formulário ficaram fora.
+
+---
+
+## 2026-12-06 — API — Plano 8: perfil do aluno e equipes
+
+- **Repositório:** API
+- **Tipo:** feat
+- **Issue:** #451
+- **PRs:** #452 (accounts) e #453 (teams) (branches → `developer`), #450 (histórico dos planos 1 a 7), #420 e #421 (correções) e #454 (`developer` → `main`)
+- **Commit na `main`:** `e2c137e`
+- **O que mudou:**
+  - perfil do aluno com texto de apresentação (`about`, até 500 caracteres), em `GET` e `PATCH /api/me/profile`, visível só à liderança, aos colegas, ao professor do curso do desafio e ao admin, nunca em rota pública;
+  - cursos que a equipe procura (`wanted_course_ids`, até 50), editados pela liderança com a formação aberta;
+  - resumo do projeto e apresentação do aluno nos pedidos de entrada e na busca de equipes, sem consulta repetida por pedido;
+  - #420: recusa campo extra na prorrogação de prazo da equipe; #421: responde 403 `permission_denied` ao professor sem vínculo na decisão de liderança.
+- **Contrato:** mudou (rotas e campos em `docs/api/mudancas-frontend.md`)
+- **Migração:** sim. `accounts/0008_student_about` e `teams/0007_team_wanted_courses`
+- **Deploy na homologação:** automático (job `deploy`), 06/12/2026 (23:07, horário de Brasília)
+- **Verificação:** CI verde em cada PR e na `main` em `e2c137e`, com o deploy; nos apps `accounts` e `teams`, 847 testes; contrato regenerado, validação com 0 erros e nenhuma migração pendente.
+- **Como desfazer:** PR de reversão da #454 e as migrações de volta (`teams/0007`, depois `accounts/0008`)
+- **Pendências:**
+  - textos dos termos e da privacidade ainda provisórios;
+  - formação de equipes da edição de teste já encerrada, então a edição dos cursos procurados só pode ser vista numa edição com a formação aberta.
+
+---
+
+## 2026-12-06 — Front — Plano 8, login novo e painel público
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** challenge-x-api#451
+- **PRs:** challenge-x-frontend#112 (plano 8), #98 e #99 (login), #100 e #108 (painel público e home do acadêmico), #87, #91 e #93 (correções), #111 e #113 (infra), #84, #109 e #110 (documentação) (branches → `developer`) e #114 (`developer` → `main`)
+- **Commit na `main`:** `5fbe9e8`
+- **O que mudou:**
+  - tela "Meu perfil" com o texto de apresentação, cursos que a equipe procura, "Ver projeto" na busca de equipes e apresentação do aluno nos pedidos;
+  - login redesenhado (moldura dividida, introdução animada da marca, fonte Sora, "Avaliador externo" como link);
+  - novo painel público e home do acadêmico repaginada;
+  - SonarCloud, CodeQL e OWASP ZAP no CI, e cabeçalhos de segurança no nginx;
+  - mapeamento de fluxos de ponta a ponta em `docs/mapeamento-fluxos` (referência de 02/12, defasada em relação à `developer`).
+- **Contrato:** a cópia do front foi sincronizada com a API (limite de 50 cursos procurados)
+- **Migração:** não
+- **Deploy na homologação:** automático, 06/12/2026 (23:06, horário de Brasília)
+- **Verificação:** CI verde em cada PR e na `main` em `5fbe9e8`, com o deploy.
+- **Como desfazer:** PR de reversão da #114
+- **Pendências:**
+  - o login novo não foi testado com uma conta real depois da atualização com a `developer`, nem em `prefers-reduced-motion`;
+  - o mapeamento de fluxos (`04`, `05` e `06`) precisa ser reconferido contra a `developer`.
 
 ---
 
