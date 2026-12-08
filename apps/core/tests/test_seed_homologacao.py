@@ -1,13 +1,19 @@
 from collections import defaultdict
+from datetime import UTC, datetime
 from io import StringIO
 
 import pytest
+from django.apps import apps as django_apps
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.core.management.color import no_style
+from django.db import connection
+from django.db.models import F
 
-from apps.accounts.models import Student, TeacherCourse, User
+from apps.accounts.models import Student, TeacherCourse, TermsAcceptance, User
 from apps.accounts.rules import TERMS_VERSION
-from apps.editions.enums import EditionStatus, FieldKind
+from apps.core.models import Course
+from apps.editions.enums import EditionStatus, FieldKind, StageKind
 from apps.editions.factories import EditionFactory
 from apps.editions.models import Edition, Stage
 from apps.editions.rules import ensure_stage_videos_are_valid
@@ -33,6 +39,12 @@ def rodar(**opcoes):
         **opcoes,
     )
     return saida.getvalue()
+
+
+def conta(saida, rotulo):
+    """E-mail da conta de teste que o comando lista com o rótulo."""
+    linha = next(x for x in saida.splitlines() if x.strip().startswith(rotulo))
+    return linha.split()[-1]
 
 
 def test_monta_o_banco_de_homologacao(settings):
@@ -106,6 +118,93 @@ def test_monta_o_banco_de_homologacao(settings):
         ensure_stage_videos_are_valid(lista)
     assert not User.objects.exclude(terms_acceptances__version=TERMS_VERSION).exists()
 
+    # Gravações diretas passam pelas validações do model, como no admin.
+    for model in (Project, Student, Team, TeacherCourse):
+        for obj in model.objects.all():
+            obj.full_clean()
+
+    # Item 1: um em cada três alunos sem apresentação.
+    assert len(abouts) / 4 <= abouts.count("") <= len(abouts) / 2
+
+    vigente = Edition.objects.get(status=EditionStatus.PUBLISHED)
+    # Item 2: cursos procurados só na edição vigente, em equipe ativa com vaga,
+    # cursos ativos e nunca o curso de quem já está na equipe.
+    procurando = Team.objects.filter(wanted_courses__isnull=False).distinct()
+    abertas = [
+        t
+        for t in Team.objects.filter(edition=vigente, status=TeamStatus.ACTIVE)
+        if t.members.filter(active=True).count() < vigente.max_members
+    ]
+    assert 0 < procurando.count() <= len(abertas)
+    for team in procurando:
+        assert team in abertas
+        cursos = set(team.wanted_courses.values_list("pk", flat=True))
+        assert 0 < len(cursos) <= 50
+        assert not Course.objects.filter(pk__in=cursos, active=False).exists()
+        atuais = set(
+            team.members.filter(active=True).values_list("student__course", flat=True)
+        )
+        assert not cursos & atuais, team.code
+
+    # Item 3: declaração aceita pelo líder, com ele na equipe, dentro da formação.
+    formacao = {s.edition_id: s for s in Stage.objects.filter(kind=StageKind.FORMATION)}
+    assert not Project.objects.filter(declaration_accepted_by__isnull=True).exists()
+    for project in Project.objects.select_related("team"):
+        aceite = project.declaration_accepted_at
+        etapa = formacao[project.edition_id]
+        assert etapa.starts_at <= aceite <= etapa.ends_at, project.team.code
+        lider = TeamMember.objects.get(team=project.team, role=MemberRole.LEADER)
+        assert lider.student.user_id == project.declaration_accepted_by_id
+        assert lider.joined_at <= aceite, project.team.code
+        assert lider.left_at is None or aceite <= lider.left_at, (
+            f"{project.team.code} ({project.team.status}): aceite em {aceite}, "
+            f"líder saiu em {lider.left_at}"
+        )
+
+    # Item 4: um coordenador em cada curso ativo, menos o último.
+    ativos = list(Course.objects.filter(active=True).order_by("name"))
+    coordenacao = TeacherCourse.objects.filter(is_coordinator=True)
+    assert sorted(coordenacao.values_list("course", flat=True)) == sorted(
+        c.pk for c in ativos[:-1]
+    )
+    assert not coordenacao.filter(active=False).exists()
+    assert coordenacao.filter(
+        teacher__user__email=conta(saida, "Professor coordenador de curso")
+    ).exists()
+
+    # Item 5: vídeos nas etapas das edições publicadas; a final fica sem.
+    for edicao in Edition.objects.exclude(status=EditionStatus.SETUP):
+        assert edicao.stages.exclude(videos=[]).exists()
+    assert not Stage.objects.filter(kind=StageKind.FINAL).exclude(videos=[]).exists()
+
+    # Item 7: toda edição com sorteio tem avaliação, só de sorteado do curso do
+    # desafio; o professor de "avaliações a fazer" tem projetos e nenhuma nota.
+    for edicao in Edition.objects.exclude(status=EditionStatus.SETUP):
+        avaliacoes = set(
+            Evaluation.objects.filter(project__edition=edicao).values_list(
+                "project_id", "teacher_id"
+            )
+        )
+        assert avaliacoes and avaliacoes <= assigned, edicao.name
+    assert not (
+        ProjectEvaluator.objects.filter(removed_at__isnull=True)
+        .exclude(course_id=F("project__challenge__course_id"))
+        .exists()
+    )
+    pendente = conta(saida, "Professor com avaliações a fazer (edição vigente)")
+    # Com 10 alunos por curso o curso dele pode não ter equipe ativa sorteável.
+    if Project.objects.filter(
+        edition=vigente,
+        team__status=TeamStatus.ACTIVE,
+        challenge__course__teacher_links__teacher__user__email=pendente,
+    ).exists():
+        assert ProjectEvaluator.objects.filter(
+            project__edition=vigente, teacher__user__email=pendente
+        ).exists()
+    assert not Evaluation.objects.filter(
+        project__edition=vigente, teacher__user__email=pendente
+    ).exists()
+
     edition = Edition.objects.get(status=EditionStatus.PUBLISHED)
     teams = Team.objects.filter(edition=edition)
     assert teams.filter(status=TeamStatus.DISQUALIFIED).exists()
@@ -165,3 +264,78 @@ def test_recusa_fora_de_desenvolvimento_e_homologacao(settings):
     settings.ALLOW_PASSWORD_LOGIN_FOR_ALL_ROLES = False
     with pytest.raises(CommandError, match="só roda"):
         rodar()
+
+
+def retrato():
+    """A carga sem chaves, senhas e carimbos de gravação."""
+    return {
+        "alunos": sorted(
+            Student.objects.values_list("user__email", "course__name", "about")
+        ),
+        "vinculos": sorted(
+            TeacherCourse.objects.values_list(
+                "teacher__user__email", "course__name", "is_coordinator"
+            )
+        ),
+        "equipes": sorted(
+            (t.code, t.name, t.status, str(t.situation))
+            + tuple(sorted(t.wanted_courses.values_list("name", flat=True)))
+            for t in Team.objects.all()
+        ),
+        "projetos": sorted(
+            Project.objects.values_list(
+                "team__code",
+                "title",
+                "problem",
+                "methodology",
+                "target_audience",
+                "location",
+                "advisor_name",
+                "advisor_email",
+                "reference_url",
+                "declaration_accepted_at",
+                "declaration_accepted_by__email",
+            )
+        ),  # fmt: skip
+        "videos": sorted(
+            (s.edition.name, s.name, str(s.videos))
+            for s in Stage.objects.select_related("edition")
+        ),
+        "sorteio": sorted(
+            ProjectEvaluator.objects.filter(removed_at__isnull=True).values_list(
+                "project__team__code", "teacher__user__email"
+            )
+        ),
+        "notas": sorted(
+            Evaluation.objects.values_list(
+                "project__team__code", "stage__name", "teacher__user__email", "status"
+            )
+        ),
+        "termos": sorted(TermsAcceptance.objects.values_list("user__email", "version")),
+    }
+
+
+def banco_de_migracao():
+    """Volta ao banco recém-migrado, com as sequências do zero (o uso real)."""
+    call_command("flush", interactive=False, verbosity=0, inhibit_post_migrate=True)
+    connection.creation.deserialize_db_from_string(connection._test_serialized_contents)
+    with connection.cursor() as cursor:
+        for sql in connection.ops.sequence_reset_sql(
+            no_style(), django_apps.get_models()
+        ):
+            cursor.execute(sql)
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_mesma_semente_gera_a_mesma_carga(settings, monkeypatch):
+    settings.DEBUG = True
+    agora = datetime(2026, 5, 4, 15, 0, tzinfo=UTC)
+    monkeypatch.setattr("django.utils.timezone.now", lambda: agora)
+    retratos = []
+    for _ in range(2):
+        banco_de_migracao()
+        rodar()
+        retratos.append(retrato())
+    for chave in retratos[0]:
+        assert retratos[0][chave], chave
+        assert retratos[0][chave] == retratos[1][chave], chave
