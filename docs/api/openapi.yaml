@@ -5628,7 +5628,7 @@ paths:
                 email: avaliador@instituicao.com
                 role: STUDENT
                 profile_completed: true
-                terms_version: '1'
+                terms_version: '2'
                 terms_pending: false
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -5689,7 +5689,7 @@ paths:
                 email: ana@a.catolica-to.edu.br
                 role: STUDENT
                 profile_completed: false
-                terms_version: '1'
+                terms_version: '2'
                 terms_pending: false
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -5765,7 +5765,7 @@ paths:
                 email: avaliador@instituicao.com
                 role: STUDENT
                 profile_completed: true
-                terms_version: '1'
+                terms_version: '2'
                 terms_pending: false
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -5815,7 +5815,7 @@ paths:
               course_id: 1
               registration_number: '202600123'
               term: 4
-              accepted_terms_version: '1'
+              accepted_terms_version: '2'
       responses:
         '201':
           description: Perfil criado.
@@ -5893,7 +5893,7 @@ paths:
             example:
               course_ids:
               - 1
-              accepted_terms_version: '1'
+              accepted_terms_version: '2'
       responses:
         '201':
           description: Perfil criado.
@@ -5958,7 +5958,7 @@ paths:
             schema:
               $ref: '#/components/schemas/TermsAcceptanceCreate'
             example:
-              accepted_terms_version: '1'
+              accepted_terms_version: '2'
       responses:
         '204':
           description: Aceite registrado.
@@ -11158,7 +11158,7 @@ components:
           description: Versão atual dos Termos de uso e da Política de privacidade (#418).
           maxLength: 20
           examples:
-          - '1'
+          - '2'
         terms_pending:
           type: boolean
           description: 'true só para aluno ou professor com perfil e sem aceite da versão atual: o frontend pede o aceite
@@ -11223,7 +11223,7 @@ components:
           description: Versão atual dos Termos de uso e da Política de privacidade (#418).
           maxLength: 20
           examples:
-          - '1'
+          - '2'
         terms_pending:
           type: boolean
           description: 'true só para aluno ou professor com perfil e sem aceite da versão atual: o frontend pede o aceite
@@ -11265,7 +11265,7 @@ components:
           minLength: 1
           maxLength: 20
           examples:
-          - '1'
+          - '2'
       required:
       - course_id
       - registration_number
@@ -11305,7 +11305,7 @@ components:
           minLength: 1
           maxLength: 20
           examples:
-          - '1'
+          - '2'
       required:
       - course_ids
       - accepted_terms_version
@@ -11319,7 +11319,7 @@ components:
           minLength: 1
           maxLength: 20
           examples:
-          - '1'
+          - '2'
       required:
       - accepted_terms_version
       additionalProperties: false

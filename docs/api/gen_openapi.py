@@ -201,9 +201,9 @@ SC["ChallengeSummary"] = obj({"id": INT(ex=15), "description": TXT(ex="Propor um
                              ["id", "description", "course", "sdg"])
 
 # ---------------------------------------------------------------- auth
-def TERMS_VERSION(): return STR("Versão atual dos Termos de uso e da Política de privacidade (#418).", "1", maxLength=20)
+def TERMS_VERSION(): return STR("Versão atual dos Termos de uso e da Política de privacidade (#418).", "2", maxLength=20)
 def TERMS_PENDING(): return BOOL("true só para aluno ou professor com perfil e sem aceite da versão atual: o frontend pede o aceite (#418).", False)
-def ACCEPTED_TERMS(): return STR("Versão dos termos aceita; precisa ser a atual, a terms_version da sessão (#418).", "1", minLength=1, maxLength=20)
+def ACCEPTED_TERMS(): return STR("Versão dos termos aceita; precisa ser a atual, a terms_version da sessão (#418).", "2", minLength=1, maxLength=20)
 SC["MicrosoftSessionRequest"] = obj({"code": STR("Authorization code recebido da Microsoft pelo frontend.", "0.AQ8A3x...")}, ["code"], strict=True)
 SC["MicrosoftSessionResponse"] = obj({
     "user_id": USER_ID(), "name": STR(ex="Ana Ribeiro"), "email": EMAIL(ex="ana@a.catolica-to.edu.br"),
