@@ -147,3 +147,116 @@ def _listing(team):
     response = client_for(StudentFactory().user).get("/api/teams")
     assert response.status_code == 200
     return _row(response, team)
+
+
+SUMMARY_KEYS = {
+    "title",
+    "summary",
+    "objective",
+    "problem",
+    "methodology",
+    "target_audience",
+    "location",
+    "advisor_name",
+    "reference_url",
+    "challenge",
+    "category",
+}
+
+
+def test_toda_rota_com_resumo_traz_exatamente_os_campos_do_contrato():
+    team = TeamFactory()
+    ProjectFactory(team=team, advisor_email=EMAIL, advisor_name="Dra. X")
+    join = JoinRequestFactory(team=team, student=StudentFactory())
+    applicant = StudentFactory()
+    now = timezone.now()
+    StageFactory(
+        edition=team.edition,
+        formation=True,
+        starts_at=now - timedelta(days=1),
+        ends_at=now + timedelta(days=7),
+    )
+    leader = client_for(leader_of(team))
+
+    listing = client_for(applicant.user).get("/api/teams")
+    received = leader.get(f"/api/teams/{team.pk}/join-requests")
+    mine = client_for(join.student.user).get("/api/me/join-requests")
+    created = client_for(applicant.user).post(
+        f"/api/teams/{team.pk}/join-requests", {"message": "oi"}, format="json"
+    )
+    responded = leader.post(
+        f"/api/join-requests/{join.pk}/respond", {"status": "REJECTED"}, format="json"
+    )
+
+    responses = (listing, received, mine, created, responded)
+    assert [r.status_code for r in responses] == [200, 200, 200, 201, 200]
+    projects = [
+        _row(listing, team)["project"],
+        received.json()[0]["team"]["project"],
+        mine.json()[0]["team"]["project"],
+        created.json()["team"]["project"],
+        responded.json()["team"]["project"],
+    ]
+    for project in projects:
+        assert set(project) == SUMMARY_KEYS
+        assert project["advisor_name"] == "Dra. X"
+
+
+def test_pedido_para_equipe_sem_projeto_traz_resumo_nulo():
+    team = TeamFactory()
+    join = JoinRequestFactory(team=team, student=StudentFactory())
+
+    mine = client_for(join.student.user).get("/api/me/join-requests")
+    received = client_for(leader_of(team)).get(f"/api/teams/{team.pk}/join-requests")
+
+    assert mine.json()[0]["team"]["project"] is None
+    assert received.json()[0]["team"]["project"] is None
+
+
+def test_pedido_para_equipe_com_projeto_sem_desafio_traz_resumo_nulo():
+    team = TeamFactory()
+    ProjectFactory(team=team, challenge=None, advisor_email=EMAIL)
+    join = JoinRequestFactory(team=team, student=StudentFactory())
+
+    mine = client_for(join.student.user).get("/api/me/join-requests")
+
+    assert mine.json()[0]["team"]["project"] is None
+    assert EMAIL not in mine.content.decode()
+
+
+def test_pedidos_recebidos_tem_o_mesmo_numero_de_queries_com_mais_pedidos():
+    team = TeamFactory()
+    ProjectFactory(team=team)
+    client = client_for(leader_of(team))
+
+    def count():
+        with CaptureQueriesContext(connection) as queries:
+            response = client.get(f"/api/teams/{team.pk}/join-requests")
+        assert response.status_code == 200
+        return len(queries)
+
+    JoinRequestFactory(team=team, student=StudentFactory())
+    few = count()
+    for _ in range(5):
+        JoinRequestFactory(team=team, student=StudentFactory())
+
+    assert count() == few
+
+
+def test_resumo_do_projeto_nao_soma_queries_na_listagem():
+    # Integrantes e cursos já custam queries por equipe (antes desta entrega);
+    # aqui só se mede o custo do resumo: com e sem projeto, mesmo número.
+    client = client_for(StudentFactory().user)
+    teams = [TeamFactory() for _ in range(4)]
+
+    def count():
+        with CaptureQueriesContext(connection) as queries:
+            response = client.get("/api/teams")
+        assert response.status_code == 200
+        return len(queries)
+
+    without = count()
+    for team in teams:
+        ProjectFactory(team=team)
+
+    assert count() == without
