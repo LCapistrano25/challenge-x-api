@@ -6652,6 +6652,8 @@ paths:
         - Registra professor, data e hora.
         - Recusa mantém a equipe sem líder; nova solicitação pode ser feita depois.
         - Notifica o solicitante (TEAM).
+        - Edição encerrada não aceita decisão (409 edition_closed, #466).
+        - Equipe desclassificada ou desfeita (409 team_disqualified) e solicitante que deixou a equipe (409 requester_not_member) não têm pedido decidido (#465).
 
         **Pendências relacionadas (api-pendencias.md):** P-24
       x-status: confirmed
@@ -6727,6 +6729,27 @@ paths:
                     error:
                       code: team_has_leader
                       message: A equipe já possui líder ativo.
+                      details: null
+                team_disqualified:
+                  summary: A equipe está desclassificada.
+                  value:
+                    error:
+                      code: team_disqualified
+                      message: A equipe está desclassificada.
+                      details: null
+                requester_not_member:
+                  summary: O solicitante não é mais um integrante ativo da equipe.
+                  value:
+                    error:
+                      code: requester_not_member
+                      message: O solicitante não é mais um integrante ativo da equipe.
+                      details: null
+                edition_closed:
+                  summary: A edição está encerrada e não pode ser alterada.
+                  value:
+                    error:
+                      code: edition_closed
+                      message: A edição está encerrada e não pode ser alterada.
                       details: null
   /api/me/dashboard:
     get:
