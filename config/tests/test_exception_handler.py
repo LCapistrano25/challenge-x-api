@@ -87,6 +87,21 @@ def test_validation_error_do_django_sem_campo():
     }
 
 
+def test_validation_error_do_django_de_constraint_vai_para_non_field_errors():
+    # O full_clean() põe o erro sem campo (constraint) na chave "__all__".
+    erro = DjangoValidationError(
+        {"__all__": ["Valores repetidos."], "reason": ["Informe o motivo."]}
+    )
+
+    resposta = respond(erro)
+
+    assert_error(resposta, 400, "validation_error")
+    assert resposta.data["error"]["details"] == {
+        "non_field_errors": ["Valores repetidos."],
+        "reason": ["Informe o motivo."],
+    }
+
+
 # Exceções da aplicação
 
 
