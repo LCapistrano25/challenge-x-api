@@ -20,9 +20,9 @@ Coluna **Resultado**: `ok`, `falhou #N` ou `bloqueado`. Siga a ordem: os passos 
 | # | Perfil | Chamada | Corpo | Esperado | Resultado |
 |---|---|---|---|---|---|
 | 1 | novoaluno | `GET /api/auth/me` | — | **200**, `role: STUDENT` | |
-| 2 | novoaluno | `POST /api/auth/students` | `{"course_id":{COURSE_ES},"registration_number":"SEED001","term":3,"accepted_terms_version":"1"}` | **409** `registration_number_taken` | |
-| 3 | novoaluno | `POST /api/auth/students` | `{"course_id":{COURSE_ES},"registration_number":"N0001","term":99,"accepted_terms_version":"1"}` | **400** `validation_error` em `term` | |
-| 4 | novoaluno | `POST /api/auth/students` | `{"course_id":{COURSE_ES},"registration_number":"N0001","term":3,"accepted_terms_version":"1"}` | **201**, `{"student": {"user_id": ...}}` | |
+| 2 | novoaluno | `POST /api/auth/students` | `{"course_id":{COURSE_ES},"registration_number":"SEED001","term":3,"accepted_terms_version":"2"}` | **409** `registration_number_taken` | |
+| 3 | novoaluno | `POST /api/auth/students` | `{"course_id":{COURSE_ES},"registration_number":"N0001","term":99,"accepted_terms_version":"2"}` | **400** `validation_error` em `term` | |
+| 4 | novoaluno | `POST /api/auth/students` | `{"course_id":{COURSE_ES},"registration_number":"N0001","term":3,"accepted_terms_version":"2"}` | **201**, `{"student": {"user_id": ...}}` | |
 | 5 | novoaluno | repetir o passo 4 | o mesmo | **409** `student_profile_exists` | |
 | 6 | professor | `POST /api/auth/students` | o do passo 4 | **403** | |
 

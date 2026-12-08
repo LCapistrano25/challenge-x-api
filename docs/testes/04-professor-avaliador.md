@@ -19,8 +19,8 @@ Coluna **Resultado**: `ok`, `falhou #N` ou `bloqueado`.
 
 | # | Perfil | Chamada | Corpo | Esperado | Resultado |
 |---|---|---|---|---|---|
-| 1 | novoprof | `POST /api/auth/teachers` | `{"course_ids":[999999],"accepted_terms_version":"1"}` | **400** (curso inexistente) | |
-| 2 | novoprof | `POST /api/auth/teachers` | `{"course_ids":[{OTHER_COURSE}],"accepted_terms_version":"1"}` | **201**, `{"teacher": {"user_id": ...}}` | |
+| 1 | novoprof | `POST /api/auth/teachers` | `{"course_ids":[999999],"accepted_terms_version":"2"}` | **400** (curso inexistente) | |
+| 2 | novoprof | `POST /api/auth/teachers` | `{"course_ids":[{OTHER_COURSE}],"accepted_terms_version":"2"}` | **201**, `{"teacher": {"user_id": ...}}` | |
 | 3 | novoprof | repetir o passo 2 | — | **409** `teacher_profile_exists` | |
 | 4 | aluno | `POST /api/auth/teachers` | o do passo 2 | **403** | |
 | 5 | novoprof | `GET /api/projects/{PROJECT_A}/stages/{STAGE_ENCERRADA}/evaluation` | — | **403** `teacher_not_in_course` | |
