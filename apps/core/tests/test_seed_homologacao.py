@@ -315,10 +315,12 @@ def retrato():
     }
 
 
-def banco_de_migracao():
+def banco_de_migracao(migrado):
     """Volta ao banco recém-migrado, com as sequências do zero (o uso real)."""
+    # Confere já as FKs adiadas: com elas pendentes o TRUNCATE do flush falha.
+    connection.check_constraints()
     call_command("flush", interactive=False, verbosity=0, inhibit_post_migrate=True)
-    connection.creation.deserialize_db_from_string(connection._test_serialized_contents)
+    connection.creation.deserialize_db_from_string(migrado)
     with connection.cursor() as cursor:
         for sql in connection.ops.sequence_reset_sql(
             no_style(), django_apps.get_models()
@@ -326,14 +328,17 @@ def banco_de_migracao():
             cursor.execute(sql)
 
 
-@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_mesma_semente_gera_a_mesma_carga(settings, monkeypatch):
+    # Teste comum, não transacional: o retrato do banco migrado sai daqui e o
+    # rollback devolve o banco. Com serialized_rollback a preparação quebrava
+    # depois de outro teste transacional (content types recriados com outro id).
+    migrado = connection.creation.serialize_db_to_string()
     settings.DEBUG = True
     agora = datetime(2026, 5, 4, 15, 0, tzinfo=UTC)
     monkeypatch.setattr("django.utils.timezone.now", lambda: agora)
     retratos = []
     for _ in range(2):
-        banco_de_migracao()
+        banco_de_migracao(migrado)
         rodar()
         retratos.append(retrato())
     for chave in retratos[0]:
