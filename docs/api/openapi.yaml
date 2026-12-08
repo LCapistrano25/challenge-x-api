@@ -5628,7 +5628,7 @@ paths:
                 email: avaliador@instituicao.com
                 role: STUDENT
                 profile_completed: true
-                terms_version: '1'
+                terms_version: '2'
                 terms_pending: false
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -5689,7 +5689,7 @@ paths:
                 email: ana@a.catolica-to.edu.br
                 role: STUDENT
                 profile_completed: false
-                terms_version: '1'
+                terms_version: '2'
                 terms_pending: false
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -5765,7 +5765,7 @@ paths:
                 email: avaliador@instituicao.com
                 role: STUDENT
                 profile_completed: true
-                terms_version: '1'
+                terms_version: '2'
                 terms_pending: false
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -5815,7 +5815,7 @@ paths:
               course_id: 1
               registration_number: '202600123'
               term: 4
-              accepted_terms_version: '1'
+              accepted_terms_version: '2'
       responses:
         '201':
           description: Perfil criado.
@@ -5893,7 +5893,7 @@ paths:
             example:
               course_ids:
               - 1
-              accepted_terms_version: '1'
+              accepted_terms_version: '2'
       responses:
         '201':
           description: Perfil criado.
@@ -5958,7 +5958,7 @@ paths:
             schema:
               $ref: '#/components/schemas/TermsAcceptanceCreate'
             example:
-              accepted_terms_version: '1'
+              accepted_terms_version: '2'
       responses:
         '204':
           description: Aceite registrado.
@@ -6891,8 +6891,10 @@ paths:
 
         **Regras de negócio:**
         - search é obrigatório, com pelo menos 3 caracteres, e busca pelo nome (400 validation_error).
+        - Somente durante o prazo da etapa FORMATION, como o criar equipe (409 formation_closed).
         - Escopo: a edição vigente (publicada). Mesmas regras de teamsListInvitableStudents: alunos ativos, com e-mail confirmado e sem equipe ativa na edição; o próprio aluno fica de fora.
-        - Sem restrição por curso. Ordenado por nome.
+        - Sem restrição por curso. Ordenado por nome. No máximo 20 por página.
+        - Até 30 buscas por minuto por usuário, somando as duas buscas de alunos para convidar (teamsListInvitableStudents e teamsListMyInvitableStudents); acima disso, 429 throttled até o minuto zerar (#399).
       x-status: confirmed
       x-requirements:
       - RF22
@@ -6901,7 +6903,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/StudentNameSearch'
       - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+      - $ref: '#/components/parameters/SearchPageSize'
       responses:
         '200':
           description: Operação concluída.
@@ -6941,6 +6943,13 @@ paths:
                       code: no_current_edition
                       message: Não há edição vigente.
                       details: null
+                formation_closed:
+                  summary: O prazo de formação de equipes está encerrado.
+                  value:
+                    error:
+                      code: formation_closed
+                      message: O prazo de formação de equipes está encerrado.
+                      details: null
                 student_already_in_team:
                   summary: Você já participa de uma equipe ativa nesta edição.
                   value:
@@ -6948,6 +6957,8 @@ paths:
                       code: student_already_in_team
                       message: Você já participa de uma equipe ativa nesta edição.
                       details: null
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/me/invitations:
     get:
       tags:
@@ -8989,8 +9000,10 @@ paths:
 
         **Regras de negócio:**
         - search é obrigatório, com pelo menos 3 caracteres, e busca pelo nome (400 validation_error).
+        - Somente durante a formação, como o convite: a etapa FORMATION aberta ou a janela extra da equipe (409 formation_closed).
         - Só alunos ativos, com e-mail confirmado e sem equipe ativa na edição da equipe (as regras do convite); quem já tem convite pendente desta equipe fica de fora.
-        - Sem restrição por curso. Ordenado por nome.
+        - Sem restrição por curso. Ordenado por nome. No máximo 20 por página.
+        - Até 30 buscas por minuto por usuário, somando as duas buscas de alunos para convidar (teamsListInvitableStudents e teamsListMyInvitableStudents); acima disso, 429 throttled até o minuto zerar (#399).
 
         **Pendências relacionadas (api-pendencias.md):** P-13
       x-status: confirmed
@@ -9004,7 +9017,7 @@ paths:
       - $ref: '#/components/parameters/TeamId'
       - $ref: '#/components/parameters/StudentNameSearch'
       - $ref: '#/components/parameters/Page'
-      - $ref: '#/components/parameters/PageSize'
+      - $ref: '#/components/parameters/SearchPageSize'
       responses:
         '200':
           description: Operação concluída.
@@ -9030,6 +9043,22 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflito com uma regra de negócio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                formation_closed:
+                  summary: O prazo de formação de equipes está encerrado.
+                  value:
+                    error:
+                      code: formation_closed
+                      message: O prazo de formação de equipes está encerrado.
+                      details: null
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/teams/{team_id}/invitations:
     post:
       tags:
@@ -10500,6 +10529,15 @@ components:
       schema:
         type: integer
         default: 20
+    SearchPageSize:
+      name: page_size
+      in: query
+      required: false
+      description: 'Itens por página (P-38). Ausente, inválido ou menor que 1 usa 20; acima de 20 é limitado a 20, sem erro
+        (busca de pessoas, #399).'
+      schema:
+        type: integer
+        default: 20
     Search:
       name: search
       in: query
@@ -10687,6 +10725,22 @@ components:
             error:
               code: not_found
               message: Recurso não encontrado.
+              details: null
+    TooManyRequests:
+      description: Limite de requisições excedido. O cabeçalho `Retry-After` traz os segundos até liberar.
+      headers:
+        Retry-After:
+          description: Segundos até a próxima requisição ser aceita.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: throttled
+              message: Pedido foi suprimido. Espera-se que esteja diponível em 59 segundos.
               details: null
   schemas:
     UserRole:
@@ -11158,7 +11212,7 @@ components:
           description: Versão atual dos Termos de uso e da Política de privacidade (#418).
           maxLength: 20
           examples:
-          - '1'
+          - '2'
         terms_pending:
           type: boolean
           description: 'true só para aluno ou professor com perfil e sem aceite da versão atual: o frontend pede o aceite
@@ -11223,7 +11277,7 @@ components:
           description: Versão atual dos Termos de uso e da Política de privacidade (#418).
           maxLength: 20
           examples:
-          - '1'
+          - '2'
         terms_pending:
           type: boolean
           description: 'true só para aluno ou professor com perfil e sem aceite da versão atual: o frontend pede o aceite
@@ -11265,7 +11319,7 @@ components:
           minLength: 1
           maxLength: 20
           examples:
-          - '1'
+          - '2'
       required:
       - course_id
       - registration_number
@@ -11305,7 +11359,7 @@ components:
           minLength: 1
           maxLength: 20
           examples:
-          - '1'
+          - '2'
       required:
       - course_ids
       - accepted_terms_version
@@ -11319,7 +11373,7 @@ components:
           minLength: 1
           maxLength: 20
           examples:
-          - '1'
+          - '2'
       required:
       - accepted_terms_version
       additionalProperties: false

@@ -9,6 +9,7 @@ manuais precisam. As notas e os resultados saem dos próprios casos de uso.
 import random
 import string
 import unicodedata
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal
@@ -28,6 +29,8 @@ from apps.accounts.models import (
     TeacherCourse,
     User,
 )
+from apps.accounts.rules import TERMS_VERSION
+from apps.accounts.use_cases.accept_terms import accept_terms
 from apps.core.models import Course, Sdg
 from apps.editions.enums import EditionStatus, FieldKind, StageKind
 from apps.editions.models import (
@@ -41,6 +44,7 @@ from apps.editions.models import (
     StageCriterion,
     StageSubmissionField,
 )
+from apps.editions.use_cases.set_stage_videos import set_stage_videos
 from apps.evaluations.enums import EvaluationStatus, FinalEvaluationStatus, QuestionKind
 from apps.evaluations.models import (
     Evaluation,
@@ -49,6 +53,7 @@ from apps.evaluations.models import (
     FinalEvaluation,
     FinalForm,
     FinalQuestion,
+    ProjectEvaluator,
 )
 from apps.evaluations.use_cases.apply_zero_for_missing_submission import (
     apply_zero_for_missing_submission,
@@ -210,6 +215,46 @@ SWOT_TEXTS = {
         "Instabilidade da conexão em áreas rurais", "Exigências da LGPD",
     ),
 }  # fmt: skip
+ABOUT_TEXTS = (
+    "Gosto de programar e quero aplicar o que aprendo em problemas reais.",
+    "Tenho experiência com design de interfaces e pesquisa com usuários.",
+    "Busco uma equipe para desenvolver um projeto de impacto social.",
+    "Já participei de um hackathon e gosto de apresentar ideias.",
+    "Trabalho no comércio e entendo bem as dificuldades de quem empreende.",
+    "Curto análise de dados e planilhas; posso cuidar dos números do projeto.",
+    "Moro no interior e conheço de perto os problemas do campo.",
+)
+PROBLEMS = (
+    "Sem uma solução como {p}, as famílias andam longe atrás do serviço.",
+    "Falta informação organizada sobre o tema, e as decisões são tomadas no escuro.",
+    "O atendimento atual é lento e deixa de fora quem mora longe do centro.",
+    "Os dados existem, mas ficam espalhados e ninguém consegue usá-los.",
+    "O custo da solução comercial é alto demais para a comunidade.",
+)
+METHODOLOGIES = (
+    "Entrevistas com o público, protótipo em papel, versão digital e teste piloto.",
+    "Ciclos quinzenais: levantar requisitos, construir, testar com usuários e ajustar.",
+    "Diagnóstico em campo, oficina de cocriação e validação com indicadores.",
+    "Revisão de literatura, desenho da solução e piloto em uma escola parceira.",
+)
+PROJECT_AUDIENCES = (
+    "Agricultores familiares", "Estudantes da rede pública", "Idosos e cuidadores",
+    "Moradores da periferia", "Pequenos empreendedores", "Comunidades ribeirinhas",
+)  # fmt: skip
+LOCATIONS = (
+    "Palmas (TO)", "Porto Nacional (TO)", "Paraíso do Tocantins (TO)",
+    "Gurupi (TO)", "Araguaína (TO)", "Zona rural de Palmas (TO)",
+)  # fmt: skip
+# Vídeos de orientação por etapa (RF07); a final fica sem vídeo.
+STAGE_VIDEOS = {
+    "Formação de equipes": [("Como montar a equipe", "formacao")],
+    "Ideação": [
+        ("Como preencher o Canvas", "canvas"),
+        ("Exemplos de ideias premiadas", "ideias"),
+    ],
+    "Protótipo": [("A análise SWOT na prática", "swot")],
+    "Pitch": [("Como gravar o pitch", "pitch"), ("Erros comuns no pitch", "erros")],
+}
 TICKET_SUBJECTS = (
     "Não consigo enviar a entrega",
     "Convite da equipe não aparece",
@@ -333,6 +378,9 @@ class Seeder:
         self._current_edition(year, semester, current_base)
         self._setup_edition(*self._next(year, semester))
         self._support_tickets()
+        # Termos já aceitos: as contas de teste não caem na tela de aceite.
+        for user in User.objects.filter(email__in=self.emails):
+            accept_terms(actor=user, version=TERMS_VERSION)
         return self.accounts
 
     def _admin(self, email: str, name: str) -> User:
@@ -382,6 +430,10 @@ class Seeder:
                         course=course,
                         term=term,
                         registration_number=f"{entry_year}{index:02d}{i:04d}",
+                        # Um em cada três sem apresentação, o caso do campo vazio.
+                        about=ABOUT_TEXTS[(index + i) % len(ABOUT_TEXTS)]
+                        if i % 3
+                        else "",
                     )
                 )
         User.objects.bulk_create(users)
@@ -391,12 +443,19 @@ class Seeder:
         by_course: dict[int, list[Teacher]] = {c.pk: [] for c in self.courses}
         links = []
         for course in self.courses:
-            for _ in range(3):
+            for n in range(3):
                 user = self._person(TEACHER_DOMAIN, UserRole.TEACHER)
                 user.save()
                 teacher = Teacher.objects.create(user=user)
                 by_course[course.pk].append(teacher)
-                links.append(TeacherCourse(teacher=teacher, course=course))
+                # O primeiro coordena o curso (RF40); o último curso fica sem.
+                links.append(
+                    TeacherCourse(
+                        teacher=teacher,
+                        course=course,
+                        is_coordinator=n == 0 and course != self.courses[-1],
+                    )
+                )
         # Alguns professores dão aula em dois cursos (RF10).
         for course, other in list(zip(self.courses, self.courses[1:], strict=False))[
             :5
@@ -407,6 +466,9 @@ class Seeder:
         TeacherCourse.objects.bulk_create(links)
         shared = by_course[self.courses[0].pk][0]
         self.accounts["Professor em dois cursos"] = shared.user.email
+        self.accounts["Professor coordenador de curso"] = by_course[self.courses[1].pk][
+            0
+        ].user.email
         self.accounts["Professor com avaliações a fazer (edição vigente)"] = by_course[
             self.courses[1].pk
         ][1].user.email
@@ -499,6 +561,15 @@ class Seeder:
                     max_score=Decimal(score) if score else None,
                     min_evaluations=minimum,
                 )
+            )
+        for stage in stages:
+            set_stage_videos(
+                actor=self.admin,
+                stage=stage,
+                videos=[
+                    {"title": title, "url": f"https://desafiox.local/videos/{slug}"}
+                    for title, slug in STAGE_VIDEOS.get(stage.name, [])
+                ],
             )
         ideation, prototype, pitch = stages[1:4]
         StageSubmissionField.objects.bulk_create(
@@ -612,6 +683,10 @@ class Seeder:
             if title in titles:
                 title = f"{title} — {team.code}"
             titles.add(title)
+            # Gerador próprio por projeto, como em _item: não muda o resto da carga.
+            detail = random.Random(title)
+            advisor = detail.choice(self.teachers_by_course[challenge.course_id]).user
+            advisor = advisor if detail.random() < 0.7 else None
             project = Project(
                 team=team,
                 edition=edition,
@@ -622,6 +697,19 @@ class Seeder:
                     f"{challenge.sdg.number}."
                 ),
                 objective="Validar a solução com o público-alvo até o fim da edição.",
+                problem=detail.choice(PROBLEMS).format(p=title),
+                methodology=detail.choice(METHODOLOGIES),
+                target_audience=detail.choice(PROJECT_AUDIENCES),
+                location=detail.choice(LOCATIONS),
+                advisor_name=advisor.name if advisor else "",
+                advisor_email=advisor.email if advisor else "",
+                reference_url=f"https://desafiox.local/referencias/{team.code.lower()}"
+                if detail.random() < 0.5
+                else "",
+                # Depois da entrada do líder (até o 20º dia) e antes da dissolução
+                # das equipes desfeitas (29º dia), dentro da formação.
+                declaration_accepted_at=base + detail.uniform(20, 28) * DAY,
+                declaration_accepted_by=members[0].user,
                 challenge=challenge,
                 category=self.rng.choice(categories),
             )
@@ -728,10 +816,20 @@ class Seeder:
         )
         return evaluation
 
-    def _assign_evaluators(self, edition) -> None:
-        """Atribui quem avaliou e sorteia o resto, como o comando faria."""
+    def _assign_evaluators(self, edition) -> dict[int, list[Teacher]]:
+        """Sorteia os avaliadores, como o comando faria; devolve os de cada projeto."""
         # Sorteio com semente própria: não muda o restante da carga.
         draw_evaluators(edition=edition, rng=random.Random(edition.pk))
+        assigned = defaultdict(list)
+        for link in (
+            ProjectEvaluator.objects.filter(
+                project__edition=edition, removed_at__isnull=True
+            )
+            .select_related("teacher")
+            .order_by("pk")
+        ):
+            assigned[link.project_id].append(link.teacher)
+        return assigned
 
     def _course_teachers(self, entry: Entry) -> list[Teacher]:
         return self.teachers_by_course[entry.project.challenge.course_id]
@@ -749,6 +847,8 @@ class Seeder:
                 entry, base + 40 * DAY, "Plágio comprovado na entrega da ideação."
             )
         active = entries[:-2]
+        # Sorteio antes das notas: cada professor avalia os projetos dele (RF37).
+        evaluators = self._assign_evaluators(edition)
         for entry in active:
             entry.project.status = ProjectStatus.COMPLETED
             entry.project.save(update_fields=["status", "updated_at"])
@@ -758,7 +858,7 @@ class Seeder:
                 self._deliver(
                     entry, stage, stage.starts_at, stage.ends_at, self.rng.randint(1, 2)
                 )
-                for teacher in self.rng.sample(self._course_teachers(entry), 2):
+                for teacher in evaluators[entry.project.pk]:
                     self._evaluate(entry, stage, teacher, finalized=True)
                 recalculate_stage_score(project=entry.project, stage=stage)
         for entry in active:
@@ -780,7 +880,6 @@ class Seeder:
                 )
         compute_awards(actor=self.admin, edition=edition)
         approve_finalists(actor=self.admin, edition=edition)
-        self._assign_evaluators(edition)  # o sorteio só vale em edição publicada
         edition.status = EditionStatus.CLOSED
         edition.closed_at = base + 160 * DAY
         edition.save(update_fields=["status", "closed_at", "updated_at"])
@@ -838,7 +937,8 @@ class Seeder:
             entry.team.status = TeamStatus.DISBANDED
             entry.team.situation = None
             entry.team.save(update_fields=["status", "situation", "updated_at"])
-            entry.team.members.update(active=False, left_at=base + 10 * DAY)
+            # Saída ainda na formação (RF23), depois de todas as entradas (até o 20º).
+            entry.team.members.update(active=False, left_at=base + 29 * DAY)
             entry.left, entry.members = entry.members, []
         for entry in disqualified:
             self._disqualify(
@@ -876,6 +976,8 @@ class Seeder:
                 granted_by=self.admin,
             )
 
+        # Sorteio antes das notas, depois das desclassificações e dissoluções.
+        evaluators = self._assign_evaluators(edition)
         pending_teacher = self.teachers_by_course[self.courses[1].pk][1]
         for i, entry in enumerate(regular):
             if entry.project.pk in extended or self.rng.random() < 0.1:
@@ -893,7 +995,7 @@ class Seeder:
                     submitted_at=ideation.ends_at + timedelta(hours=2),
                     notes="Enviada depois do prazo.",
                 )
-            teachers = [t for t in self._course_teachers(entry) if t != pending_teacher]
+            teachers = [t for t in evaluators[entry.project.pk] if t != pending_teacher]
             draw = self.rng.random()
             if draw < 0.6:
                 chosen = self.rng.sample(teachers, min(2, len(teachers)))
@@ -923,7 +1025,6 @@ class Seeder:
         reviewers = self._reviewer_links(edition, 8, scoped=2)
         self._final_form(edition, published=False)
         self._team_activity(edition, base, entries, regular, incomplete)
-        self._assign_evaluators(edition)
 
         leader, member = regular[5].leader, regular[5].members[1]
         self.accounts["Aluno líder de equipe completa"] = leader.user.email
@@ -948,6 +1049,20 @@ class Seeder:
         self.rng.shuffle(free)
         open_teams = [e for e in regular if len(e.members) < edition.max_members]
         formation_end = base + 30 * DAY
+
+        # Metade das equipes com vaga diz quais cursos procura.
+        Team.wanted_courses.through.objects.bulk_create(
+            Team.wanted_courses.through(team=entry.team, course=course)
+            for entry in open_teams[::2]
+            for course in random.Random(entry.team.code).sample(
+                [
+                    c
+                    for c in self.courses
+                    if c.pk not in {m.course_id for m in entry.members}
+                ],
+                2,
+            )
+        )
 
         # Quem saiu de uma equipe e hoje está sem equipe (histórico de saída).
         TeamMember.objects.bulk_create(

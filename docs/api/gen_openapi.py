@@ -85,7 +85,7 @@ def example(s):
             "email": "usuario@a.catolica-to.edu.br", "uri": "https://storage.projetox.edu.br/arquivo.pdf",
             "decimal": "2.50", "binary": None}.get(fmt, "texto")
 
-STD = {"400": "BadRequest", "401": "Unauthorized", "403": "Forbidden", "404": "NotFound"}
+STD = {"400": "BadRequest", "401": "Unauthorized", "403": "Forbidden", "404": "NotFound", "429": "TooManyRequests"}
 ALL = ["STUDENT", "TEACHER", "EXTERNAL_REVIEWER", "ADMIN"]
 
 def op(method, path, opid, tag, summary, rf, roles, desc, *, authz=None, rules=(), params=(),
@@ -201,9 +201,9 @@ SC["ChallengeSummary"] = obj({"id": INT(ex=15), "description": TXT(ex="Propor um
                              ["id", "description", "course", "sdg"])
 
 # ---------------------------------------------------------------- auth
-def TERMS_VERSION(): return STR("Versão atual dos Termos de uso e da Política de privacidade (#418).", "1", maxLength=20)
+def TERMS_VERSION(): return STR("Versão atual dos Termos de uso e da Política de privacidade (#418).", "2", maxLength=20)
 def TERMS_PENDING(): return BOOL("true só para aluno ou professor com perfil e sem aceite da versão atual: o frontend pede o aceite (#418).", False)
-def ACCEPTED_TERMS(): return STR("Versão dos termos aceita; precisa ser a atual, a terms_version da sessão (#418).", "1", minLength=1, maxLength=20)
+def ACCEPTED_TERMS(): return STR("Versão dos termos aceita; precisa ser a atual, a terms_version da sessão (#418).", "2", minLength=1, maxLength=20)
 SC["MicrosoftSessionRequest"] = obj({"code": STR("Authorization code recebido da Microsoft pelo frontend.", "0.AQ8A3x...")}, ["code"], strict=True)
 SC["MicrosoftSessionResponse"] = obj({
     "user_id": USER_ID(), "name": STR(ex="Ana Ribeiro"), "email": EMAIL(ex="ana@a.catolica-to.edu.br"),
@@ -940,6 +940,7 @@ PARAMS = {
     "NotificationId": pp("notification_id", {"type": "string", "format": "uuid"}, "Identificador da notificação."),
     "Page": qp("page", {"type": "integer", "minimum": 1, "default": 1}, "Número da página (P-38). Página inexistente ou inválida responde 404 not_found."),
     "PageSize": qp("page_size", {"type": "integer", "default": 20}, "Itens por página (P-38). Ausente, inválido ou menor que 1 usa 20; acima de 100 é limitado a 100, sem erro."),
+    "SearchPageSize": qp("page_size", {"type": "integer", "default": 20}, "Itens por página (P-38). Ausente, inválido ou menor que 1 usa 20; acima de 20 é limitado a 20, sem erro (busca de pessoas, #399)."),
     "Search": qp("search", {"type": "string"}, "Busca textual."),
     "StudentNameSearch": {"name": "search", "in": "query", "required": True, "description": "Parte do nome do aluno, com pelo menos 3 caracteres.",
                           "schema": {"type": "string", "minLength": 3}},
@@ -1308,6 +1309,7 @@ LEADER = "O usuário deve ser o LEADER ativo da equipe."
 FORM_CLOSED = ("formation_closed", "O prazo de formação de equipes está encerrado.")
 TEAM_FULL = ("team_full", "A equipe atingiu o limite máximo de integrantes.")
 IN_TEAM = ("student_already_in_team", "O aluno já participa de uma equipe nesta edição.")
+INVITABLE_RATE = "Até 30 buscas por minuto por usuário, somando as duas buscas de alunos para convidar (teamsListInvitableStudents e teamsListMyInvitableStudents); acima disso, 429 throttled até o minuto zerar (#399)."
 op("get", "/api/me/dashboard", "teamsGetStudentDashboard", "teams", "Painel do acadêmico", ["RF20", "RF51"], ["STUDENT"],
    "Informações da participação do aluno na edição vigente: equipe, projeto, cronograma, status das entregas, notas e pendências.",
    authz="Somente os dados do próprio aluno.", ok=ref("StudentDashboard"),
@@ -1345,17 +1347,22 @@ op("post", "/api/teams/{team_id}/invitations", "teamsCreateInvitation", "teams",
    conflicts=[FORM_CLOSED, TEAM_FULL, IN_TEAM, ("invitation_pending_exists", "Já existe convite pendente para este aluno.")], pend=["P-13"])
 op("get", "/api/teams/{team_id}/invitable-students", "teamsListInvitableStudents", "teams", "Buscar alunos para convidar", ["RF22"], ["STUDENT"],
    "Lista os alunos que a equipe pode convidar, para o popup de convite; o convite vai com o id como student_id.",
-   params=["TeamId", "StudentNameSearch"] + PAGE, ok=PInvitable, errs=["404"], authz=LEADER + " Erro 403: not_team_leader.",
+   params=["TeamId", "StudentNameSearch", "Page", "SearchPageSize"], ok=PInvitable, errs=["404", "429"], authz=LEADER + " Erro 403: not_team_leader.",
    rules=["search é obrigatório, com pelo menos 3 caracteres, e busca pelo nome (400 validation_error).",
+          "Somente durante a formação, como o convite: a etapa FORMATION aberta ou a janela extra da equipe (409 formation_closed).",
           "Só alunos ativos, com e-mail confirmado e sem equipe ativa na edição da equipe (as regras do convite); quem já tem convite pendente desta equipe fica de fora.",
-          "Sem restrição por curso. Ordenado por nome."], pend=["P-13"])
+          "Sem restrição por curso. Ordenado por nome. No máximo 20 por página.",
+          INVITABLE_RATE],
+   conflicts=[FORM_CLOSED], pend=["P-13"])
 op("get", "/api/me/invitable-students", "teamsListMyInvitableStudents", "teams", "Buscar alunos para convidar antes de criar a equipe", ["RF22"], ["STUDENT"],
    "Lista os alunos que o aluno autenticado pode convidar ao criar a equipe, para o popup do criar equipe; os convites vão com o id como student_id em TeamCreate.invitations (#399).",
-   params=["StudentNameSearch"] + PAGE, ok=PInvitable, authz="Aluno sem equipe ativa na edição vigente.",
+   params=["StudentNameSearch", "Page", "SearchPageSize"], ok=PInvitable, errs=["429"], authz="Aluno sem equipe ativa na edição vigente.",
    rules=["search é obrigatório, com pelo menos 3 caracteres, e busca pelo nome (400 validation_error).",
+          "Somente durante o prazo da etapa FORMATION, como o criar equipe (409 formation_closed).",
           "Escopo: a edição vigente (publicada). Mesmas regras de teamsListInvitableStudents: alunos ativos, com e-mail confirmado e sem equipe ativa na edição; o próprio aluno fica de fora.",
-          "Sem restrição por curso. Ordenado por nome."],
-   conflicts=[("no_current_edition", "Não há edição vigente."), ("student_already_in_team", "Você já participa de uma equipe ativa nesta edição.")])
+          "Sem restrição por curso. Ordenado por nome. No máximo 20 por página.",
+          INVITABLE_RATE],
+   conflicts=[("no_current_edition", "Não há edição vigente."), FORM_CLOSED, ("student_already_in_team", "Você já participa de uma equipe ativa nesta edição.")])
 op("get", "/api/teams/{team_id}/invitations", "teamsListInvitations", "teams", "Listar convites enviados pela equipe", ["RF22"], ["STUDENT"],
    "Lista os convites da equipe.", params=["TeamId", "InvitationStatusFilter"], ok=arr(ref("Invitation")), errs=["404"], authz=LEADER)
 op("get", "/api/me/invitations", "teamsListMyInvitations", "teams", "Listar convites recebidos", ["RF23"], ["STUDENT"],
@@ -1765,6 +1772,10 @@ spec = {
                           "example": err_example("permission_denied", "Você não tem permissão para executar esta operação.")}}},
             "NotFound": {"description": "Recurso inexistente ou inacessível ao usuário.", "content": {"application/json": {"schema": ref("Error"),
                          "example": err_example("not_found", "Recurso não encontrado.")}}},
+            "TooManyRequests": {"description": "Limite de requisições excedido. O cabeçalho `Retry-After` traz os segundos até liberar.",
+                                "headers": {"Retry-After": {"description": "Segundos até a próxima requisição ser aceita.", "schema": {"type": "integer"}}},
+                                "content": {"application/json": {"schema": ref("Error"),
+                                "example": err_example("throttled", "Pedido foi suprimido. Espera-se que esteja diponível em 59 segundos.")}}},
         },
         "schemas": SC,
     },

@@ -4,6 +4,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.generics import GenericAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.enums import UserRole
@@ -23,6 +24,7 @@ from apps.teams.models import (
     Team,
     TeamMember,
 )
+from apps.teams.rules import get_open_formation_stage, is_formation_open_for_team
 from apps.teams.selectors import list_invitable_students
 from apps.teams.serializers import (
     AdminTeamListItemSerializer,
@@ -52,6 +54,7 @@ from apps.teams.serializers import (
 )
 from apps.teams.use_cases.add_member_note import add_member_note
 from apps.teams.use_cases.create_team import (
+    FormationClosed,
     NoCurrentEdition,
     StudentAlreadyInTeam,
     create_team,
@@ -68,7 +71,7 @@ from apps.teams.use_cases.respond_join_request import respond_join_request
 from apps.teams.use_cases.review_leadership_request import review_leadership_request
 from apps.teams.use_cases.transfer_leadership import transfer_leadership
 from config.authentication import SessionAuthenticationWith401
-from config.pagination import DefaultPagination
+from config.pagination import DefaultPagination, SearchPagination
 
 # O pedido mostra o resumo do projeto da equipe e a apresentação do aluno.
 JOIN_REQUEST_RELATED = (
@@ -735,11 +738,18 @@ class MyInvitableStudentsView(APIView):
     """Alunos para convidar antes de a equipe existir, no criar equipe (#399)."""
 
     permission_classes = [IsAuthenticated, IsStudent]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "invitable_students"
 
     def get(self, request):
         edition = Edition.objects.filter(status=EditionStatus.PUBLISHED).first()
         if edition is None:
             raise NoCurrentEdition("Não há edição vigente.")
+        # Mesma regra e mesmo erro do criar equipe: fora do prazo não há busca.
+        if get_open_formation_stage(edition) is None:
+            raise FormationClosed(
+                "Não existe prazo de formação aberto para esta edição."
+            )
         student = request.user.student
         if TeamMember.objects.filter(
             edition=edition, student=student, active=True
@@ -755,7 +765,7 @@ class MyInvitableStudentsView(APIView):
             search=query.validated_data["search"],
             exclude_student=student,
         )
-        paginator = DefaultPagination()
+        paginator = SearchPagination()
         page = paginator.paginate_queryset(students, request, view=self)
         return paginator.get_paginated_response(
             InvitableStudentSerializer(page, many=True).data
@@ -766,19 +776,26 @@ class InvitableStudentsView(APIView):
     """Alunos que o líder pode convidar, para o popup de convite (#232)."""
 
     permission_classes = [IsAuthenticated, IsStudent]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "invitable_students"
 
     def get(self, request, team_id):
         team = Team.objects.select_related("edition").filter(pk=team_id).first()
         if team is None:
             raise NotFound("Equipe não encontrada.")
         ensure_actor_is_team_leader(team, request.user)
+        # Mesma regra do convite, com a janela extra da equipe.
+        if not is_formation_open_for_team(team):
+            raise FormationClosed(
+                "Não existe prazo de formação aberto para esta equipe."
+            )
         query = InvitableStudentQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
 
         students = list_invitable_students(
             edition=team.edition, team=team, search=query.validated_data["search"]
         )
-        paginator = DefaultPagination()
+        paginator = SearchPagination()
         page = paginator.paginate_queryset(students, request, view=self)
         return paginator.get_paginated_response(
             InvitableStudentSerializer(page, many=True).data

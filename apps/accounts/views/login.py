@@ -30,7 +30,9 @@ class EmailRateThrottle(SimpleRateThrottle):
     scope = "login"
 
     def get_cache_key(self, request, view):
-        email = str(request.data.get("email", "")).strip().lower()
+        # Roda antes do serializer: sem o corte em 254 (tamanho máximo de um
+        # e-mail), um corpo de megabytes vira uma chave de megabytes no cache.
+        email = str(request.data.get("email", "")).strip().lower()[:254]
         return (
             self.cache_format % {"scope": self.scope, "ident": email} if email else None
         )
