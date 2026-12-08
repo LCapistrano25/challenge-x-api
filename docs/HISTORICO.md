@@ -15,7 +15,26 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
 | API | `e2c137e` | 06/12/2026 | [2026-12-06](#2026-12-06--api--plano-8-perfil-do-aluno-e-equipes) |
-| Front | `f4aa9a4` | 07/12/2026 | [2026-12-07](#2026-12-07--front--login-em-tema-noite-meu-perfil-ícones-de-curso-e-acervo) |
+| Front | `a0f062f` | 08/12/2026 | [2026-12-08](#2026-12-08--front--cabeçalho-padrão-no-avaliador-e-acervo-no-celular) |
+
+---
+
+## 2026-12-08 — Front — Cabeçalho padrão no avaliador e acervo no celular
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** sem issue
+- **PRs:** challenge-x-frontend#125 (`feat/public-panel-design` → `developer`) e #126 (`developer` → `main`)
+- **Commit na `main`:** `a0f062f`
+- **O que mudou:**
+  - as telas do avaliador externo usam o cabeçalho padrão, com saudação na tela inicial e título da página nas demais, e o fundo na cor padrão do design system;
+  - a dica da navegação aparece acima do cabeçalho;
+  - no acervo, sai a introdução repetida e o seletor de edições fica alinhado ao cabeçalho no celular, sem cortes ao rolar.
+- **Contrato:** não mudou
+- **Migração:** não
+- **Deploy na homologação:** automático, 08/12/2026 (14:19, horário de Brasília)
+- **Verificação:** CI verde na `main` em `a0f062f` (lint, testes, build, auditoria, SonarCloud) e job de deploy com sucesso.
+- **Como desfazer:** PR de reversão da #126
 
 ---
 
