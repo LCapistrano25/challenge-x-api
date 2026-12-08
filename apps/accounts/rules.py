@@ -28,7 +28,7 @@ PASSWORD_ROLES = {UserRole.ADMIN, UserRole.EXTERNAL_REVIEWER}
 MICROSOFT_ROLES = {UserRole.STUDENT, UserRole.TEACHER}
 
 # Uma versão cobre os Termos de uso e a Política de privacidade: mude com o texto.
-TERMS_VERSION = "1"
+TERMS_VERSION = "2"
 
 
 def ensure_institutional_domain(email: str, role: str) -> None:

@@ -14,8 +14,111 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
-| API | `e2c137e` | 06/12/2026 | [2026-12-06](#2026-12-06--api--plano-8-perfil-do-aluno-e-equipes) |
-| Front | `5fbe9e8` | 06/12/2026 | [2026-12-06](#2026-12-06--front--plano-8-login-novo-e-painel-público) |
+| API | `bf4d61f` | 08/12/2026 | [2026-12-08](#2026-12-08--api--termos-v2-seed-de-homologação-e-points_out_of_range) |
+| Front | `c3ed1b6` | 08/12/2026 | [2026-12-08](#2026-12-08--front--textos-oficiais-dos-termos-e-troca-de-edição-no-admin) |
+
+---
+
+## 2026-12-08 — API — Termos v2, seed de homologação e points_out_of_range
+
+- **Repositório:** API
+- **Tipo:** feat
+- **Issue:** #418, #303 e #405
+- **PRs:** #463, #464 e #414 (branches → `developer`), #455 e #458 (histórico) e #459 (`developer` → `main`)
+- **Commit na `main`:** `bf4d61f`
+- **O que mudou:**
+  - #463: `TERMS_VERSION` passa a `"2"`, com os textos oficiais no front; quem aceitou a versão provisória volta a ver `/aceite`;
+  - #464: o `seed_homologacao` preenche apresentação do aluno, cursos procurados pela equipe, dados descritivos e declaração do projeto, coordenador por curso, vídeos das etapas e aceite dos termos, e cada professor só avalia os projetos sorteados para ele;
+  - #414: nota acima do máximo do critério responde `400 points_out_of_range` na avaliação do professor.
+- **Contrato:** só os exemplos de `terms_version` e `accepted_terms_version` mudaram para `"2"`
+- **Migração:** não
+- **Deploy na homologação:** automático (job `deploy`), 08/12/2026 (19:50, horário de Brasília), junto com o front `c3ed1b6`
+- **Verificação:** CI verde em cada PR e na `main` em `bf4d61f` (lint, testes em 3.12 e 3.13, Sonar), com o deploy; suíte completa com 3099 testes na branch do seed; contrato regenerado, validação com 0 erros.
+- **Como desfazer:** PR de reversão da #459
+- **Pendências:**
+  - o deploy não roda o seed: os dados novos só chegam à homologação quando o `seed_homologacao` rodar de novo;
+  - com 10 alunos por curso, o seed põe 2 alunos em duas equipes ao mesmo tempo (já existia; com o padrão de 60, não acontece).
+
+---
+
+## 2026-12-08 — Front — Textos oficiais dos termos e troca de edição no admin
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** sem issue
+- **PRs:** challenge-x-frontend#130 e #131 (branches → `developer`) e #133 (`developer` → `main`)
+- **Commit na `main`:** `c3ed1b6`
+- **O que mudou:**
+  - `/termos` e `/privacidade` mostram os textos oficiais (v1.0) dos Termos de uso e da Política de privacidade, para visitante e para quem está logado;
+  - trocar a edição no cabeçalho do admin numa etapa ou num avaliador volta para `/admin`.
+- **Contrato:** não mudou (a cópia do front segue com o exemplo antigo de `terms_version` até a sincronização)
+- **Migração:** não
+- **Deploy na homologação:** automático, 08/12/2026 (19:50, horário de Brasília), junto com a API `bf4d61f`
+- **Verificação:** CI verde em cada PR e na `main` em `c3ed1b6` (lint, testes, build, auditoria, SonarCloud) e job de deploy com sucesso; QA dos termos em desktop, celular e admin a 375 px.
+- **Como desfazer:** PR de reversão da #133, junto com a da API #459
+- **Pendências:**
+  - termos: o CNPJ quebra no meio a 320 px, a hifenização automática aparece também no desktop e o foco pelo teclado na tabela de 3 colunas fora do Chromium depende do `Table` compartilhado;
+  - a troca de edição descarta alterações não salvas do formulário sem aviso.
+
+---
+
+## 2026-12-08 — Front — Cabeçalho padrão no avaliador e acervo no celular
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** sem issue
+- **PRs:** challenge-x-frontend#125 (`feat/public-panel-design` → `developer`) e #126 (`developer` → `main`)
+- **Commit na `main`:** `a0f062f`
+- **O que mudou:**
+  - as telas do avaliador externo usam o cabeçalho padrão, com saudação na tela inicial e título da página nas demais, e o fundo na cor padrão do design system;
+  - a dica da navegação aparece acima do cabeçalho;
+  - no acervo, sai a introdução repetida e o seletor de edições fica alinhado ao cabeçalho no celular, sem cortes ao rolar.
+- **Contrato:** não mudou
+- **Migração:** não
+- **Deploy na homologação:** automático, 08/12/2026 (14:19, horário de Brasília)
+- **Verificação:** CI verde na `main` em `a0f062f` (lint, testes, build, auditoria, SonarCloud) e job de deploy com sucesso.
+- **Como desfazer:** PR de reversão da #126
+
+---
+
+## 2026-12-07 — Front — Login em tema noite, Meu perfil, ícones de curso e acervo
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** sem issue
+- **PRs:** challenge-x-frontend#118, #120, #121, #123 (branches → `developer`), #122 (para a branch da #120) e #124 (`developer` → `main`)
+- **Commit na `main`:** `f4aa9a4`
+- **O que mudou:**
+  - login em tema noite, na linguagem do painel público, com três colunas em telas largas, o símbolo oficial e X estático sem WebGL ou com movimento reduzido;
+  - "Meu perfil" redesenhado, com o editor "Sobre mim" em destaque, sem mudar regras;
+  - ícone do curso ao lado do nome nas telas;
+  - novo design do acervo, com seletor de edições e pódio por categoria.
+- **Contrato:** não mudou
+- **Migração:** não
+- **Deploy na homologação:** automático, 07/12/2026 (22:29, horário de Brasília)
+- **Verificação:** CI verde na `main` em `f4aa9a4` (lint, testes, build, auditoria, SonarCloud) e job de deploy com sucesso.
+- **Como desfazer:** PR de reversão da #124
+- **Pendências:**
+  - com o login por senha ligado, em 896x700 e 320x640 o botão "Entrar" fica abaixo da dobra; no celular a cena acrescenta cerca de 246 kB.
+
+---
+
+## 2026-12-07 — Front — Formulário da avaliação final e ajustes de layout do admin
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** sem issue
+- **PRs:** challenge-x-frontend#115 e challenge-x-frontend#116 (branches → `developer`) e challenge-x-frontend#119 (`developer` → `main`)
+- **Commit na `main`:** `1728832`
+- **O que mudou:**
+  - formulário da avaliação final do admin reorganizado: selo "Rascunho" ou "Publicado", resumo (perguntas, nota total possível e respostas escritas), uma pergunta aberta por vez, estado de salvamento, confirmação ao remover pergunta com texto e aviso com resumo ao publicar;
+  - seletor "Edição atual" sem corte, campos alinhados em "Dados da edição" e painel de notificações sem corte pelo cabeçalho.
+- **Contrato:** não mudou
+- **Migração:** não
+- **Deploy na homologação:** automático, 07/12/2026 (12:43, horário de Brasília)
+- **Verificação:** CI e job de deploy verdes na `main` em `1728832`. No formulário, 231 testes em `src/features/admin` e conferência com a API local (salvar, publicar, edição encerrada e largura de 375 px).
+- **Como desfazer:** PR de reversão da #119
+- **Pendências:** reordenar, duplicar, controle segmentado do tipo, salvamento automático e pré-visualização do formulário ficaram fora.
 
 ---
 

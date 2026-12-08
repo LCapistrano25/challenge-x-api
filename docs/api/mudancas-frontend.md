@@ -154,6 +154,7 @@ Ordem do fluxo: **calcular → finalistas → avaliação externa → pódio →
 | O quê | Chamada | Para o front |
 |---|---|---|
 | **Popup no criar equipe** | `GET /api/me/invitable-students?search=` | Mesma resposta de `/api/teams/{team_id}/invitable-students` (`PaginatedInvitableStudent`), para quem ainda não tem equipe. Use no `CreateTeamCard` e mande os escolhidos como `{"student_id": id}` em `invitations`. `search` com 3+ letras (400). Já tem equipe: 409 `student_already_in_team`; sem edição vigente: 409 `no_current_edition`. O próprio aluno não aparece. |
+| **Prazo e limite nas duas buscas** (#399, 08/12) | `GET /api/me/invitable-students` e `GET /api/teams/{team_id}/invitable-students` | Fora do prazo de formação: **409 `formation_closed`** (a do líder aceita a janela extra da equipe, como o convite); mostre a mensagem e esconda a busca. Até **30 buscas por minuto** por usuário, somando as duas rotas: acima disso, **429 `throttled`** com `Retry-After` em segundos; o debounce de 300 ms já basta, só trate o 429 com uma mensagem. `page_size` acima de 20 vira 20 (o front já usa 20). |
 
 ### Gestão de usuários pelo admin (#258)
 
