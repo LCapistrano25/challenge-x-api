@@ -6,6 +6,7 @@ from django.utils import timezone
 from apps.accounts.enums import UserRole
 from apps.accounts.models import Teacher, TeacherCourse, User
 from apps.core.exceptions import AppError
+from apps.editions.rules import ensure_edition_not_closed
 from apps.notifications.models import NotificationType
 from apps.notifications.services import create_notification
 from apps.teams.enums import MemberRole, RequestStatus, TeamStatus
@@ -31,6 +32,27 @@ class LeadershipRequestReviewPermissionDenied(LeadershipRequestReviewRejected):
 
     code = "permission_denied"
     http_status = HTTPStatus.FORBIDDEN
+
+
+class LeadershipRequestReviewNotPending(LeadershipRequestReviewRejected):
+    code = "leadership_request_not_pending"
+    default_message = "Esta solicitação não está mais pendente."
+
+
+class LeadershipRequestReviewTeamHasLeader(LeadershipRequestReviewRejected):
+    code = "team_has_leader"
+    default_message = "A equipe já possui um líder ativo."
+
+
+class LeadershipRequestReviewTeamDisqualified(LeadershipRequestReviewRejected):
+    """Equipe fora da disputa; a desfeita usa o mesmo código, como na transferência."""
+
+    code = "team_disqualified"
+
+
+class LeadershipRequestReviewRequesterNotMember(LeadershipRequestReviewRejected):
+    code = "requester_not_member"
+    default_message = "O solicitante não é mais um integrante ativo da equipe."
 
 
 class LeadershipRequestReviewInvalid(LeadershipRequestReviewRejected):
@@ -105,14 +127,16 @@ def review_leadership_request(
         )
 
     ensure_teacher_can_decide_leadership(teacher, team.project.challenge.course_id)
+    ensure_edition_not_closed(team.edition)
 
     if leadership_request.status != RequestStatus.PENDING:
-        raise LeadershipRequestReviewRejected(
-            "Esta solicitação não está mais pendente."
-        )
+        raise LeadershipRequestReviewNotPending()
+
+    if team.status == TeamStatus.DISBANDED:
+        raise LeadershipRequestReviewTeamDisqualified("Esta equipe foi desfeita.")
 
     if team.status != TeamStatus.ACTIVE:
-        raise LeadershipRequestReviewRejected(
+        raise LeadershipRequestReviewTeamDisqualified(
             "Não é possível decidir solicitações de equipes desclassificadas."
         )
 
@@ -122,7 +146,7 @@ def review_leadership_request(
         active=True,
         student__user__is_active=True,
     ).exists():
-        raise LeadershipRequestReviewRejected("A equipe já possui um líder ativo.")
+        raise LeadershipRequestReviewTeamHasLeader()
 
     requester_membership = (
         TeamMember.objects.select_for_update()
@@ -135,9 +159,7 @@ def review_leadership_request(
     )
 
     if requester_membership is None:
-        raise LeadershipRequestReviewRejected(
-            "O solicitante não é mais um integrante ativo da equipe."
-        )
+        raise LeadershipRequestReviewRequesterNotMember()
 
     now = timezone.now()
 

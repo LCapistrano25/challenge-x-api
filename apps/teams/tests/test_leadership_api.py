@@ -755,6 +755,7 @@ def test_professor_nao_decide_solicitacao_ja_decidida():
     )
 
     assert response.status_code == 409
+    assert response.json()["error"]["code"] == "leadership_request_not_pending"
 
     leadership_request.refresh_from_db()
     assert leadership_request.status == RequestStatus.REJECTED
@@ -819,6 +820,7 @@ def test_professor_nao_decide_solicitacao_de_equipe_desclassificada():
     )
 
     assert response.status_code == 409
+    assert response.json()["error"]["code"] == "team_disqualified"
 
     leadership_request.refresh_from_db()
     assert leadership_request.status == RequestStatus.PENDING
@@ -859,6 +861,7 @@ def test_professor_nao_decide_solicitacao_de_equipe_com_lider_ativo():
     )
 
     assert response.status_code == 409
+    assert response.json()["error"]["code"] == "team_has_leader"
 
     leadership_request.refresh_from_db()
     assert leadership_request.status == RequestStatus.PENDING
@@ -1052,3 +1055,43 @@ def test_lista_do_professor_nao_consulta_por_pedido(django_assert_num_queries):
 
     with django_assert_num_queries(len(one)):
         assert client.get(url).json()["count"] == 4
+
+
+def assert_decision_conflict(response, leadership_request, code):
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == code
+    assert mismatches(response.json(), schema("Error")) == []
+    leadership_request.refresh_from_db()
+    assert leadership_request.status == RequestStatus.PENDING
+    assert leadership_request.teacher is None
+
+
+def test_decidir_pedido_de_equipe_desfeita_retorna_team_disqualified():
+    team, project, student, leadership_request, teacher = course_with_pending_request()
+    team.status = TeamStatus.DISBANDED
+    team.save(update_fields=["status"])
+
+    response = decide(teacher.user, leadership_request)
+
+    assert_decision_conflict(response, leadership_request, "team_disqualified")
+    assert response.json()["error"]["message"] == "Esta equipe foi desfeita."
+
+
+def test_decidir_pedido_de_solicitante_que_saiu_retorna_requester_not_member():
+    team, project, student, leadership_request, teacher = course_with_pending_request()
+    team.members.filter(student=student).update(active=False, left_at=timezone.now())
+
+    response = decide(teacher.user, leadership_request)
+
+    assert_decision_conflict(response, leadership_request, "requester_not_member")
+
+
+def test_decidir_pedido_com_edicao_encerrada_retorna_edition_closed():
+    team, project, student, leadership_request, teacher = course_with_pending_request()
+    team.edition.status = EditionStatus.CLOSED
+    team.edition.save(update_fields=["status"])
+
+    response = decide(teacher.user, leadership_request)
+
+    assert_decision_conflict(response, leadership_request, "edition_closed")
+    assert not team.members.filter(role=MemberRole.LEADER, active=True).exists()

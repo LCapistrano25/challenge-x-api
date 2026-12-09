@@ -154,6 +154,7 @@ Ordem do fluxo: **calcular → finalistas → avaliação externa → pódio →
 | O quê | Chamada | Para o front |
 |---|---|---|
 | **Popup no criar equipe** | `GET /api/me/invitable-students?search=` | Mesma resposta de `/api/teams/{team_id}/invitable-students` (`PaginatedInvitableStudent`), para quem ainda não tem equipe. Use no `CreateTeamCard` e mande os escolhidos como `{"student_id": id}` em `invitations`. `search` com 3+ letras (400). Já tem equipe: 409 `student_already_in_team`; sem edição vigente: 409 `no_current_edition`. O próprio aluno não aparece. |
+| **Prazo e limite nas duas buscas** (#399, 08/12) | `GET /api/me/invitable-students` e `GET /api/teams/{team_id}/invitable-students` | Fora do prazo de formação: **409 `formation_closed`** (a do líder aceita a janela extra da equipe, como o convite); mostre a mensagem e esconda a busca. Até **30 buscas por minuto** por usuário, somando as duas rotas: acima disso, **429 `throttled`** com `Retry-After` em segundos; o debounce de 300 ms já basta, só trate o 429 com uma mensagem. `page_size` acima de 20 vira 20 (o front já usa 20). |
 
 ### Gestão de usuários pelo admin (#258)
 
@@ -792,6 +793,20 @@ Os lembretes por data dependem do comando `send_reminders` agendado no servidor 
 - `about` (apresentação do aluno, `""` quando vazia) em `JoinRequest.student` e em `Team.members[].student`: liderança, colegas, professor do curso do desafio e admin. Não mostre nada quando vazio. **Nunca vem** em `TeamListing`, nas buscas de alunos para convidar nem em rota pública.
 - Tela: "Ver projeto" no cartão da equipe e no pedido enviado (sem projeto: "A equipe ainda não escolheu um desafio"); `about` no pedido recebido e no cartão de integrantes. Textos longos e com várias linhas: `white-space: pre-line` e quebra de palavra.
 
+## 34. Decidir pedido de liderança: códigos de conflito (#465, #466)
+
+`POST /api/leadership-requests/{leadership_request_id}/decide` passa a devolver só códigos do contrato no 409 (antes alguns casos vinham como `leadership_request_review_rejected`, fora do contrato):
+
+| Caso | Código |
+|---|---|
+| Pedido já decidido (#409) | `leadership_request_not_pending` |
+| Equipe já tem líder ativo (#409) | `team_has_leader` |
+| Equipe desclassificada ou desfeita | `team_disqualified` |
+| Solicitante deixou a equipe | `requester_not_member` (novo) |
+| Edição encerrada | `edition_closed` (antes a decisão passava) |
+
+Mostre a `message` da resposta. Nos três últimos casos o pedido continua `PENDING`, mas não pode ser decidido enquanto a situação não mudar.
+
 ---
 
 ## Checklist rápido
@@ -829,6 +844,7 @@ Os lembretes por data dependem do comando `send_reminders` agendado no servidor 
 - [ ] Tela "Meu perfil" com o texto "Sobre mim" (item 31)
 - [ ] Cursos procurados no diálogo "Editar equipe" e na busca de equipes (item 32)
 - [ ] "Ver projeto" nos cartões e pedidos e `about` no pedido recebido e nos integrantes (item 33)
+- [ ] Decisão de liderança: tratar `team_disqualified`, `requester_not_member` e `edition_closed` (item 34)
 
 ## Pontos em aberto (confirmar com o backend)
 
