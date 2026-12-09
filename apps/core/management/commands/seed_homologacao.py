@@ -703,11 +703,13 @@ class Seeder:
 
     def _stages(self, edition, base, criteria) -> list[Stage]:
         """Formação, três entregas pontuadas (3 + 4 + 3 = 10) e a final."""
+        # Cada etapa começa no dia seguinte ao fim da anterior, como pede a
+        # cronologia da tela de etapas (comparação por dia).
         plan = (
             (StageKind.FORMATION, FORMATION, 0, 30, None, None, 1),
-            (StageKind.SUBMISSION, IDEA, 30, 60, 30, "3.00", 2),
-            (StageKind.SUBMISSION, PROTOTYPE, 60, 90, 30, "4.00", 2),
-            (StageKind.SUBMISSION, PITCH, 90, 120, 30, "3.00", 1),
+            (StageKind.SUBMISSION, IDEA, 31, 60, 30, "3.00", 2),
+            (StageKind.SUBMISSION, PROTOTYPE, 61, 90, 30, "4.00", 2),
+            (StageKind.SUBMISSION, PITCH, 91, 120, 30, "3.00", 1),
             (StageKind.FINAL, FINAL, 155, 156, None, None, 1),
         )
         stages = []
@@ -1370,7 +1372,7 @@ class Seeder:
             order=2,
             name=IDEA,
             kind=StageKind.SUBMISSION,
-            starts_at=base + 30 * DAY,
+            starts_at=base + 31 * DAY,
             ends_at=base + 60 * DAY,
             evaluation_ends_at=base + 75 * DAY,
             max_score=Decimal("4.00"),
@@ -1389,10 +1391,11 @@ class Seeder:
             SupportTicketStatus.RESOLVED,
             SupportTicketStatus.CLOSED,
         ]
-        tickets = []
+        tickets, opened = [], []
         for i, user in enumerate(users):
             status = statuses[i % len(statuses)]
             done = status in (SupportTicketStatus.RESOLVED, SupportTicketStatus.CLOSED)
+            opened.append(self.now - self.rng.uniform(1, 60) * DAY)
             tickets.append(
                 SupportTicket(
                     requester=user,
@@ -1406,13 +1409,19 @@ class Seeder:
                     support_response="Ajustado; teste de novo, por favor."
                     if done
                     else None,
-                    resolved_at=self.now - self.rng.randint(1, 20) * DAY
+                    resolved_at=opened[-1]
+                    + (self.now - opened[-1]) * self.rng.uniform(0.1, 0.9)
                     if done
                     else None,
                 )
             )
             tickets[-1].responded_at = tickets[-1].resolved_at
         SupportTicket.objects.bulk_create(tickets)
+        # created_at e updated_at são automáticos: as datas reais vão depois.
+        for ticket, when in zip(tickets, opened, strict=True):
+            ticket.created_at = when
+            ticket.updated_at = ticket.resolved_at or when
+        SupportTicket.objects.bulk_update(tickets, ["created_at", "updated_at"])
 
 
 def _ascii(text: str) -> str:

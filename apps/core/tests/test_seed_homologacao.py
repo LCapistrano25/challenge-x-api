@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from io import StringIO
 
 import pytest
@@ -9,6 +9,7 @@ from django.core.management.base import CommandError
 from django.core.management.color import no_style
 from django.db import connection
 from django.db.models import F
+from django.utils import timezone
 
 from apps.accounts.models import (
     EmailDomain,
@@ -33,14 +34,17 @@ from apps.editions.rules import ensure_stage_videos_are_valid
 from apps.evaluations.enums import ScoreStatus
 from apps.evaluations.models import Evaluation, ProjectEvaluator, StageScore
 from apps.evaluations.selectors import list_teacher_rows
-from apps.projects.models import Project, SubmissionItem
+from apps.projects.models import DeadlineExtension, Project, SubmissionItem
 from apps.projects.rules import ensure_canvas_content, ensure_swot_content
 from apps.results.models import ProjectResult
+from apps.support.enums import SupportTicketStatus
+from apps.support.models import SupportTicket
 from apps.teams.enums import MemberRole, RequestStatus, TeamSituation, TeamStatus
 from apps.teams.models import LeadershipRequest, Team, TeamMember
 from apps.teams.rules import ensure_teacher_can_decide_leadership
 
 pytestmark = pytest.mark.django_db
+DIA = timedelta(days=1)
 
 
 def rodar(**opcoes):
@@ -64,7 +68,9 @@ def conta(saida, rotulo):
 def test_monta_o_banco_de_homologacao(settings):
     # Um teste só: a carga leva uns 20 s, então todas as conferências rodam juntas.
     settings.DEBUG = True
+    antes = timezone.now()
     saida = rodar()
+    depois = timezone.now()
 
     edicoes = list(Edition.objects.order_by("year", "semester"))
     assert [e.status for e in edicoes] == [
@@ -302,6 +308,46 @@ def test_monta_o_banco_de_homologacao(settings):
 
     assert "admin@desafiox.local" in saida
     assert "Aluno sem equipe com convite pendente" in saida
+
+    # Chamados abertos em dias variados no passado; respondido só depois de aberto.
+    chamados = list(SupportTicket.objects.all())
+    assert len({c.created_at.date() for c in chamados}) > 10
+    for chamado in chamados:
+        assert chamado.created_at < antes, chamado.title
+        assert chamado.created_at <= chamado.updated_at <= depois, chamado.title
+        if chamado.status in (SupportTicketStatus.RESOLVED, SupportTicketStatus.CLOSED):
+            assert chamado.created_at < chamado.resolved_at <= depois, chamado.title
+            assert chamado.responded_at == chamado.resolved_at
+            assert chamado.updated_at == chamado.resolved_at
+        else:
+            assert chamado.resolved_at is None and chamado.responded_at is None
+
+    # Cronologia como a tela de etapas confere (por dia, em Brasília): a etapa
+    # seguinte começa depois do dia em que a anterior termina.
+    dia = timezone.localdate
+    for edicao in edicoes:
+        etapas_da_edicao = list(edicao.stages.order_by("order"))
+        for etapa, seguinte in zip(
+            etapas_da_edicao, etapas_da_edicao[1:], strict=False
+        ):
+            assert dia(seguinte.starts_at) > dia(etapa.ends_at), (
+                f"{edicao.name}: {etapa.name} / {seguinte.name}"
+            )
+        for etapa in etapas_da_edicao:
+            assert dia(etapa.ends_at) >= dia(etapa.starts_at)
+            if etapa.evaluation_ends_at:
+                assert dia(etapa.evaluation_ends_at) > dia(etapa.ends_at)
+
+    # Janelas da vigente no momento da carga, das quais o roteiro depende.
+    _formacao, ideia, prototipo, *_ = vigente.stages.order_by("order")
+    assert ideia.ends_at < antes
+    assert antes + 10 * DIA <= ideia.evaluation_ends_at <= depois + 10 * DIA
+    assert prototipo.starts_at < antes
+    assert antes + 10 * DIA <= prototipo.ends_at <= depois + 10 * DIA
+    prorrogadas = DeadlineExtension.objects.filter(stage=ideia)
+    assert prorrogadas.count() == 2
+    for prorrogacao in prorrogadas:
+        assert antes + 3 * DIA <= prorrogacao.ends_at <= depois + 3 * DIA
 
 
 def test_recusa_banco_que_ja_tem_edicao(settings):
