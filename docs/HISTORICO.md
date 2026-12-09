@@ -14,8 +14,26 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
-| API | `9976b00` | 08/12/2026 | [2026-12-08](#2026-12-08--api--vitrine-sem-projeto-de-equipe-desfeita) |
+| API | `4dcb704` | 09/12/2026 | [2026-12-09](#2026-12-09--api--carga-de-homologação-conforme-o-regulamento) |
 | Front | `2ca73d9` | 09/12/2026 | [2026-12-09](#2026-12-09--front--aba-desafio-x-e-termos-sem-sidebar-no-primeiro-acesso) |
+
+---
+
+## 2026-12-09 — API — Carga de homologação conforme o regulamento
+
+- **Repositório:** API
+- **Tipo:** feat
+- **Issue:** sem issue (pedido do dono para a apresentação à Reitoria em 10/12/2026)
+- **PRs:** #481 (`feat/seed-homologacao-edital` → `developer`) e #482 (`developer` → `main`)
+- **Commit na `main`:** `4dcb704`
+- **O que mudou:**
+  - #481: o `seed_homologacao` monta o banco conforme o Regulamento 2026. A vigente é a 4ª edição; antes dela, três encerradas com pódio (2025/1, 2025/2 e 2026/1), e depois a 5ª, em configuração. Cada edição tem as 5 ODS do regulamento (1, 2, 3, 9 e 16), os 7 critérios do Quadro 1 com o desempate do Art. 24, as categorias A e B do Art. 2, os 47 desafios do Apêndice A e as etapas do Quadro 2.
+  - #481: três problemas antigos da carga corrigidos: os chamados abrem no passado e são respondidos depois de abertos; as etapas não se sobrepõem, então o aviso de cronologia do admin some; o link do edital fica vazio, e o front esconde o botão (o PDF não está no git nem na imagem).
+- **Contrato:** não
+- **Migração:** não
+- **Deploy na homologação:** automático (job `deploy`), 09/12/2026 (13:08, horário de Brasília). O banco não muda com o deploy: a carga nova só vale depois de o `seed_homologacao` ser rodado na homologação.
+- **Verificação:** CI verde na #481, na #482 e na `main` em `4dcb704` (lint, testes em 3.12 e 3.13, Sonar), com o deploy; suíte completa com 3179 testes na branch; revisão dos testes com 13 mutações; QA local das 9 cenas do roteiro da apresentação e das três correções.
+- **Como desfazer:** PR de reversão da #482
 
 ---
 
