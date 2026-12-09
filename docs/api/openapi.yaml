@@ -8177,7 +8177,7 @@ paths:
         **Perfis permitidos:** qualquer visitante
 
         **Regras de negócio:**
-        - Exclui equipes desclassificadas.
+        - Exclui equipes desclassificadas e desfeitas (#474).
         - Nunca retorna entregas, notas, feedbacks ou observações.
         - Para edições encerradas, retorna apenas projetos considerados públicos (P-28).
 
@@ -8253,7 +8253,7 @@ paths:
         **Perfis permitidos:** qualquer visitante
 
         **Regras de negócio:**
-        - Projeto de equipe desclassificada retorna 404.
+        - Projeto de equipe desclassificada ou desfeita retorna 404 (#474).
       x-status: confirmed
       x-requirements:
       - RF34
