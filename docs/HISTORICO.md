@@ -15,7 +15,7 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
 | API | `4dcb704` | 09/12/2026 | [2026-12-09](#2026-12-09--api--carga-de-homologação-conforme-o-regulamento) |
-| Front | `2ca73d9` | 09/12/2026 | [2026-12-09](#2026-12-09--front--aba-desafio-x-e-termos-sem-sidebar-no-primeiro-acesso) |
+| Front | `c602302` | 09/12/2026 | [2026-12-09](#2026-12-09--front--ícone-do-atalho-no-celular) |
 
 ---
 
@@ -34,6 +34,25 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 - **Deploy na homologação:** automático (job `deploy`), 09/12/2026 (13:08, horário de Brasília). O banco não muda com o deploy: a carga nova só vale depois de o `seed_homologacao` ser rodado na homologação.
 - **Verificação:** CI verde na #481, na #482 e na `main` em `4dcb704` (lint, testes em 3.12 e 3.13, Sonar), com o deploy; suíte completa com 3179 testes na branch; revisão dos testes com 13 mutações; QA local das 9 cenas do roteiro da apresentação e das três correções.
 - **Como desfazer:** PR de reversão da #482
+
+---
+
+## 2026-12-09 — Front — Ícone do atalho no celular
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** sem issue
+- **PRs:** challenge-x-frontend#145 (`feat/icone-atalho-celular` → `developer`) e #146 (`developer` → `main`)
+- **Commit na `main`:** `c602302`
+- **O que mudou:**
+  - #145: o atalho do app na tela inicial do celular ganha o ícone do Desafio X (o X no degradê azul→violeta da landing, sobre o fundo noite), em vez do ícone genérico que o celular montava sozinho;
+  - #145: o manifest passa a listar PNGs de 192 e 512 px (o de 512 também como `maskable`) e o `index.html` ganha o `apple-touch-icon` de 180 px; o favicon da aba não muda.
+- **Contrato:** não muda
+- **Migração:** não
+- **Deploy na homologação:** automático, 09/12/2026 (12:58, horário de Brasília)
+- **Verificação:** CI verde na #145 e na `main` em `c602302` (lint, testes, build, auditoria, SonarCloud) e job de deploy com sucesso; manifest lido sem erros no Chromium e os três PNGs respondendo 200.
+- **Como desfazer:** PR de reversão da #146
+- **Pendências:** não testado num Android e num iPhone de verdade; quem já tinha o atalho precisa apagá-lo e criá-lo de novo para ver o ícone.
 
 ---
 
