@@ -10,9 +10,21 @@ from django.core.management.color import no_style
 from django.db import connection
 from django.db.models import F
 
-from apps.accounts.models import Student, TeacherCourse, TermsAcceptance, User
+from apps.accounts.models import (
+    EmailDomain,
+    Student,
+    Teacher,
+    TeacherCourse,
+    TermsAcceptance,
+    User,
+)
 from apps.accounts.rules import TERMS_VERSION
-from apps.core.models import Course
+from apps.core.management.commands.seed_homologacao import (
+    CHALLENGES,
+    REGULATION_SDGS,
+    Seeder,
+)
+from apps.core.models import Course, Sdg
 from apps.editions.defaults import DEFAULT_CATEGORIES, DEFAULT_CRITERIA
 from apps.editions.enums import EditionStatus, FieldKind, StageKind
 from apps.editions.factories import EditionFactory
@@ -20,6 +32,7 @@ from apps.editions.models import Challenge, Edition, Stage
 from apps.editions.rules import ensure_stage_videos_are_valid
 from apps.evaluations.enums import ScoreStatus
 from apps.evaluations.models import Evaluation, ProjectEvaluator, StageScore
+from apps.evaluations.selectors import list_teacher_rows
 from apps.projects.models import Project, SubmissionItem
 from apps.projects.rules import ensure_canvas_content, ensure_swot_content
 from apps.results.models import ProjectResult
@@ -161,7 +174,7 @@ def test_monta_o_banco_de_homologacao(settings):
     assert not User.objects.exclude(terms_acceptances__version=TERMS_VERSION).exists()
 
     # Gravações diretas passam pelas validações do model, como no admin.
-    for model in (Project, Student, Team, TeacherCourse):
+    for model in (Challenge, Project, Student, Team, TeacherCourse):
         for obj in model.objects.all():
             obj.full_clean()
 
@@ -232,18 +245,16 @@ def test_monta_o_banco_de_homologacao(settings):
         .exclude(course_id=F("project__challenge__course_id"))
         .exists()
     )
-    pendente = conta(saida, "Professor com avaliações a fazer (edição vigente)")
-    # Com 10 alunos por curso o curso dele pode não ter equipe ativa sorteável.
-    if Project.objects.filter(
-        edition=vigente,
-        team__status=TeamStatus.ACTIVE,
-        challenge__course__teacher_links__teacher__user__email=pendente,
-    ).exists():
-        assert ProjectEvaluator.objects.filter(
-            project__edition=vigente, teacher__user__email=pendente
-        ).exists()
+    # O roteiro da apresentação abre o painel dele: tem de haver o que avaliar,
+    # como o professor vê (entrega no prazo, equipe ativa, sem nota dele).
+    pendente = Teacher.objects.get(
+        user__email=conta(saida, "Professor com avaliações a fazer (edição vigente)")
+    )
+    a_fazer = list_teacher_rows(teacher=pendente, pending_only=True)
+    assert a_fazer
+    assert {row["project"].edition_id for row in a_fazer} == {vigente.pk}
     assert not Evaluation.objects.filter(
-        project__edition=vigente, teacher__user__email=pendente
+        project__edition=vigente, teacher=pendente
     ).exists()
 
     edition = Edition.objects.get(status=EditionStatus.PUBLISHED)
@@ -305,6 +316,55 @@ def test_recusa_fora_de_desenvolvimento_e_homologacao(settings):
     settings.ALLOW_PASSWORD_LOGIN_FOR_ALL_ROLES = False
     with pytest.raises(CommandError, match="só roda"):
         rodar()
+
+
+def nada_gravado():
+    return not (
+        User.objects.exists()
+        or EmailDomain.objects.exists()
+        or Edition.objects.exists()
+    )
+
+
+@pytest.mark.parametrize("numero", REGULATION_SDGS)
+def test_recusa_sem_ods_do_regulamento_ativa(settings, numero):
+    settings.DEBUG = True
+    Sdg.objects.filter(number=numero).update(active=False)
+    with pytest.raises(CommandError, match="ODS"):
+        rodar()
+    assert nada_gravado()
+
+
+def test_recusa_curso_ativo_sem_desafio_no_regulamento(settings):
+    settings.DEBUG = True
+    Course.objects.create(name="Medicina", term_count=10)
+    with pytest.raises(CommandError, match="Curso sem desafio.*Medicina"):
+        rodar()
+    assert nada_gravado()
+
+
+class PassouDasConferencias(Exception):
+    pass
+
+
+def test_curso_inativo_sem_desafio_nao_recusa(settings, monkeypatch):
+    # Para a carga logo depois das conferências: não precisa montar as edições.
+    def parar(*args, **kwargs):
+        raise PassouDasConferencias
+
+    settings.DEBUG = True
+    Course.objects.create(name="Medicina", term_count=10, active=False)
+    monkeypatch.setattr(Seeder, "_admin", parar)
+    with pytest.raises(PassouDasConferencias):
+        rodar()
+
+
+def test_desafios_do_regulamento_cobrem_os_cursos_da_migracao():
+    # Chave a mais ou com nome errado em CHALLENGES seria ignorada em silêncio.
+    assert set(CHALLENGES) == set(Course.objects.values_list("name", flat=True))
+    desafios = [n for itens in CHALLENGES.values() for n, _texto in itens]
+    assert len(desafios) == 47  # Apêndice A, p. 14–19
+    assert set(desafios) == set(REGULATION_SDGS)
 
 
 def retrato():
