@@ -14,8 +14,52 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
-| API | `a6dcf4f` | 08/12/2026 | [2026-12-08](#2026-12-08--api--busca-de-colegas-non_field_errors-e-decisão-de-liderança) |
-| Front | `c3ed1b6` | 08/12/2026 | [2026-12-08](#2026-12-08--front--textos-oficiais-dos-termos-e-troca-de-edição-no-admin) |
+| API | `c45e66f` | 08/12/2026 | [2026-12-08](#2026-12-08--api--campos-do-projeto-no-resumo-das-equipes) |
+| Front | `19f655c` | 08/12/2026 | [2026-12-08](#2026-12-08--front--busca-de-colegas-avaliador-no-celular-painel-do-admin-e-ver-projeto) |
+
+---
+
+## 2026-12-08 — Front — Busca de colegas, avaliador no celular, painel do admin e Ver projeto
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** challenge-x-api#399, #461 e #468
+- **PRs:** challenge-x-frontend#132, #127, #129, #134, #135, #136, #137 e #138 (branches → `developer`) e #139 (`developer` → `main`)
+- **Commit na `main`:** `19f655c`
+- **O que mudou:**
+  - #132: criar equipe escolhendo os colegas pelo popup "Buscar colegas", em vez de e-mails, com aviso próprio no limite de buscas (também no "Convidar por nome" do líder);
+  - #127: "Projetos finalistas" e "Minhas avaliações" do avaliador externo viram lista de cards no celular (até 40rem), com a tabela acima disso;
+  - #129: novo painel do admin (momento da edição, linha do tempo das etapas, números, equipes e "Precisa de atenção") e gaveta pelo ☰ no celular; o painel abre na edição publicada e não troca a edição sozinho;
+  - #137: "Ver projeto" mostra os campos descritivos do projeto em cabeçalho, etiquetas e seções;
+  - #138: o diálogo devolve o foco a quem o abriu ao fechar;
+  - #136: o teste pós-deploy passa a chamar `https://desafioxis.com.br`.
+- **Contrato:** a cópia do front (#134, #135 e #137) ficou igual à `main` da API em `c45e66f`
+- **Migração:** não
+- **Deploy na homologação:** automático, 08/12/2026 (22:24, horário de Brasília), junto com a API `c45e66f`; primeiro deploy com o teste pós-deploy em `desafioxis.com.br`, que passou
+- **Verificação:** CI verde em cada PR e na `main` em `19f655c` (lint, testes, build, auditoria) e job de deploy com sucesso; QA na tela do avaliador externo de 320 a 1280 px e do painel do admin a 375 e 1280 px (#127 e #129); QA do popup com a API rodando (#132).
+- **Como desfazer:** PR de reversão da #139, junto com a da API #472
+- **Pendências:**
+  - a gaveta do ☰ não fecha com Esc e o foco não entra nela (já existia, em todos os perfis);
+  - painel do admin: edição sem equipes mostra "Ver todas as 0" e "média de 0 por equipe"; o cabeçalho mostra a edição do usuário, não a escolhida no seletor;
+  - criar equipe: quando a busca diz que o prazo acabou, o cartão só bloqueia ao recarregar o painel.
+
+---
+
+## 2026-12-08 — API — Campos do projeto no resumo das equipes
+
+- **Repositório:** API
+- **Tipo:** feat
+- **Issue:** #468
+- **PRs:** #470 (branch → `developer`), #471 (histórico) e #472 (`developer` → `main`)
+- **Commit na `main`:** `c45e66f`
+- **O que mudou:**
+  - #470: o resumo do projeto (`TeamProjectSummary`) traz `problem`, `methodology`, `target_audience`, `location`, `advisor_name` e `reference_url` nas cinco rotas que o devolvem (listagem de equipes e pedidos de entrada); `advisor_email` fica de fora.
+- **Contrato:** sim — os seis campos novos em `TeamProjectSummary`, pelo `gen_openapi.py`
+- **Migração:** não
+- **Deploy na homologação:** automático (job `deploy`), 08/12/2026 (22:24, horário de Brasília), junto com o front `19f655c`
+- **Verificação:** CI verde na PR e na `main` em `c45e66f` (lint, testes em 3.12 e 3.13), com o deploy; suíte completa com 3163 testes na branch da #470; revisão de segurança sem achado alto ou médio.
+- **Como desfazer:** PR de reversão da #472, junto com a do front #139
+- **Correção da entrada anterior (2026-12-08, #469):** a pendência "o front não tem mensagem própria … mostram a mensagem genérica" estava errada. O front mostra a `message` da API para `team_disqualified`, `requester_not_member` e `edition_closed` na decisão de liderança (`describeLeadershipDecisionError`); não há pendência no front para esses códigos. A outra pendência, a cópia do contrato (challenge-x-frontend#135), foi mesclada e chegou à `main` do front com a #139.
 
 ---
 
