@@ -1291,12 +1291,12 @@ op("get", "/api/public/editions", "publicListClosedEditions", "public", "Listar 
 op("get", "/api/public/projects", "publicListProjects", "public", "Vitrine e acervo de projetos", ["RF34", "RF35", "RF45", "RF46"], [],
    "Lista a identidade pública dos projetos da edição informada (padrão: edição vigente).", public=True,
    params=["EditionFilter", "CourseFilter", "SdgFilter", "CategoryFilter", "Search"] + PAGE, ok=PPublicProject,
-   rules=["Exclui equipes desclassificadas.", "Nunca retorna entregas, notas, feedbacks ou observações.",
+   rules=["Exclui equipes desclassificadas e desfeitas (#474).", "Nunca retorna entregas, notas, feedbacks ou observações.",
           "Para edições encerradas, retorna apenas projetos considerados públicos (P-28)."], pend=["P-28"])
 op("get", "/api/public/projects/{project_id}", "publicGetProject", "public", "Detalhe público do projeto", ["RF34", "RF45"], [],
    "Retorna a identidade pública de um projeto e os dados descritivos dele. O e-mail da orientação nunca sai.",
    public=True, params=["ProjectId"], ok=ref("PublicProjectDetail"), errs=["404"],
-   rules=["Projeto de equipe desclassificada retorna 404."])
+   rules=["Projeto de equipe desclassificada ou desfeita retorna 404 (#474)."])
 op("get", "/api/public/editions/{edition_id}/regulation/{token}", "publicDownloadRegulation", "public", "Baixar o edital da edição", ["RF09"], [],
    "Devolve o PDF do edital publicado. É o endereço do regulation_url da edição.", public=True, params=["EditionId", "RegulationToken"],
    ok=None, ok_desc="PDF do edital.", errs=["404"],
