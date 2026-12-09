@@ -117,7 +117,7 @@ def test_convites_e_rotas_publicas_nao_trazem_o_about(team):
         assert SECRET not in response.content.decode(), url
 
 
-def test_resumo_nao_traz_orientador_nem_e_mail():
+def test_resumo_nao_traz_o_e_mail_do_orientador():
     team = TeamFactory()
     ProjectFactory(
         team=team, advisor_name="Prof. Sigilo", advisor_email="sigilo@exemplo.com"
@@ -129,8 +129,9 @@ def test_resumo_nao_traz_orientador_nem_e_mail():
         if r["id"] == team.pk
     )
 
-    body = str(row["project"])
-    assert "Sigilo" not in body and "sigilo" not in body and "@" not in body
+    assert row["project"]["advisor_name"] == "Prof. Sigilo"
+    assert "advisor_email" not in row["project"]
+    assert "sigilo@" not in str(row["project"])
 
 
 def _count(queries, table):

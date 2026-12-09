@@ -503,9 +503,16 @@ SC["Winner"] = obj({"award": INT(ex=1, enum=[1, 2, 3]), "course": ref("CourseSum
 # ---------------------------------------------------------------- teams
 SC["TeamProjectSummary"] = obj({"title": STR("Pode vir vazio até o líder cadastrar os dados.", "Monitoramento inteligente do consumo de água"),
                                 "summary": TXT(ex="Sensores de baixo custo e um painel web."), "objective": TXT(ex="Reduzir em 20% o desperdício de água."),
+                                "problem": TXT(ex="Perda de água por vazamentos não detectados."),
+                                "methodology": TXT(ex="Protótipo, testes em campo e análise dos dados."),
+                                "target_audience": TXT(ex="Equipe de manutenção do campus."),
+                                "location": STR(ex="Campus central"),
+                                "advisor_name": STR(ex="Prof. João Lima"),
+                                "reference_url": STR(ex="https://exemplo.com/projeto"),
                                 "challenge": ref("ChallengeSummary"), "category": nul(ref("CategoryRef"))},
-                               ["title", "summary", "objective", "challenge", "category"],
-                               desc="Resumo do projeto para quem procura equipe ou analisa um pedido. Sem e-mails, entregas, notas nem integrantes.")
+                               ["title", "summary", "objective", "problem", "methodology", "target_audience", "location",
+                                "advisor_name", "reference_url", "challenge", "category"],
+                               desc="Resumo do projeto para quem procura equipe ou analisa um pedido; campo não preenchido vem \"\". Sem e-mails (inclusive o da orientação), entregas, notas nem integrantes.")
 SC["TeamMember"] = obj({"id": INT("Identificador do vínculo (team_member).", 101),
                         "student": obj({"user_id": USER_ID(), "name": STR(ex="Maria Souza"), "course": ref("CourseSummary"),
                                         "about": TXT("Apresentação do aluno (até 500 caracteres); vazia é \"\". Só para a liderança dos pedidos, colegas de equipe, professores do curso do desafio e a administração; nunca em rota pública.", "Gosto de dados e de campo.")}, ["user_id", "name", "course", "about"]),
