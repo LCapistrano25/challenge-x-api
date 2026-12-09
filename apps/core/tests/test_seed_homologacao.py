@@ -13,9 +13,10 @@ from django.db.models import F
 from apps.accounts.models import Student, TeacherCourse, TermsAcceptance, User
 from apps.accounts.rules import TERMS_VERSION
 from apps.core.models import Course
+from apps.editions.defaults import DEFAULT_CATEGORIES, DEFAULT_CRITERIA
 from apps.editions.enums import EditionStatus, FieldKind, StageKind
 from apps.editions.factories import EditionFactory
-from apps.editions.models import Edition, Stage
+from apps.editions.models import Challenge, Edition, Stage
 from apps.editions.rules import ensure_stage_videos_are_valid
 from apps.evaluations.enums import ScoreStatus
 from apps.evaluations.models import Evaluation, ProjectEvaluator, StageScore
@@ -52,13 +53,54 @@ def test_monta_o_banco_de_homologacao(settings):
     settings.DEBUG = True
     saida = rodar()
 
-    status = list(Edition.objects.order_by("year", "semester").values_list("status"))
-    assert status == [
-        (EditionStatus.CLOSED,),
-        (EditionStatus.CLOSED,),
-        (EditionStatus.PUBLISHED,),
-        (EditionStatus.SETUP,),
+    edicoes = list(Edition.objects.order_by("year", "semester"))
+    assert [e.status for e in edicoes] == [
+        EditionStatus.CLOSED,
+        EditionStatus.CLOSED,
+        EditionStatus.CLOSED,
+        EditionStatus.PUBLISHED,
+        EditionStatus.SETUP,
     ]
+    # A vigente é a 4ª edição (a de 2026/1 foi a 3ª).
+    assert [e.name for e in edicoes] == [
+        f"Desafio X — {n}ª edição" for n in range(1, 6)
+    ]
+    assert "4ª edição" in Edition.objects.get(status=EditionStatus.PUBLISHED).name
+
+    # Regulamento: categorias do Art. 2, critérios do Quadro 1 com o desempate do
+    # Art. 24, as 5 ODS e os desafios do Apêndice A em todo curso ativo.
+    ods_do_regulamento = {1, 2, 3, 9, 16}
+    ativos = list(Course.objects.filter(active=True).order_by("name"))
+    for edicao in edicoes:
+        assert sorted(edicao.categories.values_list("name", flat=True)) == sorted(
+            DEFAULT_CATEGORIES
+        )
+        assert sorted(
+            edicao.criteria.values_list("name", "tiebreak_order", "rubric")
+        ) == sorted(DEFAULT_CRITERIA)
+        assert (
+            set(edicao.sdg_links.values_list("sdg__number", flat=True))
+            == ods_do_regulamento
+        )
+    assert not Challenge.objects.exclude(sdg__number__in=ods_do_regulamento).exists()
+    for edicao in edicoes[:4]:
+        com_desafio = set(edicao.challenges.values_list("course_id", flat=True))
+        assert com_desafio == {c.pk for c in ativos}, edicao.name
+    enfermagem = Challenge.objects.filter(
+        course__name="Enfermagem", sdg__number=9
+    ).first()
+    assert enfermagem and "ODS 3" in enfermagem.description
+
+    etapas = [
+        "Formação de equipes",
+        "Ideia do projeto",
+        "Protótipo do projeto (parcial)",
+        "Momento final (pitch)",
+        "Apresentação final",
+    ]
+    for edicao in edicoes:
+        nomes = list(edicao.stages.order_by("order").values_list("name", flat=True))
+        assert nomes == etapas[: len(nomes)], edicao.name
 
     for edition in Edition.objects.filter(status=EditionStatus.CLOSED):
         results = ProjectResult.objects.filter(project__edition=edition)
@@ -162,7 +204,6 @@ def test_monta_o_banco_de_homologacao(settings):
         )
 
     # Item 4: um coordenador em cada curso ativo, menos o último.
-    ativos = list(Course.objects.filter(active=True).order_by("name"))
     coordenacao = TeacherCourse.objects.filter(is_coordinator=True)
     assert sorted(coordenacao.values_list("course", flat=True)) == sorted(
         c.pk for c in ativos[:-1]
