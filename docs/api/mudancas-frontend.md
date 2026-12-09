@@ -793,6 +793,20 @@ Os lembretes por data dependem do comando `send_reminders` agendado no servidor 
 - `about` (apresentação do aluno, `""` quando vazia) em `JoinRequest.student` e em `Team.members[].student`: liderança, colegas, professor do curso do desafio e admin. Não mostre nada quando vazio. **Nunca vem** em `TeamListing`, nas buscas de alunos para convidar nem em rota pública.
 - Tela: "Ver projeto" no cartão da equipe e no pedido enviado (sem projeto: "A equipe ainda não escolheu um desafio"); `about` no pedido recebido e no cartão de integrantes. Textos longos e com várias linhas: `white-space: pre-line` e quebra de palavra.
 
+## 34. Decidir pedido de liderança: códigos de conflito (#465, #466)
+
+`POST /api/leadership-requests/{leadership_request_id}/decide` passa a devolver só códigos do contrato no 409 (antes alguns casos vinham como `leadership_request_review_rejected`, fora do contrato):
+
+| Caso | Código |
+|---|---|
+| Pedido já decidido (#409) | `leadership_request_not_pending` |
+| Equipe já tem líder ativo (#409) | `team_has_leader` |
+| Equipe desclassificada ou desfeita | `team_disqualified` |
+| Solicitante deixou a equipe | `requester_not_member` (novo) |
+| Edição encerrada | `edition_closed` (antes a decisão passava) |
+
+Mostre a `message` da resposta. Nos três últimos casos o pedido continua `PENDING`, mas não pode ser decidido enquanto a situação não mudar.
+
 ---
 
 ## Checklist rápido
@@ -830,6 +844,7 @@ Os lembretes por data dependem do comando `send_reminders` agendado no servidor 
 - [ ] Tela "Meu perfil" com o texto "Sobre mim" (item 31)
 - [ ] Cursos procurados no diálogo "Editar equipe" e na busca de equipes (item 32)
 - [ ] "Ver projeto" nos cartões e pedidos e `about` no pedido recebido e nos integrantes (item 33)
+- [ ] Decisão de liderança: tratar `team_disqualified`, `requester_not_member` e `edition_closed` (item 34)
 
 ## Pontos em aberto (confirmar com o backend)
 

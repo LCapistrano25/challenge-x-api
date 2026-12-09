@@ -1421,8 +1421,11 @@ op("post", "/api/leadership-requests/{leadership_request_id}/decide", "teamsDeci
    ["RF28", "RF40"], ["TEACHER"], "Registra a decisão do professor; na aprovação o solicitante vira LEADER.",
    params=["LeadershipRequestId"], body=ref("LeadershipDecision"), ok=ref("LeadershipRequest"), errs=["404"],
    authz="Professor com vínculo ativo no curso do desafio do projeto da equipe. Havendo coordenador ativo (vínculo e conta) no curso, só ele (403 not_course_coordinator).",
-   rules=["Registra professor, data e hora.", "Recusa mantém a equipe sem líder; nova solicitação pode ser feita depois.", "Notifica o solicitante (TEAM)."],
-   conflicts=[("leadership_request_not_pending", "A solicitação não está pendente."), ("team_has_leader", "A equipe já possui líder ativo.")],
+   rules=["Registra professor, data e hora.", "Recusa mantém a equipe sem líder; nova solicitação pode ser feita depois.", "Notifica o solicitante (TEAM).",
+          "Edição encerrada não aceita decisão (409 edition_closed, #466).",
+          "Equipe desclassificada ou desfeita (409 team_disqualified) e solicitante que deixou a equipe (409 requester_not_member) não têm pedido decidido (#465)."],
+   conflicts=[("leadership_request_not_pending", "A solicitação não está pendente."), ("team_has_leader", "A equipe já possui líder ativo."),
+              ("team_disqualified", "A equipe está desclassificada."), ("requester_not_member", "O solicitante não é mais um integrante ativo da equipe."), CLOSED],
    pend=["P-24"])
 op("post", "/api/teams/{team_id}/member-notes", "teamsCreateMemberNote", "teams", "Registrar observação sobre integrante", ["RF33"], ["STUDENT"],
    "Registra observação confidencial sobre um integrante.", params=["TeamId"], body=ref("MemberNoteCreate"), ok=ref("MemberNoteCreated"),

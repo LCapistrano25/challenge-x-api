@@ -11,6 +11,8 @@ from apps.accounts.factories import (
     TeacherFactory,
     UserFactory,
 )
+from apps.editions.enums import EditionStatus
+from apps.editions.exceptions import EditionClosed
 from apps.projects.factories import ProjectFactory
 from apps.teams.enums import MemberRole, RequestStatus, TeamStatus
 from apps.teams.exceptions import NotCourseCoordinator
@@ -240,13 +242,16 @@ def test_review_leadership_request_rejects_disqualified_team():
     with pytest.raises(
         LeadershipRequestReviewRejected,
         match="Não é possível decidir solicitações de equipes desclassificadas.",
-    ):
+    ) as error:
         review_leadership_request(
             actor=teacher.user,
             leadership_request_id=leadership_request.id,
             status=RequestStatus.APPROVED,
             decision_justification="Pedido aprovado.",
         )
+
+    assert error.value.code == "team_disqualified"
+    assert error.value.http_status == HTTPStatus.CONFLICT
 
 
 def test_review_leadership_request_rejects_blank_justification():
@@ -274,13 +279,16 @@ def test_review_leadership_request_rejects_requester_not_active_member():
     with pytest.raises(
         LeadershipRequestReviewRejected,
         match="O solicitante não é mais um integrante ativo da equipe.",
-    ):
+    ) as error:
         review_leadership_request(
             actor=teacher.user,
             leadership_request_id=leadership_request.id,
             status=RequestStatus.APPROVED,
             decision_justification="Pedido aprovado.",
         )
+
+    assert error.value.code == "requester_not_member"
+    assert error.value.http_status == HTTPStatus.CONFLICT
 
 
 def test_review_leadership_request_rejects_team_with_active_leader():
@@ -391,3 +399,37 @@ def test_trocar_o_coordenador_passa_o_pedido_pendente():
     with pytest.raises(NotCourseCoordinator):
         approve(previous, leadership_request)
     assert approve(new, leadership_request).teacher == new
+
+
+def test_equipe_desfeita_nao_tem_pedido_decidido():
+    team, project, requester, leadership_request, teacher = create_leadership_request()
+    team.status = TeamStatus.DISBANDED
+    team.save(update_fields=["status"])
+
+    with pytest.raises(LeadershipRequestReviewRejected, match="desfeita") as error:
+        approve(teacher, leadership_request)
+
+    assert error.value.code == "team_disqualified"
+    leadership_request.refresh_from_db()
+    assert leadership_request.status == RequestStatus.PENDING
+
+
+def test_edicao_encerrada_nao_tem_pedido_decidido():
+    team, project, requester, leadership_request, teacher = create_leadership_request()
+    team.edition.status = EditionStatus.CLOSED
+    team.edition.save(update_fields=["status"])
+
+    with pytest.raises(EditionClosed):
+        approve(teacher, leadership_request)
+
+    leadership_request.refresh_from_db()
+    assert leadership_request.status == RequestStatus.PENDING
+
+
+def test_edicao_encerrada_vem_depois_da_permissao():
+    team, project, requester, leadership_request, teacher = create_leadership_request()
+    team.edition.status = EditionStatus.CLOSED
+    team.edition.save(update_fields=["status"])
+
+    with pytest.raises(LeadershipRequestReviewPermissionDenied):
+        approve(TeacherFactory(), leadership_request)
