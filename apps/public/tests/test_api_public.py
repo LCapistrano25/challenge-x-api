@@ -64,6 +64,15 @@ def test_edicao_vigente_e_a_publicada(api_client):
     assert response.json()["edition"]["id"] == publicada.id
 
 
+def test_edicao_vigente_sem_edital_traz_link_nulo(api_client):
+    # Sem link o front esconde "Baixar edital" (carga de homologação sem PDF).
+    EditionFactory(status=EditionStatus.PUBLISHED, regulation_url="")
+
+    response = api_client.get("/api/public/editions/current")
+
+    assert response.json()["regulation_url"] is None
+
+
 def test_edicao_vigente_esconde_desafio_inativo(api_client):
     edition = EditionFactory(status=EditionStatus.PUBLISHED)
     ChallengeFactory(edition=edition, active=False)
