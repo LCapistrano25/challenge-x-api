@@ -15,7 +15,27 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
 | API | `9976b00` | 08/12/2026 | [2026-12-08](#2026-12-08--api--vitrine-sem-projeto-de-equipe-desfeita) |
-| Front | `80506b0` | 09/12/2026 | [2026-12-09](#2026-12-09--front--contrato-com-as-equipes-desfeitas) |
+| Front | `2ca73d9` | 09/12/2026 | [2026-12-09](#2026-12-09--front--aba-desafio-x-e-termos-sem-sidebar-no-primeiro-acesso) |
+
+---
+
+## 2026-12-09 — Front — Aba Desafio X e termos sem sidebar no primeiro acesso
+
+- **Repositório:** Front
+- **Tipo:** fix
+- **Issue:** sem issue
+- **PRs:** challenge-x-frontend#142 (`fix/aba-desafio-x-termos-sem-sidebar` → `developer`) e #144 (`developer` → `main`)
+- **Commit na `main`:** `2ca73d9`
+- **O que mudou:**
+  - #142: a aba do navegador mostra "Desafio X" em vez de "Plataforma";
+  - #142: no primeiro acesso, os links "Termos de uso" e "Política de privacidade" da caixa de aceite (`/cadastro` e `/aceite`) abrem na moldura do Painel Público, sem a sidebar do perfil;
+  - #142: quem ainda tem cadastro ou aceite pendente vê a landing do visitante em `/`, e `/projetos/:id` também o trata como visitante; quem já concluiu não vê mudança.
+- **Contrato:** não muda
+- **Migração:** não
+- **Deploy na homologação:** automático, 09/12/2026 (12:07, horário de Brasília)
+- **Verificação:** CI verde na #142 e na `main` em `2ca73d9` (lint, testes, build, auditoria, SonarCloud) e job de deploy com sucesso; suíte com 1124 testes; QA com a API local, em 1280 e 375 px, com aluno e professor de cadastro ou aceite pendente e com os perfis já cadastrados.
+- **Como desfazer:** PR de reversão da #144
+- **Pendências:** quem tem cadastro ou aceite pendente vê "Entrar" no menu da moldura pública; o link leva de volta a `/cadastro` ou `/aceite`.
 
 ---
 
