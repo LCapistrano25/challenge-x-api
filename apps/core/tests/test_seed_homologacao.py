@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from io import StringIO
 
 import pytest
@@ -9,24 +9,42 @@ from django.core.management.base import CommandError
 from django.core.management.color import no_style
 from django.db import connection
 from django.db.models import F
+from django.utils import timezone
 
-from apps.accounts.models import Student, TeacherCourse, TermsAcceptance, User
+from apps.accounts.models import (
+    EmailDomain,
+    Student,
+    Teacher,
+    TeacherCourse,
+    TermsAcceptance,
+    User,
+)
 from apps.accounts.rules import TERMS_VERSION
-from apps.core.models import Course
+from apps.core.management.commands.seed_homologacao import (
+    CHALLENGES,
+    REGULATION_SDGS,
+    Seeder,
+)
+from apps.core.models import Course, Sdg
+from apps.editions.defaults import DEFAULT_CATEGORIES, DEFAULT_CRITERIA
 from apps.editions.enums import EditionStatus, FieldKind, StageKind
 from apps.editions.factories import EditionFactory
-from apps.editions.models import Edition, Stage
+from apps.editions.models import Challenge, Edition, Stage
 from apps.editions.rules import ensure_stage_videos_are_valid
 from apps.evaluations.enums import ScoreStatus
 from apps.evaluations.models import Evaluation, ProjectEvaluator, StageScore
-from apps.projects.models import Project, SubmissionItem
+from apps.evaluations.selectors import list_teacher_rows
+from apps.projects.models import DeadlineExtension, Project, SubmissionItem
 from apps.projects.rules import ensure_canvas_content, ensure_swot_content
 from apps.results.models import ProjectResult
+from apps.support.enums import SupportTicketStatus
+from apps.support.models import SupportTicket
 from apps.teams.enums import MemberRole, RequestStatus, TeamSituation, TeamStatus
 from apps.teams.models import LeadershipRequest, Team, TeamMember
 from apps.teams.rules import ensure_teacher_can_decide_leadership
 
 pytestmark = pytest.mark.django_db
+DIA = timedelta(days=1)
 
 
 def rodar(**opcoes):
@@ -50,15 +68,60 @@ def conta(saida, rotulo):
 def test_monta_o_banco_de_homologacao(settings):
     # Um teste só: a carga leva uns 20 s, então todas as conferências rodam juntas.
     settings.DEBUG = True
+    antes = timezone.now()
     saida = rodar()
+    depois = timezone.now()
 
-    status = list(Edition.objects.order_by("year", "semester").values_list("status"))
-    assert status == [
-        (EditionStatus.CLOSED,),
-        (EditionStatus.CLOSED,),
-        (EditionStatus.PUBLISHED,),
-        (EditionStatus.SETUP,),
+    edicoes = list(Edition.objects.order_by("year", "semester"))
+    # Sem PDF real na homologação, o link fica vazio e o front esconde o botão.
+    assert all(e.regulation_url == "" for e in edicoes)
+    assert [e.status for e in edicoes] == [
+        EditionStatus.CLOSED,
+        EditionStatus.CLOSED,
+        EditionStatus.CLOSED,
+        EditionStatus.PUBLISHED,
+        EditionStatus.SETUP,
     ]
+    # A vigente é a 4ª edição (a de 2026/1 foi a 3ª).
+    assert [e.name for e in edicoes] == [
+        f"Desafio X — {n}ª edição" for n in range(1, 6)
+    ]
+    assert "4ª edição" in Edition.objects.get(status=EditionStatus.PUBLISHED).name
+
+    # Regulamento: categorias do Art. 2, critérios do Quadro 1 com o desempate do
+    # Art. 24, as 5 ODS e os desafios do Apêndice A em todo curso ativo.
+    ods_do_regulamento = {1, 2, 3, 9, 16}
+    ativos = list(Course.objects.filter(active=True).order_by("name"))
+    for edicao in edicoes:
+        assert sorted(edicao.categories.values_list("name", flat=True)) == sorted(
+            DEFAULT_CATEGORIES
+        )
+        assert sorted(
+            edicao.criteria.values_list("name", "tiebreak_order", "rubric")
+        ) == sorted(DEFAULT_CRITERIA)
+        assert (
+            set(edicao.sdg_links.values_list("sdg__number", flat=True))
+            == ods_do_regulamento
+        )
+    assert not Challenge.objects.exclude(sdg__number__in=ods_do_regulamento).exists()
+    for edicao in edicoes[:4]:
+        com_desafio = set(edicao.challenges.values_list("course_id", flat=True))
+        assert com_desafio == {c.pk for c in ativos}, edicao.name
+    enfermagem = Challenge.objects.filter(
+        course__name="Enfermagem", sdg__number=9
+    ).first()
+    assert enfermagem and "ODS 3" in enfermagem.description
+
+    etapas = [
+        "Formação de equipes",
+        "Ideia do projeto",
+        "Protótipo do projeto (parcial)",
+        "Momento final (pitch)",
+        "Apresentação final",
+    ]
+    for edicao in edicoes:
+        nomes = list(edicao.stages.order_by("order").values_list("name", flat=True))
+        assert nomes == etapas[: len(nomes)], edicao.name
 
     for edition in Edition.objects.filter(status=EditionStatus.CLOSED):
         results = ProjectResult.objects.filter(project__edition=edition)
@@ -119,7 +182,7 @@ def test_monta_o_banco_de_homologacao(settings):
     assert not User.objects.exclude(terms_acceptances__version=TERMS_VERSION).exists()
 
     # Gravações diretas passam pelas validações do model, como no admin.
-    for model in (Project, Student, Team, TeacherCourse):
+    for model in (Challenge, Project, Student, Team, TeacherCourse):
         for obj in model.objects.all():
             obj.full_clean()
 
@@ -162,7 +225,6 @@ def test_monta_o_banco_de_homologacao(settings):
         )
 
     # Item 4: um coordenador em cada curso ativo, menos o último.
-    ativos = list(Course.objects.filter(active=True).order_by("name"))
     coordenacao = TeacherCourse.objects.filter(is_coordinator=True)
     assert sorted(coordenacao.values_list("course", flat=True)) == sorted(
         c.pk for c in ativos[:-1]
@@ -191,18 +253,16 @@ def test_monta_o_banco_de_homologacao(settings):
         .exclude(course_id=F("project__challenge__course_id"))
         .exists()
     )
-    pendente = conta(saida, "Professor com avaliações a fazer (edição vigente)")
-    # Com 10 alunos por curso o curso dele pode não ter equipe ativa sorteável.
-    if Project.objects.filter(
-        edition=vigente,
-        team__status=TeamStatus.ACTIVE,
-        challenge__course__teacher_links__teacher__user__email=pendente,
-    ).exists():
-        assert ProjectEvaluator.objects.filter(
-            project__edition=vigente, teacher__user__email=pendente
-        ).exists()
+    # O roteiro da apresentação abre o painel dele: tem de haver o que avaliar,
+    # como o professor vê (entrega no prazo, equipe ativa, sem nota dele).
+    pendente = Teacher.objects.get(
+        user__email=conta(saida, "Professor com avaliações a fazer (edição vigente)")
+    )
+    a_fazer = list_teacher_rows(teacher=pendente, pending_only=True)
+    assert a_fazer
+    assert {row["project"].edition_id for row in a_fazer} == {vigente.pk}
     assert not Evaluation.objects.filter(
-        project__edition=vigente, teacher__user__email=pendente
+        project__edition=vigente, teacher=pendente
     ).exists()
 
     edition = Edition.objects.get(status=EditionStatus.PUBLISHED)
@@ -251,6 +311,46 @@ def test_monta_o_banco_de_homologacao(settings):
     assert "admin@desafiox.local" in saida
     assert "Aluno sem equipe com convite pendente" in saida
 
+    # Chamados abertos em dias variados no passado; respondido só depois de aberto.
+    chamados = list(SupportTicket.objects.all())
+    assert len({c.created_at.date() for c in chamados}) > 10
+    for chamado in chamados:
+        assert chamado.created_at < antes, chamado.title
+        assert chamado.created_at <= chamado.updated_at <= depois, chamado.title
+        if chamado.status in (SupportTicketStatus.RESOLVED, SupportTicketStatus.CLOSED):
+            assert chamado.created_at < chamado.resolved_at <= depois, chamado.title
+            assert chamado.responded_at == chamado.resolved_at
+            assert chamado.updated_at == chamado.resolved_at
+        else:
+            assert chamado.resolved_at is None and chamado.responded_at is None
+
+    # Cronologia como a tela de etapas confere (por dia, em Brasília): a etapa
+    # seguinte começa depois do dia em que a anterior termina.
+    dia = timezone.localdate
+    for edicao in edicoes:
+        etapas_da_edicao = list(edicao.stages.order_by("order"))
+        for etapa, seguinte in zip(
+            etapas_da_edicao, etapas_da_edicao[1:], strict=False
+        ):
+            assert dia(seguinte.starts_at) > dia(etapa.ends_at), (
+                f"{edicao.name}: {etapa.name} / {seguinte.name}"
+            )
+        for etapa in etapas_da_edicao:
+            assert dia(etapa.ends_at) >= dia(etapa.starts_at)
+            if etapa.evaluation_ends_at:
+                assert dia(etapa.evaluation_ends_at) > dia(etapa.ends_at)
+
+    # Janelas da vigente no momento da carga, das quais o roteiro depende.
+    _formacao, ideia, prototipo, *_ = vigente.stages.order_by("order")
+    assert ideia.ends_at < antes
+    assert antes + 10 * DIA <= ideia.evaluation_ends_at <= depois + 10 * DIA
+    assert prototipo.starts_at < antes
+    assert antes + 10 * DIA <= prototipo.ends_at <= depois + 10 * DIA
+    prorrogadas = DeadlineExtension.objects.filter(stage=ideia)
+    assert prorrogadas.count() == 2
+    for prorrogacao in prorrogadas:
+        assert antes + 3 * DIA <= prorrogacao.ends_at <= depois + 3 * DIA
+
 
 def test_recusa_banco_que_ja_tem_edicao(settings):
     settings.DEBUG = True
@@ -264,6 +364,55 @@ def test_recusa_fora_de_desenvolvimento_e_homologacao(settings):
     settings.ALLOW_PASSWORD_LOGIN_FOR_ALL_ROLES = False
     with pytest.raises(CommandError, match="só roda"):
         rodar()
+
+
+def nada_gravado():
+    return not (
+        User.objects.exists()
+        or EmailDomain.objects.exists()
+        or Edition.objects.exists()
+    )
+
+
+@pytest.mark.parametrize("numero", REGULATION_SDGS)
+def test_recusa_sem_ods_do_regulamento_ativa(settings, numero):
+    settings.DEBUG = True
+    Sdg.objects.filter(number=numero).update(active=False)
+    with pytest.raises(CommandError, match="ODS"):
+        rodar()
+    assert nada_gravado()
+
+
+def test_recusa_curso_ativo_sem_desafio_no_regulamento(settings):
+    settings.DEBUG = True
+    Course.objects.create(name="Medicina", term_count=10)
+    with pytest.raises(CommandError, match="Curso sem desafio.*Medicina"):
+        rodar()
+    assert nada_gravado()
+
+
+class PassouDasConferencias(Exception):
+    pass
+
+
+def test_curso_inativo_sem_desafio_nao_recusa(settings, monkeypatch):
+    # Para a carga logo depois das conferências: não precisa montar as edições.
+    def parar(*args, **kwargs):
+        raise PassouDasConferencias
+
+    settings.DEBUG = True
+    Course.objects.create(name="Medicina", term_count=10, active=False)
+    monkeypatch.setattr(Seeder, "_admin", parar)
+    with pytest.raises(PassouDasConferencias):
+        rodar()
+
+
+def test_desafios_do_regulamento_cobrem_os_cursos_da_migracao():
+    # Chave a mais ou com nome errado em CHALLENGES seria ignorada em silêncio.
+    assert set(CHALLENGES) == set(Course.objects.values_list("name", flat=True))
+    desafios = [n for itens in CHALLENGES.values() for n, _texto in itens]
+    assert len(desafios) == 47  # Apêndice A, p. 14–19
+    assert set(desafios) == set(REGULATION_SDGS)
 
 
 def retrato():

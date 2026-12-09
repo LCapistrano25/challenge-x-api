@@ -1,9 +1,11 @@
 """Banco de homologação com o volume de uma faculdade (#303).
 
 Cria alunos de todos os cursos e períodos, professores, avaliadores externos,
-duas edições encerradas com resultado homologado, a edição vigente no meio do
-caminho e uma edição em configuração, com os casos de borda que os testes
-manuais precisam. As notas e os resultados saem dos próprios casos de uso.
+três edições encerradas com resultado homologado, a edição vigente (a 4ª) no meio
+do caminho e uma edição em configuração, com os casos de borda que os testes
+manuais precisam. Categorias, critérios, ODS, desafios e etapas seguem o
+Regulamento do Desafio X 2026. As notas e os resultados saem dos próprios casos
+de uso.
 """
 
 import random
@@ -32,6 +34,7 @@ from apps.accounts.models import (
 from apps.accounts.rules import TERMS_VERSION
 from apps.accounts.use_cases.accept_terms import accept_terms
 from apps.core.models import Course, Sdg
+from apps.editions.defaults import DEFAULT_CATEGORIES, DEFAULT_CRITERIA
 from apps.editions.enums import EditionStatus, FieldKind, StageKind
 from apps.editions.models import (
     Category,
@@ -144,17 +147,177 @@ INSTITUTIONS = (
     ("Hospital Geral de Palmas", "hgp.to.gov.br"),
     ("Startup Cerrado Tech", "cerradotech.com.br"),
 )
-CATEGORIES = (
-    ("Impacto Social", "Projetos voltados a comunidades e políticas públicas."),
-    ("Inovação Tecnológica", "Soluções com base em software, dados ou hardware."),
-    ("Sustentabilidade Ambiental", "Uso de recursos naturais e resíduos."),
-    ("Saúde e Bem-estar", "Promoção de saúde física e mental."),
-)
-CRITERIA = (
-    ("Inovação", 1, "0–3 pouco original; 4–7 adapta ideias; 8–10 solução inédita."),
-    ("Viabilidade", 2, "0–3 inviável; 4–7 viável com ajustes; 8–10 pronta."),
-    ("Impacto", None, "0–3 baixo alcance; 4–7 regional; 8–10 transformador."),
-    ("Apresentação", None, "Clareza, organização e domínio do tema."),
+# shortcut: número fixo da edição vigente (2026/2 é a 4ª), trocar se a carga rodar
+# em outro semestre.
+CURRENT_EDITION_NUMBER = 4
+# As 5 ODS do regulamento 2026 (p. 3–4): toda edição da carga usa só estas.
+REGULATION_SDGS = (1, 2, 3, 9, 16)
+_PSYCHOLOGY = "A partir da Psicologia como ciência e profissão, "
+# O regulamento repete os mesmos três desafios para as Engenharias e para
+# Administração e Ciências Contábeis.
+_ENGINEERING_AND_BUSINESS = (
+    (1, "Desenvolver uma proposta técnica viável de geração de trabalho e renda "
+        "para um grupo social vulnerável da comunidade local (mulheres chefes de "
+        "família, jovens em situação de vulnerabilidade ou população tradicional), "
+        "utilizando ferramentas de Administração e Ciências Contábeis."),
+    (9, "Desenvolver uma proposta de inovação tecnológica ou melhoria de processos "
+        "para uma pequena ou média empresa local, promovendo: Aumento de "
+        "produtividade, Redução de custos, Sustentabilidade ambiental e "
+        "Competitividade de mercado."),
+    (9, "Desenvolver uma proposta de parceria estratégica estruturada entre: "
+        "Instituição de Ensino Superior, Empresa (micro, pequena ou média), Poder "
+        "Público Municipal ou Estadual, com foco em pesquisa aplicada e solução de "
+        "um problema do setor produtivo."),
+)  # fmt: skip
+_AGRONOMY = (
+    (2, "Elaborar projeto/protótipo, metodologia ou processo de soluções "
+        "contemplando Fome Zero e Agricultura Sustentável."),
+    (3, "Elaborar projeto/protótipo, metodologia ou processo de soluções "
+        "contemplando Saúde e Bem-Estar"),
+    (9, "Elaborar projeto/protótipo, metodologia ou processo de soluções "
+        "contemplando Indústria, Inovação e Infraestrutura."),
+)  # fmt: skip
+_SOFTWARE_AND_AI = (
+    (1, "Facilitar o acesso a serviços essenciais ou oportunidades de geração de "
+        "renda para populações em situação de vulnerabilidade social, utilizando "
+        "tecnologia para reduzir a desigualdade econômica."),
+    (9, "Potencializar a eficiência e a sustentabilidade de infraestruturas ou "
+        "processos produtivos regionais, eliminando gargalos tecnológicos que "
+        "impedem a inovação e o crescimento econômico de pequeno e médio porte"),
+    (16, "Fortalecer a transparência, o combate à corrupção e a participação social "
+         "nas instituições, eliminando obstáculos informacionais ou burocráticos que "
+         "afastam o cidadão do acesso pleno à justiça e ao controle público."),
+)  # fmt: skip
+# Desafios do Apêndice A (p. 14–19) por curso: (ODS principal, texto). Desafio com
+# duas ODS fica na principal e cita a outra no texto (D-03). Na Psicologia o PDF
+# diz "ODS 4" e "ODS 5" com os títulos das ODS 9 e 16: vale o título.
+CHALLENGES = {
+    "Administração": _ENGINEERING_AND_BUSINESS,
+    "Ciências Contábeis": _ENGINEERING_AND_BUSINESS,
+    "Engenharia Civil": _ENGINEERING_AND_BUSINESS,
+    "Agronomia": _AGRONOMY,
+    "Zootecnia": _AGRONOMY,
+    "Engenharia de Software": _SOFTWARE_AND_AI,
+    "Inteligência Artificial": _SOFTWARE_AND_AI,
+    "Arquitetura e Urbanismo": (
+        (1, "Como a arquitetura pode se materializar em produtos acessíveis, "
+            "replicáveis e economicamente viáveis que contribuam para a redução da "
+            "pobreza e geração de renda?"),
+        (3, "Como o espaço construído — ou os sistemas espaciais — podem atuar como "
+            "agentes ativos na promoção da saúde e do bem-estar coletivo?"),
+        (9, "Como a arquitetura pode desenvolver produtos, sistema construtivo ou "
+            "microinfraestrutura inovadora, economicamente viável e replicável, que "
+            "fortaleça a produção local, a infraestrutura comunitária, ou a inovação "
+            "aplicada à realidade regional."),
+    ),
+    "Biomedicina": (
+        (3, "Propor a correlação entre o saneamento precário e a incidência de "
+            "doenças negligenciadas e infecções comuns, avaliando o impacto da "
+            "contaminação ambiental em espaços públicos como lagos, praias e "
+            "parques."),
+        (9, "Investigar a biodiversidade do Cerrado em busca de novos compostos "
+            "bioativos que apresentem potencial antimicrobiano relevante, visando o "
+            "desenvolvimento de alternativas terapêuticas inovadoras e o "
+            "aproveitamento sustentável dos recursos naturais do cerrado "
+            "brasileiro."),
+    ),
+    "Farmácia": (
+        (3, "Propor para os métodos de descarte e armazenamento doméstico de "
+            "medicamentos, estabelecendo estratégias educativas para mitigar a "
+            "automedicação e o uso irracional de fármacos."),
+        (9, "Criar formulações de alimentos funcionais e fitoterápicos através da "
+            "bioprospecção de espécies nativas do bioma Cerrado, visando o "
+            "isolamento de compostos bioativos que promovam benefícios terapêuticos "
+            "e auxiliem na manutenção da saúde e prevenção de patologias."),
+    ),
+    "Terapia Ocupacional": (
+        (1, "Desenvolver uma solução inovadora que promova geração de renda, "
+            "qualificação profissional ou inclusão produtiva para populações em "
+            "situação de vulnerabilidade social, utilizando recursos locais e "
+            "estratégias sustentáveis."),
+        (3, "Desenvolver uma proposta inovadora que fortaleça a promoção da saúde, a "
+            "prevenção de doenças ou o bem-estar físico e emocional, com foco em "
+            "populações vulneráveis ou territórios com baixa cobertura "
+            "assistencial."),
+        (9, "Desenvolver ferramentas que melhorem a acessibilidade e a qualidade de "
+            "vida em ambientes urbanos, com foco em pessoas com mobilidade reduzida "
+            "ou deficiência."),
+        (16, "Desenvolver uma estratégia ou ferramenta que promova cultura de paz, "
+             "participação social, acesso à informação ou fortalecimento de "
+             "instituições comunitárias em contextos de vulnerabilidade."),
+    ),
+    "Direito": (
+        (16, "Como estruturar critérios jurídicos para distinguir conflitos que "
+             "exigem tutela judicial daqueles passíveis de solução extrajudicial, de "
+             "modo a otimizar a resolução de demandas envolvendo direitos "
+             "disponíveis e indisponíveis e promover a efetiva pacificação social?"),
+        (16, "Quais são as principais barreiras de acesso à justiça enfrentadas por "
+             "grupos vulneráveis em Palmas e como o sistema jurídico pode ser "
+             "estruturado para promover inclusão social e efetiva garantia de "
+             "direitos?"),
+        (16, "Os estudantes devem analisar um problema urbano de Palmas — como "
+             "mobilidade, ocupação do solo, gestão de resíduos ou preservação das "
+             "áreas verdes — e propor uma solução jurídica viável, fundamentada em "
+             "legislação municipal, estadual e federal."),
+    ),
+    "Enfermagem": (
+        (1, "Desenvolver uma solução tecnológica, produto ou modelo de negócio "
+            "inovador que contribua para reduzir os impactos da pobreza na saúde, "
+            "ampliando acesso a serviços essenciais, educação em saúde ou "
+            "oportunidades de geração de renda."),
+        (2, "Criar uma solução inovadora que utilize tecnologia, automação, educação "
+            "digital ou modelos sustentáveis para reduzir a insegurança alimentar e "
+            "promover alimentação saudável em populações vulneráveis."),
+        (3, "Criar uma solução inovadora que prepare comunidades ou instituições de "
+            "saúde para enfrentar impactos das mudanças climáticas, como ondas de "
+            "calor, surtos de doenças emergentes ou desastres ambientais."),
+        (9, "Desenvolver um produto, sistema, protótipo ou modelo de negócio "
+            "inovador que integre tecnologia, sustentabilidade e impacto social, com "
+            "potencial de mercado e viabilidade econômica.\n\n"
+            "Também ODS 3 – Saúde e Bem-Estar."),
+    ),
+    "Psicologia": (
+        (1, _PSYCHOLOGY + "desenvolver projetos e ações que reconheçam e fortaleçam "
+            "estratégias coletivas de sustento da vida, organização econômica e "
+            "cuidado mútuo nos territórios, sem abordagens assistencialistas ou "
+            "centradas em carências individuais."),
+        (2, _PSYCHOLOGY + "criar estratégias que incentivem mudanças "
+            "comportamentais e culturais voltadas ao consumo consciente, à "
+            "sustentabilidade e ao fortalecimento de redes locais de produção e "
+            "cuidado ambiental."),
+        (3, _PSYCHOLOGY + "elaborar projetos de promoção e prevenção em saúde "
+            "mental que ampliem o acesso ao cuidado, fortaleçam vínculos "
+            "comunitários e valorizem práticas coletivas de bem-estar."),
+        (9, _PSYCHOLOGY + "propor estratégias que contribuam para a construção de "
+            "ambientes organizacionais e produtivos mais éticos, colaborativos e com "
+            "relações de trabalho saudáveis pautados no respeito e na valorização "
+            "das pessoas."),
+        (16, _PSYCHOLOGY + "propor intervenções que promovam cultura de direitos, "
+             "enfrentamento das violências e fortalecimento de vínculos comunitários "
+             "e institucionais."),
+    ),
+    "Medicina Veterinária": (
+        (2, "Criar dispositivos ou métodos de baixo custo que aumentem a eficiência "
+            "produtiva de pequenos produtores, gerando renda e autonomia econômica "
+            "para comunidades vulneráveis.\n\n"
+            "Também ODS 1 – Erradicação da Pobreza."),
+        (2, "Desenvolver protótipos acessíveis voltados à conservação de alimentos ou "
+            "à suplementação animal, que contribuam para o aumento da produção, a "
+            "redução de perdas e para a agropecuária sustentável, especialmente em "
+            "sistemas de pequena escala."),
+        (3, "Desenvolver soluções inovadoras que possibilitem o monitoramento, a "
+            "prevenção e/ou a promoção da saúde e do bem-estar animal em diferentes "
+            "contextos, como clínicas, domicílios e propriedades rurais."),
+    ),
+}  # fmt: skip
+# Etapas do Cap. VIII (Quadro 2). A Entrega Preliminar é marco presencial, sem
+# entrega digital (D-06): não vira etapa.
+FORMATION, IDEA, PROTOTYPE, PITCH, FINAL = (
+    "Formação de equipes",
+    "Ideia do projeto",
+    "Protótipo do projeto (parcial)",
+    "Momento final (pitch)",
+    "Apresentação final",
 )
 # Textos do Canvas e da SWOT, sorteados por entrega. {p} é o título do projeto.
 CANVAS_TEXTS = {
@@ -247,13 +410,13 @@ LOCATIONS = (
 )  # fmt: skip
 # Vídeos de orientação por etapa (RF07); a final fica sem vídeo.
 STAGE_VIDEOS = {
-    "Formação de equipes": [("Como montar a equipe", "formacao")],
-    "Ideação": [
+    FORMATION: [("Como montar a equipe", "formacao")],
+    IDEA: [
         ("Como preencher o Canvas", "canvas"),
         ("Exemplos de ideias premiadas", "ideias"),
     ],
-    "Protótipo": [("A análise SWOT na prática", "swot")],
-    "Pitch": [("Como gravar o pitch", "pitch"), ("Erros comuns no pitch", "erros")],
+    PROTOTYPE: [("A análise SWOT na prática", "swot")],
+    PITCH: [("Como gravar o pitch", "pitch"), ("Erros comuns no pitch", "erros")],
 }
 TICKET_SUBJECTS = (
     "Não consigo enviar a entrega",
@@ -352,9 +515,12 @@ class Seeder:
 
     def run(self) -> dict[str, str]:
         self.courses = list(Course.objects.filter(active=True).order_by("name"))
-        self.sdgs = list(Sdg.objects.filter(active=True))
-        if not self.courses or not self.sdgs:
+        self.sdgs = list(Sdg.objects.filter(active=True, number__in=REGULATION_SDGS))
+        if not self.courses or len(self.sdgs) != len(REGULATION_SDGS):
             raise CommandError("Faltam cursos ou ODS: rode o migrate antes.")
+        missing = [c.name for c in self.courses if c.name not in CHALLENGES]
+        if missing:
+            raise CommandError(f"Curso sem desafio no regulamento: {missing}.")
         EmailDomain.objects.get_or_create(
             name=STUDENT_DOMAIN, defaults={"role": UserRole.STUDENT}
         )
@@ -371,12 +537,15 @@ class Seeder:
 
         year, semester = self.now.year, 1 if self.now.month <= 6 else 2
         current_base = self.now - 80 * DAY
-        previous = self._previous(year, semester)
-        older = self._previous(*previous)
-        self._closed_edition(*older, current_base - 364 * DAY)
-        self._closed_edition(*previous, current_base - 182 * DAY)
-        self._current_edition(year, semester, current_base)
-        self._setup_edition(*self._next(year, semester))
+        third = self._previous(year, semester)
+        second = self._previous(*third)
+        first = self._previous(*second)
+        n = CURRENT_EDITION_NUMBER
+        self._closed_edition(n - 3, *first, current_base - 546 * DAY)
+        self._closed_edition(n - 2, *second, current_base - 364 * DAY)
+        self._closed_edition(n - 1, *third, current_base - 182 * DAY)
+        self._current_edition(n, year, semester, current_base)
+        self._setup_edition(n + 1, *self._next(year, semester))
         self._support_tickets()
         # Termos já aceitos: as contas de teste não caem na tela de aceite.
         for user in User.objects.filter(email__in=self.emails):
@@ -495,54 +664,55 @@ class Seeder:
     def _next(year: int, semester: int) -> tuple[int, int]:
         return (year, 2) if semester == 1 else (year + 1, 1)
 
-    def _edition(self, year, semester, base, status=EditionStatus.PUBLISHED):
+    def _edition(self, number, year, semester, base, status=EditionStatus.PUBLISHED):
         edition = Edition.objects.create(
             year=year,
             semester=semester,
-            name=f"Desafio X {year}/{semester}",
+            name=f"Desafio X — {number}ª edição",
             status=status,
-            regulation_url="https://desafiox.local/regulamento.pdf",
+            # shortcut: sem link, o front esconde "Baixar edital"; o PDF real
+            # exige o arquivo no servidor (não está no git nem na imagem).
+            regulation_url="",
             published_at=base - 7 * DAY if status != EditionStatus.SETUP else None,
         )
-        sdgs = self.rng.sample(self.sdgs, min(10, len(self.sdgs)))
         EditionSdg.objects.bulk_create(
-            EditionSdg(edition=edition, sdg=sdg) for sdg in sdgs
+            EditionSdg(edition=edition, sdg=sdg) for sdg in self.sdgs
         )
+        # As mesmas categorias e critérios que create_edition cadastra.
         categories = Category.objects.bulk_create(
-            Category(edition=edition, name=name, description=description)
-            for name, description in CATEGORIES
+            Category(edition=edition, name=name) for name in DEFAULT_CATEGORIES
         )
         criteria = Criterion.objects.bulk_create(
             Criterion(edition=edition, name=name, tiebreak_order=order, rubric=rubric)
-            for name, order, rubric in CRITERIA
+            for name, order, rubric in DEFAULT_CRITERIA
         )
-        return edition, sdgs, categories, criteria
+        return edition, categories, criteria
 
-    def _challenges(self, edition, sdgs) -> dict[int, list[Challenge]]:
-        by_course = {}
-        for course in self.courses:
-            by_course[course.pk] = Challenge.objects.bulk_create(
+    def _challenges(self, edition) -> dict[int, list[Challenge]]:
+        sdg_by_number = {sdg.number: sdg for sdg in self.sdgs}
+        return {
+            course.pk: Challenge.objects.bulk_create(
                 Challenge(
                     edition=edition,
                     course=course,
-                    sdg=sdg,
-                    description=(
-                        f"Desafio de {course.name} ligado à ODS {sdg.number} "
-                        f"({sdg.title}): propor uma solução aplicável à região."
-                    ),
+                    sdg=sdg_by_number[number],
+                    description=text,
                 )
-                for sdg in self.rng.sample(sdgs, 2)
+                for number, text in CHALLENGES[course.name]
             )
-        return by_course
+            for course in self.courses
+        }
 
     def _stages(self, edition, base, criteria) -> list[Stage]:
         """Formação, três entregas pontuadas (3 + 4 + 3 = 10) e a final."""
+        # Cada etapa começa no dia seguinte ao fim da anterior, como pede a
+        # cronologia da tela de etapas (comparação por dia).
         plan = (
-            (StageKind.FORMATION, "Formação de equipes", 0, 30, None, None, 1),
-            (StageKind.SUBMISSION, "Ideação", 30, 60, 30, "3.00", 2),
-            (StageKind.SUBMISSION, "Protótipo", 60, 90, 30, "4.00", 2),
-            (StageKind.SUBMISSION, "Pitch", 90, 120, 30, "3.00", 1),
-            (StageKind.FINAL, "Apresentação final", 155, 156, None, None, 1),
+            (StageKind.FORMATION, FORMATION, 0, 30, None, None, 1),
+            (StageKind.SUBMISSION, IDEA, 31, 60, 30, "3.00", 2),
+            (StageKind.SUBMISSION, PROTOTYPE, 61, 90, 30, "4.00", 2),
+            (StageKind.SUBMISSION, PITCH, 91, 120, 30, "3.00", 1),
+            (StageKind.FINAL, FINAL, 155, 156, None, None, 1),
         )
         stages = []
         for order, (kind, name, start, end, review, score, minimum) in enumerate(
@@ -575,11 +745,15 @@ class Seeder:
         StageSubmissionField.objects.bulk_create(
             [
                 StageSubmissionField(
-                    stage=ideation, kind=FieldKind.LINK, label="Vídeo da ideia"
+                    stage=ideation,
+                    kind=FieldKind.LINK,
+                    label="Proposta (texto ou esboço, com cronograma e orçamento)",
                 ),
                 StageSubmissionField(stage=ideation, kind=FieldKind.CANVAS),
                 StageSubmissionField(
-                    stage=prototype, kind=FieldKind.LINK, label="Repositório"
+                    stage=prototype,
+                    kind=FieldKind.LINK,
+                    label="Vídeo do protótipo (2 a 5 min)",
                 ),
                 StageSubmissionField(stage=prototype, kind=FieldKind.SWOT),
                 StageSubmissionField(
@@ -591,7 +765,7 @@ class Seeder:
                     max_size_mb=10,
                 ),
                 StageSubmissionField(
-                    stage=pitch, kind=FieldKind.LINK, label="Vídeo do pitch"
+                    stage=pitch, kind=FieldKind.LINK, label="Vídeo do pitch (até 5 min)"
                 ),
                 StageSubmissionField(
                     stage=pitch,
@@ -836,15 +1010,17 @@ class Seeder:
 
     # Edição encerrada --------------------------------------------------------
 
-    def _closed_edition(self, year, semester, base) -> None:
+    def _closed_edition(self, number, year, semester, base) -> None:
         """Ciclo completo, do cadastro à homologação, e depois encerrada."""
-        edition, sdgs, categories, criteria = self._edition(year, semester, base)
-        challenges = self._challenges(edition, sdgs)
+        edition, categories, criteria = self._edition(number, year, semester, base)
+        challenges = self._challenges(edition)
         stages = self._stages(edition, base, criteria)
         entries = self._teams(edition, base, challenges, categories, share=0.75)
         for entry in entries[-2:]:
             self._disqualify(
-                entry, base + 40 * DAY, "Plágio comprovado na entrega da ideação."
+                entry,
+                base + 40 * DAY,
+                "Plágio comprovado na entrega da ideia do projeto.",
             )
         active = entries[:-2]
         # Sorteio antes das notas: cada professor avalia os projetos dele (RF37).
@@ -923,10 +1099,10 @@ class Seeder:
 
     # Edição vigente ----------------------------------------------------------
 
-    def _current_edition(self, year, semester, base) -> None:
+    def _current_edition(self, number, year, semester, base) -> None:
         """Formação encerrada, ideação em avaliação, protótipo aberto, pitch futuro."""
-        edition, sdgs, categories, criteria = self._edition(year, semester, base)
-        challenges = self._challenges(edition, sdgs)
+        edition, categories, criteria = self._edition(number, year, semester, base)
+        challenges = self._challenges(edition)
         stages = self._stages(edition, base, criteria)
         _formation, ideation, prototype, _pitch, _final = stages
         entries = self._teams(edition, base, challenges, categories, share=0.85)
@@ -978,7 +1154,22 @@ class Seeder:
 
         # Sorteio antes das notas, depois das desclassificações e dissoluções.
         evaluators = self._assign_evaluators(edition)
-        pending_teacher = self.teachers_by_course[self.courses[1].pk][1]
+        # O sorteio equilibra a carga: com poucos alunos o 2º professor do curso
+        # pode ficar sem projeto; a conta passa ao primeiro que recebeu algum.
+        drawn = {t.pk for teachers in evaluators.values() for t in teachers}
+        pending_teacher = next(
+            (
+                teachers[1]
+                for teachers in (
+                    self.teachers_by_course[c.pk] for c in self.courses[1:]
+                )
+                if teachers[1].pk in drawn
+            ),
+            self.teachers_by_course[self.courses[1].pk][1],
+        )
+        self.accounts["Professor com avaliações a fazer (edição vigente)"] = (
+            pending_teacher.user.email
+        )
         for i, entry in enumerate(regular):
             if entry.project.pk in extended or self.rng.random() < 0.1:
                 continue  # sem entrega na ideação
@@ -1035,7 +1226,9 @@ class Seeder:
         self.accounts["Aluno de equipe desclassificada"] = disqualified[
             0
         ].leader.user.email
-        self.accounts["Aluno com prorrogação na ideação"] = regular[0].leader.user.email
+        self.accounts["Aluno com prorrogação na ideia do projeto"] = regular[
+            0
+        ].leader.user.email
         self.accounts["Avaliador externo da edição vigente"] = reviewers[-1].user.email
 
     def _team_activity(self, edition, base, entries, regular, incomplete) -> None:
@@ -1161,16 +1354,16 @@ class Seeder:
 
     # Edição em configuração e suporte ----------------------------------------
 
-    def _setup_edition(self, year, semester) -> None:
+    def _setup_edition(self, number, year, semester) -> None:
         """Configuração pela metade: publicar deve recusar e listar o que falta."""
         base = self.now + 90 * DAY
-        edition, _sdgs, _categories, criteria = self._edition(
-            year, semester, base, status=EditionStatus.SETUP
+        edition, _categories, criteria = self._edition(
+            number, year, semester, base, status=EditionStatus.SETUP
         )
         Stage.objects.create(
             edition=edition,
             order=1,
-            name="Formação de equipes",
+            name=FORMATION,
             kind=StageKind.FORMATION,
             starts_at=base,
             ends_at=base + 30 * DAY,
@@ -1179,9 +1372,9 @@ class Seeder:
         stage = Stage.objects.create(
             edition=edition,
             order=2,
-            name="Ideação",
+            name=IDEA,
             kind=StageKind.SUBMISSION,
-            starts_at=base + 30 * DAY,
+            starts_at=base + 31 * DAY,
             ends_at=base + 60 * DAY,
             evaluation_ends_at=base + 75 * DAY,
             max_score=Decimal("4.00"),
@@ -1200,10 +1393,11 @@ class Seeder:
             SupportTicketStatus.RESOLVED,
             SupportTicketStatus.CLOSED,
         ]
-        tickets = []
+        tickets, opened = [], []
         for i, user in enumerate(users):
             status = statuses[i % len(statuses)]
             done = status in (SupportTicketStatus.RESOLVED, SupportTicketStatus.CLOSED)
+            opened.append(self.now - self.rng.uniform(1, 60) * DAY)
             tickets.append(
                 SupportTicket(
                     requester=user,
@@ -1217,13 +1411,19 @@ class Seeder:
                     support_response="Ajustado; teste de novo, por favor."
                     if done
                     else None,
-                    resolved_at=self.now - self.rng.randint(1, 20) * DAY
+                    resolved_at=opened[-1]
+                    + (self.now - opened[-1]) * self.rng.uniform(0.1, 0.9)
                     if done
                     else None,
                 )
             )
             tickets[-1].responded_at = tickets[-1].resolved_at
         SupportTicket.objects.bulk_create(tickets)
+        # created_at e updated_at são automáticos: as datas reais vão depois.
+        for ticket, when in zip(tickets, opened, strict=True):
+            ticket.created_at = when
+            ticket.updated_at = ticket.resolved_at or when
+        SupportTicket.objects.bulk_update(tickets, ["created_at", "updated_at"])
 
 
 def _ascii(text: str) -> str:
