@@ -6564,6 +6564,12 @@ paths:
                     title: Monitoramento inteligente do consumo de água
                     summary: Sensores de baixo custo e um painel web.
                     objective: Reduzir em 20% o desperdício de água.
+                    problem: Perda de água por vazamentos não detectados.
+                    methodology: Protótipo, testes em campo e análise dos dados.
+                    target_audience: Equipe de manutenção do campus.
+                    location: Campus central
+                    advisor_name: Prof. João Lima
+                    reference_url: https://exemplo.com/projeto
                     challenge:
                       id: 15
                       description: Propor uma solução para reduzir o desperdício de água nas instalações da universidade.
@@ -7081,6 +7087,12 @@ paths:
                     title: Monitoramento inteligente do consumo de água
                     summary: Sensores de baixo custo e um painel web.
                     objective: Reduzir em 20% o desperdício de água.
+                    problem: Perda de água por vazamentos não detectados.
+                    methodology: Protótipo, testes em campo e análise dos dados.
+                    target_audience: Equipe de manutenção do campus.
+                    location: Campus central
+                    advisor_name: Prof. João Lima
+                    reference_url: https://exemplo.com/projeto
                     challenge:
                       id: 15
                       description: Propor uma solução para reduzir o desperdício de água nas instalações da universidade.
@@ -8802,6 +8814,12 @@ paths:
                     title: Monitoramento inteligente do consumo de água
                     summary: Sensores de baixo custo e um painel web.
                     objective: Reduzir em 20% o desperdício de água.
+                    problem: Perda de água por vazamentos não detectados.
+                    methodology: Protótipo, testes em campo e análise dos dados.
+                    target_audience: Equipe de manutenção do campus.
+                    location: Campus central
+                    advisor_name: Prof. João Lima
+                    reference_url: https://exemplo.com/projeto
                     challenge:
                       id: 15
                       description: Propor uma solução para reduzir o desperdício de água nas instalações da universidade.
@@ -9307,6 +9325,12 @@ paths:
                     title: Monitoramento inteligente do consumo de água
                     summary: Sensores de baixo custo e um painel web.
                     objective: Reduzir em 20% o desperdício de água.
+                    problem: Perda de água por vazamentos não detectados.
+                    methodology: Protótipo, testes em campo e análise dos dados.
+                    target_audience: Equipe de manutenção do campus.
+                    location: Campus central
+                    advisor_name: Prof. João Lima
+                    reference_url: https://exemplo.com/projeto
                     challenge:
                       id: 15
                       description: Propor uma solução para reduzir o desperdício de água nas instalações da universidade.
@@ -9416,6 +9440,12 @@ paths:
                     title: Monitoramento inteligente do consumo de água
                     summary: Sensores de baixo custo e um painel web.
                     objective: Reduzir em 20% o desperdício de água.
+                    problem: Perda de água por vazamentos não detectados.
+                    methodology: Protótipo, testes em campo e análise dos dados.
+                    target_audience: Equipe de manutenção do campus.
+                    location: Campus central
+                    advisor_name: Prof. João Lima
+                    reference_url: https://exemplo.com/projeto
                     challenge:
                       id: 15
                       description: Propor uma solução para reduzir o desperdício de água nas instalações da universidade.
@@ -13678,7 +13708,8 @@ components:
       - project
     TeamProjectSummary:
       type: object
-      description: Resumo do projeto para quem procura equipe ou analisa um pedido. Sem e-mails, entregas, notas nem integrantes.
+      description: Resumo do projeto para quem procura equipe ou analisa um pedido; campo não preenchido vem "". Sem e-mails
+        (inclusive o da orientação), entregas, notas nem integrantes.
       properties:
         title:
           type: string
@@ -13693,6 +13724,30 @@ components:
           type: string
           examples:
           - Reduzir em 20% o desperdício de água.
+        problem:
+          type: string
+          examples:
+          - Perda de água por vazamentos não detectados.
+        methodology:
+          type: string
+          examples:
+          - Protótipo, testes em campo e análise dos dados.
+        target_audience:
+          type: string
+          examples:
+          - Equipe de manutenção do campus.
+        location:
+          type: string
+          examples:
+          - Campus central
+        advisor_name:
+          type: string
+          examples:
+          - Prof. João Lima
+        reference_url:
+          type: string
+          examples:
+          - https://exemplo.com/projeto
         challenge:
           $ref: '#/components/schemas/ChallengeSummary'
         category:
@@ -13703,6 +13758,12 @@ components:
       - title
       - summary
       - objective
+      - problem
+      - methodology
+      - target_audience
+      - location
+      - advisor_name
+      - reference_url
       - challenge
       - category
     TeamMember:

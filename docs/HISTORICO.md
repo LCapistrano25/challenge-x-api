@@ -14,8 +14,30 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
-| API | `bf4d61f` | 08/12/2026 | [2026-12-08](#2026-12-08--api--termos-v2-seed-de-homologação-e-points_out_of_range) |
+| API | `a6dcf4f` | 08/12/2026 | [2026-12-08](#2026-12-08--api--busca-de-colegas-non_field_errors-e-decisão-de-liderança) |
 | Front | `c3ed1b6` | 08/12/2026 | [2026-12-08](#2026-12-08--front--textos-oficiais-dos-termos-e-troca-de-edição-no-admin) |
+
+---
+
+## 2026-12-08 — API — Busca de colegas, non_field_errors e decisão de liderança
+
+- **Repositório:** API
+- **Tipo:** fix
+- **Issue:** #461, #407, #409, #465 e #466
+- **PRs:** #462, #456, #457 e #467 (branches → `developer`), #460 (histórico) e #469 (`developer` → `main`)
+- **Commit na `main`:** `a6dcf4f`
+- **O que mudou:**
+  - #462: as buscas de alunos para convidar só funcionam no prazo de formação (409 `formation_closed`), aceitam até 30 buscas por minuto por usuário (429 `throttled`) e devolvem no máximo 20 por página; o cache do limite guarda até 50 mil entradas e o e-mail do login é cortado em 254 caracteres na chave do limite;
+  - #456: erro sem campo vindo do `full_clean()` (constraint) sai em `details.non_field_errors`, como o contrato define, em vez de `details.__all__`;
+  - #457 e #467: a decisão do pedido de liderança devolve só códigos do contrato — `leadership_request_not_pending`, `team_has_leader`, `team_disqualified` (equipe desclassificada ou desfeita) e `requester_not_member` (solicitante que deixou a equipe) — e recusa edição encerrada com `edition_closed`.
+- **Contrato:** sim — 409 `formation_closed`, resposta 429 e parâmetro `SearchPageSize` nas buscas de alunos; `team_disqualified`, `requester_not_member` e `edition_closed` no 409 de `POST /api/leadership-requests/{leadership_request_id}/decide`. Itens para o front em `docs/api/mudancas-frontend.md` (inclui o 34)
+- **Migração:** não
+- **Deploy na homologação:** automático (job `deploy`), 08/12/2026 (21:27, horário de Brasília)
+- **Verificação:** CI verde em cada PR e na `main` em `a6dcf4f` (lint, testes em 3.12 e 3.13, Sonar), com o deploy; suíte completa com 3154 testes na branch da #467; contrato regenerado, validação com 0 erros.
+- **Como desfazer:** PR de reversão da #469
+- **Pendências:**
+  - a cópia do contrato no front está na challenge-x-frontend#135, ainda aberta;
+  - o front não tem mensagem própria para `team_disqualified`, `requester_not_member` e `edition_closed` na decisão de liderança: esses casos mostram a mensagem genérica.
 
 ---
 

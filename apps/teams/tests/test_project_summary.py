@@ -18,6 +18,14 @@ from apps.teams.factories import JoinRequestFactory, TeamFactory, TeamMemberFact
 pytestmark = pytest.mark.django_db
 
 SECRET = "SEGREDO-DE-APRESENTACAO"
+NEW = (
+    "problem",
+    "methodology",
+    "target_audience",
+    "location",
+    "advisor_name",
+    "reference_url",
+)
 
 
 def client_for(user):
@@ -58,7 +66,65 @@ def test_listagem_traz_o_resumo_do_projeto(team):
     assert project["challenge"]["course"]["name"]
     assert project["challenge"]["sdg"]["number"]
     assert project["category"]["name"]
-    assert set(project) == {"title", "summary", "objective", "challenge", "category"}
+    assert set(project) == {
+        "title",
+        "summary",
+        "objective",
+        "challenge",
+        "category",
+        *NEW,
+    }
+
+
+def test_resumo_traz_os_campos_descritivos_sem_o_email_do_orientador():
+    team = TeamFactory()
+    ProjectFactory(
+        team=team,
+        problem="P",
+        methodology="M",
+        target_audience="A",
+        location="L",
+        advisor_name="Orientadora",
+        advisor_email="orientadora@exemplo.com",
+        reference_url="https://exemplo.com/ref",
+    )
+    join = JoinRequestFactory(team=team, student=StudentFactory())
+
+    row = listing(team)
+    mine = client_for(join.student.user).get("/api/me/join-requests")
+    received = client_for(leader_of(team)).get(f"/api/teams/{team.pk}/join-requests")
+
+    for project in (
+        row["project"],
+        mine.json()[0]["team"]["project"],
+        received.json()[0]["team"]["project"],
+    ):
+        assert project["problem"] == "P"
+        assert project["methodology"] == "M"
+        assert project["target_audience"] == "A"
+        assert project["location"] == "L"
+        assert project["advisor_name"] == "Orientadora"
+        assert project["reference_url"] == "https://exemplo.com/ref"
+        assert "advisor_email" not in project
+    assert "orientadora@exemplo.com" not in mine.content.decode()
+    assert mismatches(row, schema("TeamListing")) == []
+
+
+def test_campos_descritivos_vazios_voltam_como_texto_vazio():
+    team = TeamFactory()
+    ProjectFactory(
+        team=team,
+        problem="",
+        methodology="",
+        target_audience="",
+        location="",
+        advisor_name="",
+        reference_url="",
+    )
+
+    project = listing(team)["project"]
+
+    assert {project[f] for f in NEW} == {""}
 
 
 def test_sem_projeto_ou_sem_desafio_o_resumo_e_nulo():

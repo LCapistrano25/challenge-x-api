@@ -51,6 +51,12 @@ def project_summary(team):
         "title": project.title,
         "summary": project.summary,
         "objective": project.objective,
+        "problem": project.problem,
+        "methodology": project.methodology,
+        "target_audience": project.target_audience,
+        "location": project.location,
+        "advisor_name": project.advisor_name,
+        "reference_url": project.reference_url,
         "challenge": ChallengeSerializer(project.challenge).data,
         "category": (
             CategoryRefSerializer(project.category).data
