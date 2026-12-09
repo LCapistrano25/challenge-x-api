@@ -236,6 +236,19 @@ def test_projeto_de_equipe_desclassificada_fica_fora_da_vitrine(api_client):
     assert api_client.get(f"/api/public/projects/{fora.id}").status_code == 404
 
 
+def test_projeto_de_equipe_desfeita_fica_fora_da_vitrine(api_client):
+    # O líder saiu sozinho (#474): equipe desfeita, ninguém ativo, projeto ainda existe.
+    from apps.teams.enums import TeamStatus
+
+    edicao = EditionFactory(status=EditionStatus.PUBLISHED)
+    valido = ProjectFactory(team__edition=edicao)
+    fora = ProjectFactory(team__edition=edicao, team__status=TeamStatus.DISBANDED)
+
+    ids = [p["id"] for p in api_client.get("/api/public/projects").json()["results"]]
+    assert ids == [valido.id]
+    assert api_client.get(f"/api/public/projects/{fora.id}").status_code == 404
+
+
 def test_projeto_sem_desafio_fica_fora_da_vitrine(api_client):
     edicao = EditionFactory(status=EditionStatus.PUBLISHED)
     valido = ProjectFactory(team__edition=edicao)
@@ -262,6 +275,19 @@ def test_vencedores_nao_mostra_equipe_desclassificada(api_client):
     team.disqualified_at = timezone.now()
     team.disqualified_by = UserFactory()
     team.save()
+
+    response = api_client.get(f"/api/public/editions/{edition.id}/winners")
+
+    assert response.json() == []
+
+
+def test_vencedores_nao_mostra_equipe_desfeita(api_client):
+    from apps.teams.enums import TeamStatus
+
+    edition = closed_edition()
+    result = winner(edition)
+    result.project.team.status = TeamStatus.DISBANDED
+    result.project.team.save(update_fields=["status"])
 
     response = api_client.get(f"/api/public/editions/{edition.id}/winners")
 

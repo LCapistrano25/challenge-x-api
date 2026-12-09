@@ -70,12 +70,13 @@ def list_edition_winners(edition: Edition) -> QuerySet[ProjectResult]:
 def _visible_projects() -> QuerySet[Project]:
     """Projetos que podem ir à vitrine.
 
-    Fora: projeto ou equipe desclassificados (RF13) e projeto sem desafio, que
-    ainda não tem curso nem ODS para mostrar.
+    Fora: projeto desclassificado (RF13), equipe que não está ativa (desclassificada
+    ou desfeita, sem integrantes; #474) e projeto sem desafio, que ainda não tem
+    curso nem ODS para mostrar.
     """
     return (
         Project.objects.exclude(status=ProjectStatus.DISQUALIFIED)
-        .exclude(team__status=TeamStatus.DISQUALIFIED)
+        .filter(team__status=TeamStatus.ACTIVE)
         .filter(challenge__isnull=False)
     )
 
