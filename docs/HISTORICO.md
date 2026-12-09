@@ -15,7 +15,26 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
 | API | `4dcb704` | 09/12/2026 | [2026-12-09](#2026-12-09--api--carga-de-homologação-conforme-o-regulamento) |
-| Front | `c602302` | 09/12/2026 | [2026-12-09](#2026-12-09--front--ícone-do-atalho-no-celular) |
+| Front | `200ccda` | 09/12/2026 | [2026-12-09](#2026-12-09--front--pendência-no-lugar-de-entrar-e-ajustes-do-login) |
+
+---
+
+## 2026-12-09 — Front — Pendência no lugar de "Entrar" e ajustes do login
+
+- **Repositório:** Front
+- **Tipo:** fix
+- **Issue:** sem issue
+- **PRs:** challenge-x-frontend#147 (`fix/entrar-pendencia-cadastro-aceite` → `developer`), #143 (→ `developer`) e #148 (`developer` → `main`)
+- **Commit na `main`:** `200ccda`
+- **O que mudou:**
+  - #147: quem está logado com cadastro ou aceite pendente vê "Concluir cadastro" (→ `/cadastro`) ou "Aceitar os termos" (→ `/aceite`) no lugar de "Entrar", no menu, na gaveta do celular e no rodapé do Painel Público; o visitante continua com "Entrar". Resolve a pendência da entrada "Aba Desafio X e termos sem sidebar no primeiro acesso";
+  - #143: na tela de login, o degradê de "Desafio" cobre o "o" final inteiro e a borda do cartão fica uniforme; a barra lateral ganha o canto de baixo reto no tablet e no desktop (a gaveta do celular segue arredondada).
+- **Contrato:** não muda
+- **Migração:** não
+- **Deploy na homologação:** automático, 09/12/2026 (18:49, horário de Brasília)
+- **Verificação:** CI verde na #147, na #143 e na `main` em `200ccda` (lint, testes, build, auditoria, SonarCloud) e job de deploy com sucesso; QA da #147 com a API local, em 1280, 1024 e 375 px, com aluno e professor pendentes e com o visitante; #143 conferida em 375, 440, 820 e 1440 px.
+- **Como desfazer:** PR de reversão da #148
+- **Pendências:** enquanto a sessão carrega, a moldura pública mostra "Entrar" por 0,1 a 0,4 s antes de trocar o texto (já acontecia antes da #147).
 
 ---
 
