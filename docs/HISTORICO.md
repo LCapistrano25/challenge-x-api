@@ -14,8 +14,25 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
-| API | `c45e66f` | 08/12/2026 | [2026-12-08](#2026-12-08--api--campos-do-projeto-no-resumo-das-equipes) |
+| API | `9976b00` | 08/12/2026 | [2026-12-08](#2026-12-08--api--vitrine-sem-projeto-de-equipe-desfeita) |
 | Front | `19f655c` | 08/12/2026 | [2026-12-08](#2026-12-08--front--busca-de-colegas-avaliador-no-celular-painel-do-admin-e-ver-projeto) |
+
+---
+
+## 2026-12-08 — API — Vitrine sem projeto de equipe desfeita
+
+- **Repositório:** API
+- **Tipo:** fix
+- **Issue:** #474
+- **PRs:** #475 (`fix/474-public-equipe-desfeita` → `developer`), #473 (histórico) e #476 (`developer` → `main`)
+- **Commit na `main`:** `9976b00`
+- **O que mudou:**
+  - #475: a vitrine pública só mostra projeto de equipe ativa. Projeto de equipe desfeita (o líder saiu sozinho, sem nenhum integrante ativo) sai da lista, o detalhe responde 404 e ele não entra nos vencedores; equipe desclassificada continua fora, como antes.
+- **Contrato:** só o texto das regras de `GET /api/public/projects` e `GET /api/public/projects/{project_id}`; nenhum campo muda (cópia do front em challenge-x-frontend#140)
+- **Migração:** não
+- **Deploy na homologação:** automático (job `deploy`), 08/12/2026 (23:09, horário de Brasília)
+- **Verificação:** CI verde na PR e na `main` em `9976b00` (lint, testes em 3.12 e 3.13), com o deploy; suíte completa com 3171 testes na branch da #475; na homologação, depois do deploy, a vitrine passou de 182 para 180 projetos, nenhum sem integrantes, e o detalhe dos projetos 521 e 522 responde 404.
+- **Como desfazer:** PR de reversão da #476
 
 ---
 
