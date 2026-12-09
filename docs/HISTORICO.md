@@ -15,7 +15,23 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
 | API | `9976b00` | 08/12/2026 | [2026-12-08](#2026-12-08--api--vitrine-sem-projeto-de-equipe-desfeita) |
-| Front | `19f655c` | 08/12/2026 | [2026-12-08](#2026-12-08--front--busca-de-colegas-avaliador-no-celular-painel-do-admin-e-ver-projeto) |
+| Front | `80506b0` | 09/12/2026 | [2026-12-09](#2026-12-09--front--contrato-com-as-equipes-desfeitas) |
+
+---
+
+## 2026-12-09 — Front — Contrato com as equipes desfeitas
+
+- **Repositório:** Front
+- **Tipo:** docs
+- **Issue:** challenge-x-api#474
+- **PRs:** challenge-x-frontend#140 (`docs/sincronizar-contrato-api-9976b00` → `developer`) e #141 (`developer` → `main`)
+- **Commit na `main`:** `80506b0`
+- **O que mudou:** a cópia do contrato ficou igual à `main` da API em `9976b00`; só o texto das regras da vitrine pública (exclui equipes desfeitas; projeto de equipe desfeita retorna 404). Nada no código do front.
+- **Contrato:** cópia sincronizada; nenhuma rota, campo ou código muda
+- **Migração:** não
+- **Deploy na homologação:** automático, 09/12/2026 (11:52, horário de Brasília)
+- **Verificação:** CI verde na #140 e na `main` em `80506b0` (lint, testes, build, auditoria, SonarCloud) e job de deploy com sucesso.
+- **Como desfazer:** PR de reversão da #141
 
 ---
 
