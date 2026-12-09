@@ -73,6 +73,8 @@ def test_monta_o_banco_de_homologacao(settings):
     depois = timezone.now()
 
     edicoes = list(Edition.objects.order_by("year", "semester"))
+    # Sem PDF real na homologação, o link fica vazio e o front esconde o botão.
+    assert all(e.regulation_url == "" for e in edicoes)
     assert [e.status for e in edicoes] == [
         EditionStatus.CLOSED,
         EditionStatus.CLOSED,

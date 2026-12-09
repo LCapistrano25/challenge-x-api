@@ -670,7 +670,9 @@ class Seeder:
             semester=semester,
             name=f"Desafio X — {number}ª edição",
             status=status,
-            regulation_url="https://desafiox.local/regulamento.pdf",
+            # shortcut: sem link, o front esconde "Baixar edital"; o PDF real
+            # exige o arquivo no servidor (não está no git nem na imagem).
+            regulation_url="",
             published_at=base - 7 * DAY if status != EditionStatus.SETUP else None,
         )
         EditionSdg.objects.bulk_create(
