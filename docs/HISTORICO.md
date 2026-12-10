@@ -14,8 +14,64 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
-| API | `9976b00` | 08/12/2026 | [2026-12-08](#2026-12-08--api--vitrine-sem-projeto-de-equipe-desfeita) |
-| Front | `2ca73d9` | 09/12/2026 | [2026-12-09](#2026-12-09--front--aba-desafio-x-e-termos-sem-sidebar-no-primeiro-acesso) |
+| API | `4dcb704` | 09/12/2026 | [2026-12-09](#2026-12-09--api--carga-de-homologação-conforme-o-regulamento) |
+| Front | `200ccda` | 09/12/2026 | [2026-12-09](#2026-12-09--front--pendência-no-lugar-de-entrar-e-ajustes-do-login) |
+
+---
+
+## 2026-12-09 — Front — Pendência no lugar de "Entrar" e ajustes do login
+
+- **Repositório:** Front
+- **Tipo:** fix
+- **Issue:** sem issue
+- **PRs:** challenge-x-frontend#147 (`fix/entrar-pendencia-cadastro-aceite` → `developer`), #143 (→ `developer`) e #148 (`developer` → `main`)
+- **Commit na `main`:** `200ccda`
+- **O que mudou:**
+  - #147: quem está logado com cadastro ou aceite pendente vê "Concluir cadastro" (→ `/cadastro`) ou "Aceitar os termos" (→ `/aceite`) no lugar de "Entrar", no menu, na gaveta do celular e no rodapé do Painel Público; o visitante continua com "Entrar". Resolve a pendência da entrada "Aba Desafio X e termos sem sidebar no primeiro acesso";
+  - #143: na tela de login, o degradê de "Desafio" cobre o "o" final inteiro e a borda do cartão fica uniforme; a barra lateral ganha o canto de baixo reto no tablet e no desktop (a gaveta do celular segue arredondada).
+- **Contrato:** não muda
+- **Migração:** não
+- **Deploy na homologação:** automático, 09/12/2026 (18:49, horário de Brasília)
+- **Verificação:** CI verde na #147, na #143 e na `main` em `200ccda` (lint, testes, build, auditoria, SonarCloud) e job de deploy com sucesso; QA da #147 com a API local, em 1280, 1024 e 375 px, com aluno e professor pendentes e com o visitante; #143 conferida em 375, 440, 820 e 1440 px.
+- **Como desfazer:** PR de reversão da #148
+- **Pendências:** enquanto a sessão carrega, a moldura pública mostra "Entrar" por 0,1 a 0,4 s antes de trocar o texto (já acontecia antes da #147).
+
+---
+
+## 2026-12-09 — API — Carga de homologação conforme o regulamento
+
+- **Repositório:** API
+- **Tipo:** feat
+- **Issue:** sem issue (pedido do dono para a apresentação à Reitoria em 10/12/2026)
+- **PRs:** #481 (`feat/seed-homologacao-edital` → `developer`) e #482 (`developer` → `main`)
+- **Commit na `main`:** `4dcb704`
+- **O que mudou:**
+  - #481: o `seed_homologacao` monta o banco conforme o Regulamento 2026. A vigente é a 4ª edição; antes dela, três encerradas com pódio (2025/1, 2025/2 e 2026/1), e depois a 5ª, em configuração. Cada edição tem as 5 ODS do regulamento (1, 2, 3, 9 e 16), os 7 critérios do Quadro 1 com o desempate do Art. 24, as categorias A e B do Art. 2, os 47 desafios do Apêndice A e as etapas do Quadro 2.
+  - #481: três problemas antigos da carga corrigidos: os chamados abrem no passado e são respondidos depois de abertos; as etapas não se sobrepõem, então o aviso de cronologia do admin some; o link do edital fica vazio, e o front esconde o botão (o PDF não está no git nem na imagem).
+- **Contrato:** não
+- **Migração:** não
+- **Deploy na homologação:** automático (job `deploy`), 09/12/2026 (13:08, horário de Brasília). O banco não muda com o deploy: a carga nova só vale depois de o `seed_homologacao` ser rodado na homologação.
+- **Verificação:** CI verde na #481, na #482 e na `main` em `4dcb704` (lint, testes em 3.12 e 3.13, Sonar), com o deploy; suíte completa com 3179 testes na branch; revisão dos testes com 13 mutações; QA local das 9 cenas do roteiro da apresentação e das três correções.
+- **Como desfazer:** PR de reversão da #482
+
+---
+
+## 2026-12-09 — Front — Ícone do atalho no celular
+
+- **Repositório:** Front
+- **Tipo:** feat
+- **Issue:** sem issue
+- **PRs:** challenge-x-frontend#145 (`feat/icone-atalho-celular` → `developer`) e #146 (`developer` → `main`)
+- **Commit na `main`:** `c602302`
+- **O que mudou:**
+  - #145: o atalho do app na tela inicial do celular ganha o ícone do Desafio X (o X no degradê azul→violeta da landing, sobre o fundo noite), em vez do ícone genérico que o celular montava sozinho;
+  - #145: o manifest passa a listar PNGs de 192 e 512 px (o de 512 também como `maskable`) e o `index.html` ganha o `apple-touch-icon` de 180 px; o favicon da aba não muda.
+- **Contrato:** não muda
+- **Migração:** não
+- **Deploy na homologação:** automático, 09/12/2026 (12:58, horário de Brasília)
+- **Verificação:** CI verde na #145 e na `main` em `c602302` (lint, testes, build, auditoria, SonarCloud) e job de deploy com sucesso; manifest lido sem erros no Chromium e os três PNGs respondendo 200.
+- **Como desfazer:** PR de reversão da #146
+- **Pendências:** não testado num Android e num iPhone de verdade; quem já tinha o atalho precisa apagá-lo e criá-lo de novo para ver o ícone.
 
 ---
 
