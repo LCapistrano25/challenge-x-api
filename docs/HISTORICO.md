@@ -14,8 +14,25 @@ Registro das mudanças que chegaram à `main` e à homologação, na API, no fro
 
 | Repositório | SHA na `main` | Deploy em | Entrada |
 |---|---|---|---|
-| API | `4dcb704` | 09/12/2026 | [2026-12-09](#2026-12-09--api--carga-de-homologação-conforme-o-regulamento) |
+| API | `ab3f383` | 10/12/2026 | [2026-12-10](#2026-12-10--api--vídeos-de-orientação-reais-na-carga) |
 | Front | `200ccda` | 09/12/2026 | [2026-12-09](#2026-12-09--front--pendência-no-lugar-de-entrar-e-ajustes-do-login) |
+
+---
+
+## 2026-12-10 — API — Vídeos de orientação reais na carga
+
+- **Repositório:** API
+- **Tipo:** feat
+- **Issue:** sem issue (pedido do dono para a apresentação à Reitoria em 10/12/2026)
+- **PRs:** #485 (`feat/seed-videos-orientacao` → `developer`) e #486 (`developer` → `main`, com o histórico da #483)
+- **Commit na `main`:** `ab3f383`
+- **O que mudou:**
+  - #485: na `seed_homologacao`, os vídeos de orientação das etapas passam a ser vídeos públicos do YouTube, no lugar dos links fictícios (`desafiox.local/videos`) que abriam uma página de erro. Na formação, ODS e trabalho em equipe; na ideia, Canvas; no protótipo, SWOT; no momento final, pitch. Cada vídeo foi conferido pelo título e pelo canal; o admin troca os vídeos pela tela de etapas.
+- **Contrato:** não
+- **Migração:** não
+- **Deploy na homologação:** automático (job `deploy`), 10/12/2026 (01:15, horário de Brasília). O banco não muda com o deploy: os vídeos novos só aparecem depois de o `seed_homologacao` ser rodado na homologação.
+- **Verificação:** CI verde na #485, na #486 e na `main` em `ab3f383` (lint, testes em 3.12 e 3.13, Sonar), com o deploy; teste novo visto falhando antes da troca; `apps/core/tests/test_seed_homologacao.py` e `apps/editions` com 1014 testes.
+- **Como desfazer:** PR de reversão da #486
 
 ---
 
