@@ -179,6 +179,9 @@ def test_monta_o_banco_de_homologacao(settings):
     assert videos
     for lista in videos:
         ensure_stage_videos_are_valid(lista)
+        # Vídeos reais do YouTube, conferidos à mão; nenhum link inventado.
+        for video in lista:
+            assert video["url"].startswith("https://www.youtube.com/watch?v="), video
     assert not User.objects.exclude(terms_acceptances__version=TERMS_VERSION).exists()
 
     # Gravações diretas passam pelas validações do model, como no admin.
