@@ -408,15 +408,26 @@ LOCATIONS = (
     "Palmas (TO)", "Porto Nacional (TO)", "Paraíso do Tocantins (TO)",
     "Gurupi (TO)", "Araguaína (TO)", "Zona rural de Palmas (TO)",
 )  # fmt: skip
-# Vídeos de orientação por etapa (RF07); a final fica sem vídeo.
+# Vídeos de orientação por etapa (RF07); a final fica sem vídeo. Vídeos públicos do
+# YouTube conferidos em 10/12/2026 (título e canal); troque pelos da coordenação.
+_YT = "https://www.youtube.com/watch?v="
 STAGE_VIDEOS = {
-    FORMATION: [("Como montar a equipe", "formacao")],
-    IDEA: [
-        ("Como preencher o Canvas", "canvas"),
-        ("Exemplos de ideias premiadas", "ideias"),
+    FORMATION: [
+        ("Conheça os 17 Objetivos de Desenvolvimento Sustentável", _YT + "_3ejiX6AvLY"),
+        ("Aprendendo a trabalhar em equipe", _YT + "A80JamGnrYE"),
     ],
-    PROTOTYPE: [("A análise SWOT na prática", "swot")],
-    PITCH: [("Como gravar o pitch", "pitch"), ("Erros comuns no pitch", "erros")],
+    IDEA: [
+        ("Sebrae Canvas: crie o seu modelo de negócios", _YT + "fkxRC0_x48E"),
+        (
+            "Como preencher o Canvas e construir um modelo de negócios",
+            _YT + "DNCqI9n3lMw",
+        ),
+    ],
+    PROTOTYPE: [("Análise SWOT na prática", _YT + "fcb_ldqnlX8")],
+    PITCH: [
+        ("Como fazer um bom pitch (Empreende Sebrae)", _YT + "PuODtHM-iWI"),
+        ("Cinco dicas para fazer o pitch perfeito", _YT + "eLJb10OKQzE"),
+    ],
 }
 TICKET_SUBJECTS = (
     "Não consigo enviar a entrega",
@@ -737,8 +748,8 @@ class Seeder:
                 actor=self.admin,
                 stage=stage,
                 videos=[
-                    {"title": title, "url": f"https://desafiox.local/videos/{slug}"}
-                    for title, slug in STAGE_VIDEOS.get(stage.name, [])
+                    {"title": title, "url": url}
+                    for title, url in STAGE_VIDEOS.get(stage.name, [])
                 ],
             )
         ideation, prototype, pitch = stages[1:4]
